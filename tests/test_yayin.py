@@ -80,3 +80,29 @@ def test_taslak_oyun_profili(tmp_path, ornek_video, kanal_degistir):
     kanal_degistir(oyun={"ad": "Test Oyunu", "etiketler": ["a"], "hashtag": ["#b"]})
     metin = taslak_yaz(_seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)], "muzik": None})).read_text("utf-8")
     assert "- Oyun: Test Oyunu" in metin and "- Etiket tabanı: a" in metin and "- Hashtag tabanı: #b" in metin
+
+
+def test_short_kapak_yazi_ve_logo_kanal_izgarasinda_kesilmez():
+    """Kanal sayfası Short kapağını 2:3 kırpar (üst/alt 150 px görünmez); yazı ve logo görünen bantta kalmalı."""
+    import numpy as np
+    from tools.yayin import Aday, KISA_GORUNUR, kapak_ciz_dikey
+    kare = Image.new("RGB", (2560, 1440), (110, 110, 110))
+    a = np.asarray(kapak_ciz_dikey(Aday(kare, None, 1.0, "a.mp4@1.0", 44), ["ÇÖP KAMYONUM", "DAHA GÜZEL"]))
+    beyaz = a.min(axis=2) > 235                       # yalnız yazı ve logo bu kadar açık
+    g0, g1 = KISA_GORUNUR
+    assert not beyaz[:g0].any() and not beyaz[g1:].any()
+    assert beyaz[g0:g1].sum() > 5000
+
+
+def test_short_kapak_dolu_kadraj_arabayi_ortalar():
+    """Bulanık şerit yok: kare tüm kapağı kaplar ve araba yatayda ortadadır."""
+    import numpy as np
+    from tools.yayin import Aday, kapak_ciz_dikey
+    kare = Image.new("RGB", (2560, 1440), (40, 90, 40))
+    kare.paste((220, 20, 20), (1500, 700, 1900, 950))   # "araba"
+    a = np.asarray(kapak_ciz_dikey(Aday(kare, (1500, 700, 1900, 950), 1.0, "a.mp4@1.0", 44), ["X"])).astype(int)
+    kirmizi = (a[..., 0] > 150) & (a[..., 1] < 80)
+    ys, xs = np.nonzero(kirmizi)
+    assert abs(xs.mean() - 540) < 40
+    assert 0.45 < ys.mean() / 1920 < 0.75             # yazının altında, görünen bantta
+    assert a[1820, 540, 1] > 75                       # alt bölge karartılmış bulanık şerit değil, kare

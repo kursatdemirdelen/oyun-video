@@ -14,13 +14,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter
 
 from tools.kapak import EGIM, _bahn, _golgeli, _metin_maske, _yapistir, amblem, arka_plan, kare_al, vurgu_rengi
 from tools.ortak import json_oku
 
 KAPAK = (1280, 720)
 KAPAK_DIKEY = (1080, 1920)
+KISA_GORUNUR = (150, 1770)   # kanal sayfasındaki 2:3 Short kırpmasında görünen dikey aralık (px)
 CIZIM = (2560, 1440)   # yatay kapak bu boyda çizilip küçültülür
 RESIM = (".png", ".jpg", ".jpeg")
 TASLAK = "yayin_taslak.md"
@@ -146,21 +147,43 @@ def kapak_ciz(a: Aday, satirlar: list[str], vurgu: int = 0) -> Image.Image:
     return im.convert("RGB").resize(KAPAK, Image.LANCZOS)
 
 
-def kapak_ciz_dikey(a: Aday, satirlar: list[str], vurgu: int = 0) -> Image.Image:
-    """1080x1920 Short kapağı: bulanık zeminde arabanın kare kadrajı, üstte yazı, kadrajın sol altında logo."""
+def _dikey_kadraj(a: Aday, araba_gen: float = 0.75, en_fazla_zoom: float = 1.4) -> Image.Image:
+    """Kaynaktan 9:16 kesit (KAPAK_DIKEY boyunda): araba yatayda ortada, dikeyde kesitin %60'ında; araba
+    küçükse kesit daraltılır (araba genişliği ≈ `araba_gen`, en çok `en_fazla_zoom` kat)."""
     W, H = KAPAK_DIKEY
-    yatay = _arka(a, 0.5)
-    olcek = H / yatay.height
-    zemin = yatay.resize((round(yatay.width * olcek), H)).filter(ImageFilter.GaussianBlur(40))
-    x = (zemin.width - W) // 2
-    im = Image.blend(Image.new("RGB", (W, H)), zemin.crop((x, 0, x + W, H)), 0.7).convert("RGBA")
-    k = yatay.height
-    kare = yatay.crop(((yatay.width - k) // 2, 0, (yatay.width + k) // 2, k)).resize((W, W), Image.LANCZOS)
-    oy = round(H * 0.34)
-    im.alpha_composite(kare.convert("RGBA"), (0, oy))
-    im.alpha_composite(_yazi_katmani(KAPAK_DIKEY, satirlar, W * 0.2, H * 0.06, vurgu))
-    lb = round(W * 0.14)
-    im.alpha_composite(amblem(lb), (round(W * 0.04), oy + W - lb - round(W * 0.04)))
+    k = a.kare.crop((0, a.ust_kirp, a.kare.width, a.kare.height - a.ust_kirp))
+    ch = float(k.height)
+    if a.kutu:
+        ch /= min(max(ch * 9 / 16 * araba_gen / (a.kutu[2] - a.kutu[0]), 1.0), en_fazla_zoom)
+        cx, cy = (a.kutu[0] + a.kutu[2]) / 2, (a.kutu[1] + a.kutu[3]) / 2 - a.ust_kirp
+    else:
+        cx, cy = k.width / 2, k.height * 0.6
+    cw = ch * 9 / 16
+    x0 = min(max(cx - cw / 2, 0), k.width - cw)
+    y0 = min(max(cy - ch * 0.6, 0), k.height - ch)
+    return k.crop((round(x0), round(y0), round(x0 + cw), round(y0 + ch))).resize((W, H), Image.LANCZOS)
+
+
+def _canlandir(im: Image.Image) -> Image.Image:
+    """Renk/kontrast artışı, kenar vinyeti ve üstte yazı için koyu geçiş."""
+    W, H = im.size
+    im = ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.3)).enhance(1.12)
+    y = np.linspace(0, 1, H)[:, None]
+    x = np.linspace(-1, 1, W)[None, :]
+    vinyet = 1 - 0.35 * np.clip(x ** 2 + ((y - 0.55) * 1.6) ** 2 - 0.25, 0, 1)
+    ust = 1 - 0.65 * np.clip(1 - (y - 0.08) / 0.30, 0, 1)
+    return Image.fromarray((np.asarray(im, float) * (vinyet * ust)[:, :, None]).clip(0, 255).astype("uint8"))
+
+
+def kapak_ciz_dikey(a: Aday, satirlar: list[str], vurgu: int = 0) -> Image.Image:
+    """1080x1920 Short kapağı: kare tüm kapağı kaplar (canlandırılmış), üstte konturlu yazı, sol altta logo.
+    Yazı ve logo KISA_GORUNUR bandında: kanal sayfası Short kapağını 2:3 kırpar."""
+    W, H = KAPAK_DIKEY
+    g0, g1 = KISA_GORUNUR
+    im = _canlandir(_dikey_kadraj(a)).convert("RGBA")
+    im.alpha_composite(_yazi_katmani(KAPAK_DIKEY, satirlar, W * 0.21, g0 + 80, vurgu))
+    lb, pay = round(W * 0.11), round(W * 0.04)
+    im.alpha_composite(amblem(lb), (pay, g1 - lb - pay))
     return im.convert("RGB")
 
 
