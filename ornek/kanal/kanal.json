@@ -1,0 +1,31 @@
+{
+  "surum": 1,
+  "ad": "ORNEK KANAL",
+  "slogan": "OYUN & SOHBET",
+  "logo": "OK",
+  "renkler": {
+    "serit": ["#009de0", "#1e3480", "#e2001a"],
+    "vurgu": "#ffc400"
+  },
+  "dil": "tr",
+  "kayit": {
+    "program": "obs",
+    "mikrofon_izi": null
+  },
+  "giris": true,
+  "bitis": true,
+  "transkript_modeli": "medium",
+  "varsayilan_oyun": "oyun1",
+  "oyunlar": {
+    "oyun1": {
+      "ad": "Örnek Oyun",
+      "klasor": null,
+      "takip": "hareket",
+      "ust_kirp": 0,
+      "aday_adlari": {},
+      "etiketler": ["oyun", "arkadaşlarla oyun"],
+      "hashtag": ["#oyun"],
+      "steam": null
+    }
+  }
+}

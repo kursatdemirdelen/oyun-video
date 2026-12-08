@@ -1,0 +1,46 @@
+# oyun-video
+
+Oyun kayıtlarından YouTube derlemesi, Shorts ve DaVinci Resolve paketi üreten yerel araçlar. Kanala ve oyuna özel
+her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri içermez.
+
+## Çalışma kuralları
+
+- **Kanal kurulmamışsa** (`KanalHatasi: Kanal kurulmamış`) ya da kullanıcı yeni oyun eklemek istiyorsa:
+  `kanal-kur` skill'i.
+- **Yeni video / yeni seans:** `yeni-video` skill'indeki akışı izle; keşif yapma, adımları sırayla çalıştır.
+- **Test yalnız `tools/` değişince** ve yalnız ilgili test dosyasıyla (`pytest tests/test_<modül>.py`). Tam takım
+  birkaç dakika sürer; yalnız commit öncesi ve birden çok modül değiştiyse çalıştır.
+- **Tasarım, kapak, logo, kurgu denemeleri:** test, plan dosyası, kontrol noktası yok. Denemeler kanal klasörünün
+  `gorseller/` alt klasörüne ya da seansın klasörüne; seçim için **tek temas sayfası** üret, ona bir kez bak, seçimi
+  kullanıcı yapar.
+- **Rutin seans işinde** (hazırla, altyazı uygula, yeniden üret) soru sorma; sonucu bildir. Kurguya hangi anların
+  gireceği, başlık ve müzik kullanıcının kararıdır.
+- **Token:** görselleri gereksiz okuma (her görsel ~1.5k token); uzun komut çıktısını dosyaya yaz, kuyruğunu oku.
+  Videoyu Claude izlemez: kullanıcı `onizleme/adaylar.md` ve önizleme videolarından seçer.
+- **Uzun işler** (transkript, render) arka planda çalışır; bitişte haber gelir, araya yoklama yok.
+- **İndirme:** model ya da başka bir dosya indirmeden önce adını ve boyutunu söyleyip kullanıcıdan onay al.
+- **YouTube'a yükleme ve kanal ayarları** kullanıcının işidir.
+
+## Yapı
+
+- `tools/kanal.py`: kanal klasörü (`yerel.json` ya da `OYUN_VIDEO_KANAL`) ve `kanal.json` okuma, doğrulama;
+  `kanal()`, `oyun(ad)`, `seans_oyunu(seans)`. Modüller ayarı çağrı anında buradan okur.
+- `tools/akis.py`: tek komutluk akış. `hazirla` (seans → transkript → analiz → tespit → adaylar) ve `uret`
+  (derleme + Shorts + Resolve paketi + yayın paketi). Adım süreleri seansın `sureler.json`'una yazılır.
+- `tools/kirpma.py` (durgun kenar kırpma, Shorts fragmanı), `tools/marka_video.py` (kanal girişi/bitişi),
+  `tools/yayin.py` (video/Short kapakları, `yayin_taslak.md`). Derleme zamanlaması tek yerde:
+  `kurgu.derleme_parcalari`.
+- `tools/altyazi_duzelt.py`: Shorts altyazısını düzenlenebilir metne döker (`disa`) ve düzeltmeleri
+  `duzeltme.json`'a işler (`ice`).
+- `tools/ortak.py`: `kodlayici(tur)`, `nvenc_var()`, `cuda_var()`; NVIDIA yoksa CPU yolu.
+- Kanal klasörü (repo dışında): `kanal.json`, `seanslar/<tarih>_<ad>/` (kayitlar, ekran, analiz, onizleme, cikti,
+  resolve; `kurgu.json` kurgu planıdır, örnek `docs/kurgu-ornegi.json`), `muzik/`, `mimler/`, `sozluk/sansur.txt`,
+  `gorseller/`.
+- `ornek/kanal/`: yeni kanal için şablon (`kanal-kur` kopyalar).
+
+## Ortam
+
+- Windows, Python `.venv`: `.venv\Scripts\python -m ...`. ffmpeg `imageio-ffmpeg` ile gelir.
+- NVIDIA GPU varsa NVENC ve CUDA kullanılır; yoksa libx264 ve CPU whisper (`transkript_modeli`).
+- `models/` (whisper, YOLO) ve `yerel.json` git dışıdır.
+- Commit mesajları Türkçe, öneksiz.

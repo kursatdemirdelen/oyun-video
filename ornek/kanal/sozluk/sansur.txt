@@ -1,0 +1,32 @@
+# Sansürlenecek kelimeler (satır başına bir tane, büyük/küçük harf fark etmez).
+# 4+ harfli girdiler ekli halleri de yakalar (siktir → siktirin); 3 ve daha kısa girdiler yalnızca tam eşleşir.
+# Kendi listeni ekleyebilir, istemediklerini silebilirsin.
+amk
+aq
+amq
+mk
+sik
+siktir
+sikerim
+sikeyim
+sikiyim
+siktiğim
+siktimin
+sikik
+sikim
+yarrak
+yarak
+amına
+amını
+amcık
+orospu
+oç
+piç
+göt
+götveren
+ibne
+pezevenk
+kahpe
+gavat
+puşt
+kaltak

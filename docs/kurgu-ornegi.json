@@ -1,0 +1,57 @@
+{
+ "baslik": "Pist Gecesi #2",
+ "kapak": [
+  "PİST",
+  "GECESİ #2"
+ ],
+ "giris": true,
+ "bitis": true,
+ "olu_kirp": true,
+ "derleme": [
+  {
+   "video": "2026-12-06 21-14-03.mkv",
+   "bas": 12.0,
+   "sure": 5.0,
+   "yavas": false,
+   "altyazi": true,
+   "mim": null
+  },
+  {
+   "video": "2026-12-06 21-14-03.mkv",
+   "bas": 47.5,
+   "sure": 4.0,
+   "yavas": true,
+   "altyazi": false,
+   "mim": null
+  },
+  {
+   "video": "2026-12-06 21-32-40.mkv",
+   "bas": 8.0,
+   "sure": 6.0,
+   "yavas": false,
+   "altyazi": true,
+   "mim": "saskin_bakis.png"
+  }
+ ],
+ "shorts": [
+  {
+   "ad": "kim_daha_yakin",
+   "baslik": "Kim daha yakın?",
+   "parcalar": [
+    {
+     "video": "2026-12-06 21-14-03.mkv",
+     "bas": 30.0,
+     "sure": 7.0,
+     "yavas": false,
+     "altyazi": true,
+     "mim": null
+    }
+   ],
+   "kapak": [
+    "KİM DAHA",
+    "YAKIN?"
+   ],
+   "fragman": true
+  }
+ ]
+}

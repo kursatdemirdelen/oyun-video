@@ -1,0 +1,80 @@
+"""Shorts için takipli dikey kadraj: araç genişledikçe yumuşakça uzaklaşan kesim.
+
+Kesim araca kilitlenir; araç dar kesime sığmazsa kesim genişler ve görüntü dikey karenin ortasında
+kalır, üst ve altı aynı karenin karartılmış bulanığıyla dolar. Kare kare numpy/OpenCV ile çizilir.
+"""
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from tools.ortak import FF, incele
+
+OW, OH = 1080, 1920
+ARKA_PLAN_KARARTMA = 0.6
+
+
+def kare_kadrajla(kare: np.ndarray, merkez: float, genislik: float) -> np.ndarray:
+    """kare: BGR (yükseklik, genişlik, 3). merkez ve genişlik kaynak genişliğine oranla. → (1920, 1080, 3)."""
+    H, W = kare.shape[:2]
+    cw = min(max(int(round(genislik * W)) // 2 * 2, 2), W)
+    x0 = int(round(min(max(merkez * W - cw / 2, 0), W - cw)))
+    kes = kare[:, x0:x0 + cw]
+    fh = int(round(OW * H / cw))
+    yontem = cv2.INTER_AREA if cw > OW else cv2.INTER_LINEAR
+    on = cv2.resize(kes, (OW, fh), interpolation=yontem)
+    if fh >= OH:
+        y0 = (fh - OH) // 2
+        return np.ascontiguousarray(on[y0:y0 + OH])
+    bw = int(round(H * OW / OH))  # arka plan: araç çevresinin dikey oranlı, büyütülmüş hali
+    bx = int(round(min(max(x0 + cw / 2 - bw / 2, 0), W - bw)))
+    kucuk = cv2.resize(kare[:, bx:bx + bw], (54, 96), interpolation=cv2.INTER_AREA)
+    kucuk = cv2.GaussianBlur(kucuk, (5, 5), 0)
+    arka = (cv2.resize(kucuk, (OW, OH), interpolation=cv2.INTER_LINEAR) * ARKA_PLAN_KARARTMA).astype(np.uint8)
+    y0 = (OH - fh) // 2
+    arka[y0:y0 + fh] = on
+    return arka
+
+
+def dikey_ham_uret(kaynak: Path, bas: float, sure: float, takip: dict, hedef: Path, ust_kirp: int = 0) -> Path:
+    """Kaynaktan [bas, bas+sure) aralığını takip yoluna göre kadrajlayıp 1080x1920 60 fps (sessiz) yazar."""
+    b = incele(kaynak)
+    n = int(round(sure * 60))
+    merkez, genislik = takip["merkez"], takip["genislik"]
+    boy = b.genislik * (b.yukseklik - 2 * ust_kirp) * 3
+    oku = subprocess.Popen(
+        [FF, "-v", "error", "-ss", str(bas), "-t", str(sure), "-i", str(kaynak), "-an",
+         "-vf", f"fps=60,crop=iw:ih-{2 * ust_kirp}:0:{ust_kirp}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    yaz = subprocess.Popen(
+        [FF, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{OW}x{OH}",
+         "-framerate", "60", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "10",
+         "-pix_fmt", "yuv420p", str(hedef)],
+        stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        son = None
+        for i in range(n):
+            buf = oku.stdout.read(boy)
+            if len(buf) < boy:
+                if son is None:
+                    break
+                kare = son  # kaynak erken bitti: son kareyi tut
+            else:
+                kare = np.frombuffer(buf, np.uint8).reshape(b.yukseklik - 2 * ust_kirp, b.genislik, 3)
+                son = kare
+            j = min(i, len(merkez) - 1)
+            yaz.stdin.write(kare_kadrajla(kare, merkez[j], genislik[j]).tobytes())
+    finally:
+        oku.stdout.close()
+        oku.kill()
+        oku.wait()
+        yaz.stdin.close()
+        hata = yaz.stderr.read().decode("utf-8", "replace")
+        yaz.stderr.close()
+        kod = yaz.wait()
+    if kod:
+        raise RuntimeError(f"Dikey kodlama başarısız:\n{hata[-2000:]}")
+    return Path(hedef)

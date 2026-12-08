@@ -1,0 +1,6 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: CUDA/nvenc gerektirir",
+    "yavas: model yükleyen ya da uzun süren test",
+]

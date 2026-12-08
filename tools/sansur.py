@@ -1,0 +1,44 @@
+"""Küfür sansürü: Türkçe normalize, sözlük eşleme, yıldızlama, bip filtresi."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from tools.ortak import Kelime
+
+ONEK_MIN = 4  # bu uzunluk ve üstündeki girdiler ekli halleri de yakalar
+
+
+def normalize(s: str) -> str:
+    s = s.replace("İ", "i").replace("I", "ı").lower()
+    return re.sub(r"[^\w]", "", s)
+
+
+def sozluk_oku(yol: Path | None = None) -> list[str]:
+    """`yol` verilmezse kanalın sözlüğü (`<kanal>/sozluk/sansur.txt`)."""
+    from tools.kanal import kanal
+    satirlar = Path(yol or kanal().sozluk).read_text(encoding="utf-8").splitlines()
+    return [normalize(s) for s in satirlar if s.strip() and not s.strip().startswith("#")]
+
+
+def _eslesir(kelime: str, girdi: str) -> bool:
+    return kelime == girdi or (len(girdi) >= ONEK_MIN and kelime.startswith(girdi))
+
+
+def sansurlenecek(kelimeler: list[Kelime], sozluk: list[str]) -> list[Kelime]:
+    return [k for k in kelimeler if any(_eslesir(normalize(k.metin), g) for g in sozluk)]
+
+
+def yildizla(metin: str) -> str:
+    return metin.strip()[:1] + "***"
+
+
+def bip_filtresi(araliklar: list[tuple[float, float]], giris: str, cikis: str) -> str:
+    """Aralıklarda giriş sesini susturur ve 1 kHz bip karıştırır (filter_complex parçası)."""
+    if not araliklar:
+        return f"{giris}anull{cikis}"
+    kosul = "+".join(f"between(t,{a:g},{b:g})" for a, b in araliklar)
+    etiket = cikis.strip("[]")
+    return (f"{giris}volume=enable='{kosul}':volume=0[{etiket}_m];"
+            f"aevalsrc='0.25*sin(2*PI*1000*t)*({kosul})':s=48000:c=stereo[{etiket}_b];"
+            f"[{etiket}_m][{etiket}_b]amix=inputs=2:duration=first:normalize=0{cikis}")

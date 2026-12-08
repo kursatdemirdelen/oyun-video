@@ -1,0 +1,13 @@
+.venv/
+/models/
+/seanslar/
+/mimler/
+__pycache__/
+.pytest_cache/
+.superpowers/
+*.pyc
+/muzik/
+/kanal/
+/fonts/
+.claude/settings.local.json
+yerel.json

@@ -1,0 +1,88 @@
+import pytest
+
+from tools import akis
+from tools.ortak import json_oku
+
+
+@pytest.fixture
+def sahte(monkeypatch, tmp_path):
+    cagri = []
+
+    def seans_olustur(ad, kaynak, steam=None, kok=None, **_):
+        s = tmp_path / "seanslar" / f"2026-12-09_{ad}"
+        (s / "kayitlar").mkdir(parents=True)
+        cagri.append(("seans", ad))
+        return s
+
+    def adim(ad):
+        return lambda s: cagri.append((ad, s.name))
+
+    monkeypatch.setattr(akis, "seans_olustur", seans_olustur)
+    monkeypatch.setattr(akis, "HAZIRLA", [(a, adim(a)) for a in ("transkript", "analiz", "tespit", "adaylar")])
+    return cagri
+
+
+def test_hazirla_yeni_seans_adimlari_sirayla_ve_sureleri_yazar(sahte, tmp_path):
+    s = akis.hazirla("e36", kaynak=tmp_path / "nvidia")
+    assert [c[0] for c in sahte] == ["seans", "transkript", "analiz", "tespit", "adaylar"]
+    sureler = json_oku(s / "sureler.json")
+    assert [d["adim"] for d in sureler] == ["seans", "transkript", "analiz", "tespit", "adaylar"]
+    assert all(d["sn"] >= 0 for d in sureler)
+
+
+def test_hazirla_var_olan_seansta_tasima_atlanir(sahte, tmp_path):
+    s = tmp_path / "seanslar" / "2026-12-01_eski"
+    (s / "kayitlar").mkdir(parents=True)
+    akis.hazirla(str(s))
+    assert [c[0] for c in sahte] == ["transkript", "analiz", "tespit", "adaylar"]
+
+
+def test_hazirla_hata_veren_adimda_durur_bitenleri_kaydeder(sahte, monkeypatch, tmp_path):
+    def bozuk(s):
+        raise RuntimeError("tespit patladı")
+
+    monkeypatch.setattr(akis, "HAZIRLA", [("transkript", lambda s: None), ("tespit", bozuk), ("adaylar", lambda s: None)])
+    s = tmp_path / "seanslar" / "x"
+    (s / "kayitlar").mkdir(parents=True)
+    with pytest.raises(RuntimeError, match="tespit"):
+        akis.hazirla(str(s))
+    assert [d["adim"] for d in json_oku(s / "sureler.json")] == ["transkript"]
+
+
+def test_uret_derleme_shorts_ve_resolve(monkeypatch, tmp_path):
+    cagri = []
+    monkeypatch.setattr(akis, "_kurgu", lambda s, sadece, sansursuz: cagri.append(("kurgu", sadece)) or [])
+    monkeypatch.setattr(akis, "_resolve", lambda s, sansursuz: cagri.append(("resolve", None)))
+    monkeypatch.setattr(akis, "_yayin", lambda s: cagri.append(("yayin", None)))
+    akis.uret(tmp_path)
+    assert cagri == [("kurgu", None), ("resolve", None), ("yayin", None)]
+    cagri.clear()
+    akis.uret(tmp_path, sadece="shorts")  # Resolve paketi derlemenin zaman çizelgesidir: yalnız Shorts'ta yok
+    assert cagri == [("kurgu", "shorts"), ("yayin", None)]
+
+
+def test_hazirla_kaynak_oyun_klasorunden(sahte, monkeypatch, tmp_path, kanal_klasoru):
+    import json
+    from tests.conftest import TEST_KANALI
+    from tools.kanal import kanal
+    veri = json.loads(json.dumps(TEST_KANALI))
+    veri["oyunlar"]["carx"]["klasor"] = str(tmp_path / "nvidia")
+    (kanal_klasoru / "kanal.json").write_text(json.dumps(veri), encoding="utf-8")
+    kanal.cache_clear()
+    gelen = {}
+    monkeypatch.setattr(akis, "seans_olustur",
+                        lambda ad, kaynak, **kw: gelen.update(kaynak=kaynak, **kw) or _yeni(tmp_path, ad))
+    akis.hazirla("e36")
+    assert gelen["kaynak"] == tmp_path / "nvidia" and gelen["oyun"] == "carx" and gelen["steam"] is None
+
+
+def test_hazirla_oyun_klasoru_yoksa_hata(sahte):
+    from tools.kanal import KanalHatasi
+    with pytest.raises(KanalHatasi, match="klasor"):
+        akis.hazirla("e36")
+
+
+def _yeni(tmp_path, ad):
+    s = tmp_path / "seanslar" / f"2026-12-09_{ad}"
+    (s / "kayitlar").mkdir(parents=True)
+    return s

@@ -1,0 +1,272 @@
+"""Yayın paketi: video kapakları (thumbnail) ve yükleme metni taslağı.
+
+Kullanım: python -m tools.yayin <seans>
+    → cikti/kapak.jpg (1280x720), cikti/kapak_short_<ad>.jpg (1080x1920), <seans>/yayin_taslak.md
+Kapak stili (seçilen: "etiket"): araba büyük, üstte siyah konturlu kalın kısa yazı, köşede logo.
+Kaynak kare: `ekran/` görüntüleri öncelikli, yoksa parçalardan en büyük/keskin araçlı kare.
+Kapak yazısı planda `"kapak": ["SATIR 1", "SATIR 2"]` (Short'ta da); yoksa başlıktan.
+Taslaktan Claude `yayin.md` yazar (başlık önerileri, açıklama, bölümler, etiketler, Shorts metinleri).
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+from tools.kapak import EGIM, _bahn, _golgeli, _metin_maske, _yapistir, amblem, arka_plan, kare_al, vurgu_rengi
+from tools.ortak import json_oku
+
+KAPAK = (1280, 720)
+KAPAK_DIKEY = (1080, 1920)
+CIZIM = (2560, 1440)   # yatay kapak bu boyda çizilip küçültülür
+RESIM = (".png", ".jpg", ".jpeg")
+TASLAK = "yayin_taslak.md"
+
+
+@dataclass
+class Aday:
+    kare: Image.Image          # kaynak kare (tam boy, HUD şeritleri dahil)
+    kutu: tuple | None         # en büyük araç kutusu (x0, y0, x1, y1), kaynak piksel
+    keskinlik: float
+    kaynak: str                # ekran görüntüsü adı ya da "<video>@<sn>"
+    ust_kirp: int = 0          # kaynakta üst/alt HUD şeridi (px), oyun profilinden
+
+
+def _keskinlik(im: Image.Image) -> float:
+    g = im.convert("L").resize((640, 360))
+    return float(np.asarray(g.filter(ImageFilter.FIND_EDGES), float).var())
+
+
+def _arac_kutusu(im: Image.Image, model, siniflar: list[int], ust_kirp: int) -> tuple | None:
+    w, h = im.size
+    kucuk = im.crop((0, ust_kirp, w, h - ust_kirp)).resize((960, round((h - 2 * ust_kirp) * 960 / w)))
+    r = model.predict(np.asarray(kucuk)[:, :, ::-1], classes=siniflar, verbose=False, conf=0.35)[0]
+    if not len(r.boxes):
+        return None
+    o = w / 960
+    kutular = [(x0 * o, y0 * o + ust_kirp, x1 * o, y1 * o + ust_kirp) for x0, y0, x1, y1 in r.boxes.xyxy.tolist()]
+    return max(kutular, key=lambda k: (k[2] - k[0]) * (k[3] - k[1]))
+
+
+def _aday(im: Image.Image, model, kaynak: str, oyun=None) -> Aday:
+    """`oyun` profili hareket takibindeyse (ya da model yoksa) nesne aranmaz; seçim yalnız keskinliğe göre."""
+    from tools.kanal import TAKIP_SINIFLARI
+    siniflar = TAKIP_SINIFLARI[oyun.takip] if oyun else TAKIP_SINIFLARI["arac"]
+    k = oyun.ust_kirp if oyun else 0
+    kutu = _arac_kutusu(im, model, siniflar, k) if siniflar and model is not None else None
+    return Aday(im, kutu, _keskinlik(im), kaynak, k)
+
+
+def adaylar(seans: Path, parcalar: list[dict], model, ekran: bool = True, kare_sayisi: int = 2) -> list[Aday]:
+    """`ekran/` görüntüleri (ekran=True ise) ve parçalardan eşit aralıklı kareler."""
+    from tools.kanal import seans_oyunu
+    seans = Path(seans)
+    o = seans_oyunu(seans)
+    sonuc = []
+    if ekran and (seans / "ekran").is_dir():
+        sonuc += [_aday(Image.open(f).convert("RGB"), model, f.name, o)
+                  for f in sorted((seans / "ekran").iterdir()) if f.suffix.lower() in RESIM]
+    for p in parcalar:
+        for i in range(kare_sayisi):
+            t = float(p["bas"]) + float(p["sure"]) * (i + 1) / (kare_sayisi + 1)
+            sonuc.append(_aday(kare_al(seans / "kayitlar" / p["video"], t), model, f"{p['video']}@{t:.1f}", o))
+    return sonuc
+
+
+def puan(a: Aday, en_keskin: float) -> float:
+    """Araç büyüklüğü (kare alanının %25'ine kadar) × keskinlik; ekran görüntüsü 1.5 kat öncelikli."""
+    if not a.kutu:
+        return 0.0
+    w, h = a.kare.size
+    alan = (a.kutu[2] - a.kutu[0]) * (a.kutu[3] - a.kutu[1]) / (w * h)
+    oncelik = 1.0 if "@" in a.kaynak else 1.5
+    return min(alan, 0.25) * (a.keskinlik / en_keskin) ** 0.5 * oncelik
+
+
+def en_iyi(adaylar_: list[Aday]) -> Aday:
+    """En yüksek puanlı aday; hiçbirinde araç yoksa en keskini."""
+    k = max(a.keskinlik for a in adaylar_) or 1.0
+    if not any(a.kutu for a in adaylar_):
+        return max(adaylar_, key=lambda a: a.keskinlik)
+    return max(adaylar_, key=lambda a: puan(a, k))
+
+
+def _arka(a: Aday, araba_gen: float = 0.62) -> Image.Image:
+    """CIZIM boyunda 16:9 kadraj: araba yatayda ortada, genişliği kadrajın `araba_gen` oranı."""
+    if not a.kutu:
+        return arka_plan(a.kare, a.ust_kirp).resize(CIZIM)
+    x0, y0, x1, y1 = a.kutu
+    w = (x1 - x0) / araba_gen
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    return arka_plan(a.kare, a.ust_kirp, (round(cx - w / 2), round(cy - w * 9 / 16 * 0.55), round(w))).resize(CIZIM)
+
+
+def _tr_buyuk(s: str) -> str:
+    return s.replace("i", "İ").upper()
+
+
+def kapak_satirlari(bolum: dict) -> list[str]:
+    """Plandaki `kapak` satırları (yoksa başlığın ilk iki kelime grubu), Türkçe büyük harfle."""
+    satirlar = bolum.get("kapak") or None
+    if not satirlar:
+        k = bolum.get("baslik", "").split()
+        satirlar = [" ".join(k[:len(k) // 2 or 1]), " ".join(k[len(k) // 2 or 1:])] if len(k) > 1 else k
+    return [_tr_buyuk(s) for s in satirlar if s]
+
+
+def _yazi_katmani(boyut: tuple[int, int], satirlar: list[str], punto: float, y0: float, vurgu: int) -> Image.Image:
+    """Ortalı, eğik, kalın; kalın siyah konturlu satırlar (gölgeli RGBA katman)."""
+    W, _ = boyut
+    k = Image.new("RGBA", boyut, (0, 0, 0, 0))
+    y = y0
+    kontur = round(punto * 0.045) * 2 + 1
+    for i, s in enumerate(satirlar):
+        m = _metin_maske(s, _bahn(punto, "Bold"), punto * 0.02, EGIM)
+        if m.width > W * 0.9:
+            m = m.resize((round(W * 0.9), round(m.height * W * 0.9 / m.width)), Image.LANCZOS)
+        x = (W - m.width) / 2
+        pay = kontur
+        kk = Image.new("L", (m.width + 2 * pay, m.height + 2 * pay), 0)
+        kk.paste(m, (pay, pay))
+        _yapistir(k, kk.filter(ImageFilter.MaxFilter(kontur)), x - pay, y - pay, (12, 12, 14))
+        _yapistir(k, m, x, y, vurgu_rengi() if i == vurgu % len(satirlar) else (250, 250, 250))
+        y += m.height + punto * 0.14
+    return _golgeli(k, punto * 0.09, 0.7, (0, round(punto * 0.045)))
+
+
+def kapak_ciz(a: Aday, satirlar: list[str], vurgu: int = 0) -> Image.Image:
+    """1280x720 kapak: araba büyük, üstte konturlu kısa yazı (`vurgu` numaralı satır sarı), sol altta logo."""
+    W, H = CIZIM
+    im = _arka(a).convert("RGBA")
+    im.alpha_composite(_yazi_katmani(CIZIM, satirlar, H * 0.22, H * 0.05, vurgu))
+    im.alpha_composite(amblem(round(H * 0.12)), (round(W * 0.04), round(H * 0.84)))
+    return im.convert("RGB").resize(KAPAK, Image.LANCZOS)
+
+
+def kapak_ciz_dikey(a: Aday, satirlar: list[str], vurgu: int = 0) -> Image.Image:
+    """1080x1920 Short kapağı: bulanık zeminde arabanın kare kadrajı, üstte yazı, kadrajın sol altında logo."""
+    W, H = KAPAK_DIKEY
+    yatay = _arka(a, 0.5)
+    olcek = H / yatay.height
+    zemin = yatay.resize((round(yatay.width * olcek), H)).filter(ImageFilter.GaussianBlur(40))
+    x = (zemin.width - W) // 2
+    im = Image.blend(Image.new("RGB", (W, H)), zemin.crop((x, 0, x + W, H)), 0.7).convert("RGBA")
+    k = yatay.height
+    kare = yatay.crop(((yatay.width - k) // 2, 0, (yatay.width + k) // 2, k)).resize((W, W), Image.LANCZOS)
+    oy = round(H * 0.34)
+    im.alpha_composite(kare.convert("RGBA"), (0, oy))
+    im.alpha_composite(_yazi_katmani(KAPAK_DIKEY, satirlar, W * 0.2, H * 0.06, vurgu))
+    lb = round(W * 0.14)
+    im.alpha_composite(amblem(lb), (round(W * 0.04), oy + W - lb - round(W * 0.04)))
+    return im.convert("RGB")
+
+
+def _kaydet(im: Image.Image, yol: Path) -> Path:
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    im.save(yol, quality=92, optimize=True)  # YouTube sınırı 2 MB; 1280x720 JPEG bunun çok altında
+    return yol
+
+
+def kapak_uret(seans: Path, model=None) -> list[Path]:
+    """Derleme (varsa) ve her Short için kapak yazar. Döner: yazılan dosyalar."""
+    from tools.kurgu import _dosya_adi, derleme_parcalari
+    from tools.kanal import seans_oyunu
+    seans = Path(seans)
+    if model is None and seans_oyunu(seans).takip != "hareket":
+        from tools.tespit import model_yukle
+        model = model_yukle()
+    plan = json_oku(seans / "kurgu.json")
+    sonuc = []
+    if plan.get("derleme"):
+        a = en_iyi(adaylar(seans, derleme_parcalari(plan, seans), model))
+        sonuc.append(_kaydet(kapak_ciz(a, kapak_satirlari(plan)), seans / "cikti" / "kapak.jpg"))
+    for s in plan.get("shorts", []):
+        a = en_iyi(adaylar(seans, s["parcalar"], model, ekran=False, kare_sayisi=3))
+        yazi = kapak_satirlari({**s, "baslik": s.get("baslik") or s["ad"].replace("_", " ")})
+        sonuc.append(_kaydet(kapak_ciz_dikey(a, yazi),
+                             seans / "cikti" / f"kapak_short_{_dosya_adi(s['ad'])}.jpg"))
+    return sonuc
+
+
+# --- Yükleme metni taslağı -------------------------------------------------------------------------------------
+
+def _dk(sn: float) -> str:
+    sn = int(sn)
+    return f"{sn // 3600}:{sn % 3600 // 60:02d}:{sn % 60:02d}" if sn >= 3600 else f"{sn // 60:02d}:{sn % 60:02d}"
+
+
+def bolum_hatalari(bolumler: list[tuple[float, str]], toplam: float) -> list[str]:
+    """YouTube bölüm kuralları: ilk bölüm 00:00, en az 3 bölüm, her biri ≥10 sn. Boş liste = geçerli."""
+    hata = []
+    if not bolumler or bolumler[0][0] != 0:
+        hata.append("ilk bölüm 00:00'da başlamalı")
+    if len(bolumler) < 3:
+        hata.append("en az 3 bölüm gerekli")
+    sinirlar = [t for t, _ in bolumler] + [toplam]
+    hata += [f"{ad} ({_dk(t)}) 10 sn'den kısa" for (t, ad), son in zip(bolumler, sinirlar[1:]) if son - t < 10]
+    return hata
+
+
+def _konusma(seans: Path, p: dict, sinir: int = 300) -> str:
+    from tools.kurgu import _kelimeler
+    bas, son = float(p["bas"]), float(p["bas"]) + float(p["sure"])
+    kel = sorted((k for iz in (0, 1) for k in _kelimeler(seans, Path(p["video"]).stem, iz) if bas <= k.bas < son),
+                 key=lambda k: k.bas)
+    metin = " ".join(k.metin for k in kel)
+    return metin if len(metin) <= sinir else metin[:sinir].rsplit(" ", 1)[0] + " …"
+
+
+def _sure(p: dict) -> float:
+    from tools.kanal import kanal
+    from tools.kurgu import _mim_suresi
+    sn = round(float(p["sure"]) * (2 if p.get("yavas") else 1) * 60) / 60
+    return sn + (_mim_suresi(kanal().mimler / p["mim"]) if p.get("mim") else 0.0)
+
+
+def taslak_yaz(seans: Path) -> Path:
+    """<seans>/yayin_taslak.md: derlemenin zaman çizelgesi (giriş/bitiş dahil, son videoyla aynı) ve parça
+    konuşmaları, Shorts konuşmaları, künye ve sabit metinler. Claude bundan yayin.md yazar."""
+    import tools.kurgu as kurgu
+    from tools.marka_video import BITIS_SN, GIRIS_SN
+    seans = Path(seans)
+    plan = json_oku(seans / "kurgu.json")
+    kunye = (plan.get("muzik") or {}).get("kunye")
+    s = [f"# Yayın taslağı — {plan['baslik']}", "",
+         "Claude bu taslaktan `yayin.md` yazar: 3 başlık önerisi, açıklama, bölümler, etiketler, Shorts metinleri.",
+         "Bölüm kuralı: ilk bölüm 00:00, en az 3 bölüm, her biri en az 10 sn (`tools.yayin.bolum_hatalari`).", ""]
+    if plan.get("derleme"):
+        t, satir = 0.0, []
+        if plan.get("giris", kurgu.MARKA_VARSAYILAN):
+            satir.append(f"- {_dk(t)} giriş")
+            t += GIRIS_SN
+        for i, p in enumerate(kurgu.derleme_parcalari(plan, seans), 1):
+            satir.append(f"- {_dk(t)} parça {i} ({_sure(p):.1f} sn): {_konusma(seans, p) or '(konuşma yok)'}")
+            t += _sure(p)
+        if plan.get("bitis", kurgu.MARKA_VARSAYILAN):
+            satir.append(f"- {_dk(t)} bitiş")
+            t += BITIS_SN
+        s += [f"## Derleme (toplam {_dk(t)})", "", *satir, ""]
+    for sh in plan.get("shorts", []):
+        s += [f"## Short: {sh['ad']}", ""] + [f"- {_konusma(seans, p) or '(konuşma yok)'}" for p in sh["parcalar"]]
+        s.append("")
+    kapaklar = sorted(p.name for p in (seans / "cikti").glob("kapak*.jpg")) if (seans / "cikti").is_dir() else []
+    from tools.kanal import seans_oyunu
+    o = seans_oyunu(seans)
+    s += ["## Sabit", "", f"- Oyun: {o.ad}", f"- Müzik künyesi: {kunye or '(müzik yok)'}",
+          f"- Etiket tabanı: {', '.join(o.etiketler)}", f"- Hashtag tabanı: {' '.join(o.hashtag)}",
+          f"- Kapaklar: {', '.join(kapaklar) or '(henüz üretilmedi)'}", ""]
+    yol = seans / TASLAK
+    yol.write_text("\n".join(s), encoding="utf-8")
+    return yol
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("seans", type=Path)
+    a = ap.parse_args()
+    for y in kapak_uret(a.seans):
+        print(y)
+    print(taslak_yaz(a.seans))
