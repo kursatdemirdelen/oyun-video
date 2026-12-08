@@ -1,27 +1,77 @@
-# oyun-video
+<div align="center">
 
-Oyun kayıtlarından (NVIDIA anlık tekrar ya da OBS) YouTube derlemesi, dikey Shorts ve DaVinci Resolve zaman
-çizelgesi üreten yerel araçlar. Claude Code ile konuşarak kullanılmak üzere tasarlandı: kaydı at, "yeni seans" de,
-önizlemelerden anları seç, videoyu al.
+# 🎮 oyun-video
 
-Kanalının adı, renkleri, oyunları ve kayıt ayarları kendi kanal klasöründeki `kanal.json`'da durur; repo herkes için
-aynıdır.
+**Oyun kayıtlarını, bir sohbetle YouTube videosuna ve Shorts'a çeviren yerel araç seti.**
 
-## Ne yapar
+Kaydı at, "yeni seans" de, en iyi anları seç. Derleme, dikey Shorts, kapaklar ve yükleme metni hazır olsun.
 
-- **Transkript:** faster-whisper ile kelime zamanlı; mikrofon ayrı iz kaydedildiyse ayrı işlenir.
-- **Aday anlar:** aksiyon, temas, konuşma, sinematik; her biri için önizleme klibi ve `adaylar.md` listesi.
-- **Kurgu:** `kurgu.json` planından 1440p derleme + 1080p sürüm, dikey Shorts (araç/kişi takibi ya da sabit orta
-  kadraj), kelime vurgulu altyazı, küfür bip'i, tetik kelimelerle görsel katman ve sayaç, müzik.
-- **Kalite:** mikrofon gürültü temizliği, −14 LUFS ses, durgun kenar kırpma, Shorts başına kısa fragman,
-  kanal girişi (2 sn) ve YouTube bitiş ekranına uygun bitiş (12 sn).
-- **Resolve paketi:** FCPXML zaman çizelgesi, parça sesleri, müzik, altyazı (.srt) ve katman PNG'leri.
-- **Yayın paketi:** video ve Short kapakları, bölüm zamanlı yükleme metni taslağı.
-- **Kanal görselleri:** kanal kapağı, logo, profil resmi, filigran (`tools/kapak.py`).
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-ile%20konu%C5%9Farak-D97757)
+![Lisans](https://img.shields.io/badge/lisans-MIT-green)
 
-## Kurulum (Windows)
+</div>
 
-Gerekenler: Python 3.13, Git, [Claude Code](https://claude.com/claude-code).
+---
+
+## Neden?
+
+Oyun oynarken güzel anlar yaşanıyor ama onları videoya çevirmek saatler sürüyor: saatlerce kaydı izlemek, iyi
+anları bulmak, kesmek, altyazı yazmak, sesi dengelemek, Shorts için kadrajı elle kaydırmak, kapak tasarlamak.
+Çoğu zaman o kayıtlar klasörde unutuluyor.
+
+**oyun-video** bu işin sıkıcı kısmını üstleniyor. Kayıtlarını dinliyor, izliyor ve sana "şu anlar iyi görünüyor"
+diye kısa önizlemeler sunuyor. Sen yalnızca hangilerini istediğini söylüyorsun; gerisini o yapıyor.
+
+- ⏱️ **Saatler yerine dakikalar.** Kurguyla değil, oyunla uğraşırsın.
+- 💬 **Program öğrenmek yok.** [Claude Code](https://claude.com/claude-code) ile Türkçe konuşarak kullanılır.
+- 🏠 **Her şey senin bilgisayarında.** Kayıtların hiçbir sunucuya yüklenmez, abonelik yok.
+- 🎨 **Senin kanalın, senin kimliğin.** Ad, renk, logo ve oyunlar tek bir ayar dosyasında.
+- 🧩 **Bitmiş video ya da düzenlenebilir proje.** İstersen son dokunuşu DaVinci Resolve'da yaparsın.
+
+## Nasıl çalışır?
+
+```mermaid
+flowchart LR
+    A["🎥 Oyun kaydı<br/>NVIDIA ya da OBS"] --> B["🔍 Hazırla<br/>transkript ve analiz"]
+    B --> C["⭐ Aday anlar<br/>kısa önizlemeler"]
+    C --> D["✂️ Sen seçersin<br/>hangi anlar, başlık, müzik"]
+    D --> E["🎬 Üret"]
+    E --> F["📺 YouTube derlemesi"]
+    E --> G["📱 Dikey Shorts"]
+    E --> H["🖼️ Kapaklar ve yükleme metni"]
+    E --> I["🎞️ DaVinci Resolve projesi"]
+```
+
+Bir örnek sohbet:
+
+> **Sen:** yeni seans: cuma gecesi
+> **Claude:** 14 aday an buldum, önizlemeler `onizleme/` klasöründe.
+> **Sen:** 2, 5, 9 ve 11'i al; 5 ile 9 Short olsun, başlık "Son virajda kaza", müzik hızlı olan.
+> **Claude:** Kurgu planını yazdım. Altyazıları kontrol etmek ister misin?
+> **Sen:** altyazı tamam, üret.
+
+## Ne üretir?
+
+| | |
+|---|---|
+| 🎬 **Derleme** | 1440p ve 1080p, kanal girişi ve YouTube bitiş ekranına uygun kapanışla |
+| 📱 **Shorts** | 9:16 dikey; araç ya da karakteri takip eden kadraj, başında kısa fragman |
+| 💬 **Altyazı** | Kelime kelime vurgulanan altyazı, küfürlere otomatik bip |
+| 🔊 **Ses** | Mikrofon gürültü temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
+| ✨ **Katmanlar** | Belirli kelimeler söylenince ekrana gelen görseller ve sayaçlar |
+| 🖼️ **Yayın paketi** | Video ve Short kapakları, bölüm zamanlı açıklama taslağı, etiketler |
+| 🎞️ **Resolve paketi** | FCPXML zaman çizelgesi, parça sesleri, müzik, `.srt` altyazı, katman görselleri |
+| 🎨 **Kanal görselleri** | Kanal kapağı, logo, profil resmi, filigran |
+
+Yarış ve araç oyunlarında araç takibi, karakterli oyunlarda kişi takibi, ikisi de yoksa hareket analizi kullanılır.
+Hangisinin kullanılacağını oyunu eklerken seçersin.
+
+## Hızlı başlangıç
+
+**Gerekenler:** Windows, Python 3.13, Git, [Claude Code](https://claude.com/claude-code). NVIDIA ekran kartı
+önerilir ama şart değil.
 
 ```powershell
 git clone https://github.com/kursatdemirdelen/oyun-video.git
@@ -29,42 +79,53 @@ cd oyun-video
 py -3.13 -m venv .venv
 ```
 
-NVIDIA ekran kartın varsa (CUDA'lı PyTorch; transkript ve takip çok daha hızlı):
+NVIDIA ekran kartın varsa (transkript ve takip çok daha hızlı olur):
 
 ```powershell
 .venv\Scripts\python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 ```
 
-NVIDIA yoksa:
+NVIDIA ekran kartın yoksa:
 
 ```powershell
 .venv\Scripts\python -m pip install torch torchvision
 ```
 
-Sonra:
+Ardından:
 
 ```powershell
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-ffmpeg `imageio-ffmpeg` paketiyle gelir. GPU yoksa video libx264 ile, transkript CPU'da `medium` modelle yapılır
-(daha yavaş; `kanal.json`'da `transkript_modeli` ile değiştirilebilir). Kod Windows'un Bahnschrift ve Arial
-fontlarını kullanır.
+Sonra repo klasöründe Claude Code'u aç ve **"kanalımı kur"** de. Kanal adını, renklerini, oynadığın oyunu ve
+kayıt klasörünü sorar; bir deneme kaydına bakıp ayarları kontrol eder ve kanal görsellerini üretir.
 
-## Başlangıç
+Kayıt ayarları (NVIDIA ve OBS, mikrofonu ayrı iz almak) için: [docs/kayit-rehberi.md](docs/kayit-rehberi.md).
 
-Repo klasöründe Claude Code'u aç ve **"kanalımı kur"** de. `kanal-kur` skill'i:
+<details>
+<summary>💡 Ekran kartı olmadan</summary>
 
-1. kanal adı, slogan, logo harfleri, renkler, oyun ve kayıt klasörünü sorar;
-2. bir deneme kaydına bakıp mikrofonun ayrı iz olup olmadığını söyler;
-3. kanal klasörünü (`ornek/kanal` şablonundan) ve `yerel.json`'u yazar;
-4. GPU durumunu bildirir, kanal görsellerini üretip seçtirir.
+ffmpeg `imageio-ffmpeg` paketiyle gelir, ayrıca kurman gerekmez. NVIDIA kart yoksa video işlemcide (libx264)
+kodlanır ve transkript işlemcide `medium` modelle yapılır. Çalışır ama daha yavaştır; `kanal.json`'daki
+`transkript_modeli` ile daha küçük bir model seçebilirsin. Yazılar Windows'un Bahnschrift ve Arial fontlarıyla
+çizilir.
 
-Yeni bir oyun eklemek için: "yeni oyun ekle". Kayıt ayarları için: [docs/kayit-rehberi.md](docs/kayit-rehberi.md).
+</details>
 
-## Video akışı
+## Günlük kullanım
 
-Claude Code'da "yeni seans: <ad>" demen yeter (`yeni-video` skill'i). Elle:
+Claude Code'da şunları demen yeterli:
+
+| Ne dersin | Ne olur |
+|---|---|
+| `yeni seans: <ad>` | Kayıtları seans klasörüne taşır, aday anları ve önizlemeleri hazırlar |
+| anları, başlığı ve müziği söylersin | Kurgu planını (`kurgu.json`) yazar |
+| `altyazı tamam` | Düzelttiğin altyazıları işler |
+| `üret` | Derlemeyi, Shorts'u, kapakları ve Resolve paketini üretir |
+| `yeni oyun ekle` | Kanalına başka bir oyun ekler |
+
+<details>
+<summary>⌨️ Komut satırından</summary>
 
 ```powershell
 .venv\Scripts\python -m tools.akis hazirla <ad> [--oyun <oyun>]   # kayıt → seans → aday önizlemeleri
@@ -74,6 +135,12 @@ Claude Code'da "yeni seans: <ad>" demen yeter (`yeni-video` skill'i). Elle:
 .venv\Scripts\python -m tools.akis uret <seans>                    # derleme, Shorts, Resolve paketi, kapaklar, taslak
 ```
 
+Claude Code olmadan kurmak için `ornek/kanal`'ı bir yere kopyala, `kanal.json`'u düzenle ve
+`OYUN_VIDEO_KANAL` ortam değişkenini o klasöre ayarla (ya da repo köküne `{"kanal": "<klasör>"}` içeren
+`yerel.json` yaz).
+
+</details>
+
 ## Güncelleme
 
 ```powershell
@@ -81,9 +148,10 @@ git pull
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-Kanal klasörün repo dışında olduğu için güncelleme ayarlarına ve seanslarına dokunmaz.
+Kanal klasörün repo dışında durduğu için güncelleme ayarlarına ve seanslarına dokunmaz.
 
-## Klasörler
+<details>
+<summary>📁 Klasörler</summary>
 
 | Yer | İçerik |
 |---|---|
@@ -93,13 +161,9 @@ Kanal klasörün repo dışında olduğu için güncelleme ayarlarına ve seansl
 | `docs/` | kayıt rehberi, kurgu planı örneği |
 | kanal klasörün | `kanal.json`, `seanslar/`, `muzik/`, `mimler/`, `sozluk/`, `gorseller/` (repo dışında) |
 
-## Claude Code olmadan
-
-Bütün araçlar komut satırından çalışır. `ornek/kanal`'ı bir yere kopyala, `kanal.json`'u düzenle ve
-`OYUN_VIDEO_KANAL` ortam değişkenini o klasöre ayarla (ya da repo köküne `{"kanal": "<klasör>"}` içeren
-`yerel.json` yaz). Sonra yukarıdaki akış komutlarını kullan.
+</details>
 
 ## Lisans
 
-Kod MIT lisanslıdır ([LICENSE](LICENSE)). Müzik ve mim görselleri kanal klasöründe durur, repoya girmez; kullandığın
-içeriğin lisansı sana aittir.
+Kod MIT lisanslıdır ([LICENSE](LICENSE)). Müzik ve mim görselleri senin kanal klasöründe durur, repoya girmez;
+kullandığın içeriğin lisansı sana aittir.
