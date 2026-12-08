@@ -19,9 +19,9 @@ TAKIP_FPS = 30
 # Dikey kesimin kaynak genişliğine oranı: (1440 - 2*44) * 9/16 / 2560
 
 
-def kesim_orani(ust_kirp: int) -> float:
-    """Dikey (9:16) kesimin en dar genişliği, kaynak genişliğine oran (1440p'de `ust_kirp` px üst/alt kırpılmış)."""
-    return (1440 - 2 * ust_kirp) * 9 / 16 / 2560
+def kesim_orani(ust_kirp: int, yukseklik: int = 1440, genislik: int = 2560) -> float:
+    """Dikey (9:16) kesimin en dar genişliği, kaynak genişliğine oran (kaynakta `ust_kirp` px üst/alt kırpılmış)."""
+    return (yukseklik - 2 * ust_kirp) * 9 / 16 / genislik
 
 
 KESIM_ORAN = kesim_orani(0)
@@ -181,6 +181,8 @@ def takip_et(video: Path, bas: float, sure: float, model, siniflar: list[int] | 
     if siniflar is None:
         n = int(round(sure * 60))
         return {"merkez": [0.5] * n, "dolgu": [], "genislik": [round(kesim, 5)] * n}
+    b = incele(video)
+    kesim = kesim_orani(ust_kirp, b.yukseklik, b.genislik)
     W, H, kareler = _kareler(video, f"fps={TAKIP_FPS}", ss=bas, t=sure, ust_kirp=ust_kirp)
     izler: dict[int, list[tuple]] = {}
     kare_kutulari: dict[float, list[tuple]] = {}
