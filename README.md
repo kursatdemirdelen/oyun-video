@@ -33,7 +33,7 @@ diye kısa önizlemeler sunuyor. Sen yalnızca hangilerini istediğini söylüyo
 ## Nasıl çalışır?
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["🎥 Oyun kaydı<br/>NVIDIA ya da OBS"] --> B["🔍 Hazırla<br/>transkript ve analiz"]
     B --> C["⭐ Aday anlar<br/>kısa önizlemeler"]
     C --> D["✂️ Sen seçersin<br/>hangi anlar, başlık, müzik"]
@@ -47,14 +47,18 @@ flowchart LR
 Bir örnek sohbet:
 
 > **Sen:** yeni seans: cuma gecesi
+>
 > **Claude:** 14 aday an buldum, önizlemeler `onizleme/` klasöründe.
+>
 > **Sen:** 2, 5, 9 ve 11'i al; 5 ile 9 Short olsun, başlık "Son virajda kaza", müzik hızlı olan.
+>
 > **Claude:** Kurgu planını yazdım. Altyazıları kontrol etmek ister misin?
+>
 > **Sen:** altyazı tamam, üret.
 
 ## Ne üretir?
 
-| | |
+| Çıktı | İçinde ne var |
 |---|---|
 | 🎬 **Derleme** | 1440p ve 1080p, kanal girişi ve YouTube bitiş ekranına uygun kapanışla |
 | 📱 **Shorts** | 9:16 dikey; araç ya da karakteri takip eden kadraj, başında kısa fragman |
