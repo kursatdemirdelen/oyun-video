@@ -267,3 +267,27 @@ def test_derleme_sessiz_kalsin(tmp_path):
 def test_derleme_kisaltma_nefesle_birlikte(tmp_path):
     s = _kelimeli(tmp_path, [_k("a", 10.3, 30.0), _k("b", 33.0, 69.7), _k("c", 90.3, 149.7)])
     assert [x.get("bolum") for x in derleme_kur(s, [1, 2])] == [1, 1, None, 2]
+
+
+def _uc_parcali_plan(giris):
+    return {"baslik": "Uzun Deneme", "giris": giris, "bitis": False, "olu_kirp": False, "shorts": [],
+            "derleme": [{"video": "a.mp4", "bas": 0, "sure": 2, "bolum": 1}, {"video": "a.mp4", "bas": 3, "sure": 2},
+                        {"video": "a.mp4", "bas": 5, "sure": 1, "bolum": 2}]}
+
+
+def test_kesim_anlari(tmp_path):
+    from tools.bolumler import kesim_anlari
+    assert kesim_anlari(_uc_parcali_plan(False), tmp_path) == [2.0, 4.0]
+    assert kesim_anlari(_uc_parcali_plan(True), tmp_path) == [4.0, 6.0]  # giriş 2 sn
+
+
+def test_kesim_seridi(tmp_path, ornek_video):
+    from PIL import Image
+    from tools.bolumler import KESIM_KARE_GEN, kesim_seridi
+    s = tmp_path / "s"
+    v = ornek_video(sure=6, ad="Uzun Deneme.mp4", klasor=s / "cikti", boyut="640x360")
+    json_yaz(s / "kurgu.json", _uc_parcali_plan(False))
+    yol = kesim_seridi(s, v)
+    assert yol == s / "cikti" / "kesimler.jpg"
+    gen, _ = Image.open(yol).size
+    assert 4 * KESIM_KARE_GEN <= gen <= 4 * KESIM_KARE_GEN + 40  # 2 kesim × (önce, sonra)

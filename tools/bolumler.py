@@ -271,6 +271,57 @@ def derleme_yaz(seans: Path, nolar: list[int], sessiz_kisalt: bool = True) -> Pa
     return yol
 
 
+KESIM_KARE_GEN = 240  # px: kesim şeridinde bir karenin genişliği
+KESIM_SATIR = 4  # satır başına kesim (önce + sonra = 8 kare)
+
+
+def kesim_anlari(plan: dict, seans: Path) -> list[float]:
+    """Son derleme videosunda parçadan parçaya geçiş anları (sn; giriş dahil zaman çizgisi)."""
+    import tools.kurgu as kurgu
+    from tools.marka_video import GIRIS_SN
+    from tools.yayin import _sure
+    t = GIRIS_SN if plan.get("giris", kurgu.MARKA_VARSAYILAN) else 0.0
+    out = []
+    for i, p in enumerate(kurgu.derleme_parcalari(plan, seans)):
+        if i:
+            out.append(round(t, 3))
+        t += _sure(p)
+    return out
+
+
+def kesim_seridi(seans: Path, video: Path) -> Path:
+    """Her kesimin hemen önceki ve sonraki karesi yan yana, altında zamanı: `cikti/kesimler.jpg`. Videonun
+    tamamını izlemeden geçişleri (sıçrama, yarım kalan hareket, menü) gözden geçirmek için."""
+    import subprocess
+    import tempfile
+    from PIL import Image, ImageDraw
+    from tools.ortak import FF, incele
+    seans, video = Path(seans), Path(video)
+    anlar = kesim_anlari(json_oku(seans / "kurgu.json"), seans)
+    if not anlar:
+        raise ValueError("derlemede kesim yok")
+    kare = 1 / (incele(video).fps or 60)
+    yuk = round(KESIM_KARE_GEN * 9 / 16)
+    ic, ara, etiket = 2, 12, 18
+    cift = 2 * KESIM_KARE_GEN + ic
+    sutun = min(len(anlar), KESIM_SATIR)
+    satir = -(-len(anlar) // KESIM_SATIR)
+    tuval = Image.new("RGB", (sutun * cift + (sutun - 1) * ara, satir * (yuk + etiket + ara) - ara), (20, 20, 20))
+    ciz = ImageDraw.Draw(tuval)
+    with tempfile.TemporaryDirectory() as g:
+        for n, c in enumerate(anlar):
+            x0, y0 = (n % KESIM_SATIR) * (cift + ara), (n // KESIM_SATIR) * (yuk + etiket + ara)
+            for j, zaman in enumerate((max(c - 1.5 * kare, 0.0), c + 0.5 * kare)):
+                jpg = Path(g) / f"{n}_{j}.jpg"
+                subprocess.run([FF, "-v", "error", "-y", "-ss", f"{zaman:.4f}", "-i", str(video), "-frames:v", "1",
+                                "-vf", f"scale={KESIM_KARE_GEN}:{yuk}", str(jpg)], check=True)
+                tuval.paste(Image.open(jpg), (x0 + j * (KESIM_KARE_GEN + ic), y0))
+            ciz.text((x0 + 2, y0 + yuk + 2), f"{n + 1}. kesim {_dk(c)}", fill=(230, 230, 230))
+    yol = seans / "cikti" / "kesimler.jpg"
+    tuval.save(yol, quality=85)
+    return yol
+
+
 def kisa_ad(video: str) -> str:
     """`… 20.17.37.02.mp4` → `02`; noktasız adda kendisi."""
     return Path(video).stem.rsplit(".", 1)[-1]
@@ -332,8 +383,8 @@ def hazirla_bolumler(seans: Path) -> dict:
 
 if __name__ == "__main__":
     kullanim = ("Kullanım: python -m tools.bolumler hazirla|onizle <seans> | "
-                "derleme <seans> <no> [<no> …] [--sessiz-kalsin]")
-    if len(sys.argv) < 3 or sys.argv[1] not in ("hazirla", "onizle", "derleme"):
+                "derleme <seans> <no> [<no> …] [--sessiz-kalsin] | kesimler <seans>")
+    if len(sys.argv) < 3 or sys.argv[1] not in ("hazirla", "onizle", "derleme", "kesimler"):
         sys.exit(kullanim)
     s = Path(sys.argv[2])
     try:
@@ -341,6 +392,10 @@ if __name__ == "__main__":
             print(hazirla_bolumler(s))
         elif sys.argv[1] == "onizle":
             print(bolum_onizleme_uret(s))
+        elif sys.argv[1] == "kesimler":
+            from tools.kurgu import _dosya_adi
+            plan = json_oku(s / "kurgu.json")
+            print(kesim_seridi(s, s / "cikti" / f"{_dosya_adi(plan['baslik'])}.mp4"))
         else:
             nolar = [x for x in sys.argv[3:] if x != "--sessiz-kalsin"]
             if not nolar or not all(x.isdigit() for x in nolar):
