@@ -192,7 +192,7 @@ def _kosul(araliklar: list[tuple[float, float]]) -> str:
     return "+".join(f"between(t,{a:g},{b:g})" for a, b in araliklar)
 
 
-MIK_TEMIZLE = "highpass=f=80,afftdn=nf=-25"  # mikrofon uğultusu ve sabit hışırtı
+MIK_TEMIZLE = "highpass=f=80"  # yalnız uğultu; afftdn (nf=-25) 1 kHz üstünü ~12 dB kısıp sesi boğuyordu
 
 
 def _ses_filtresi(ai: int, kel: dict[int, list[Kelime]], bas: float, sure: float, mik: bool,
