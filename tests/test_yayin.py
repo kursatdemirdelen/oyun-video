@@ -127,3 +127,15 @@ def test_short_kapak_yazisi_kaynagi():
     assert short_kapak_yazisi({"ad": "a_b", "ust_yazi": "x", "kapak": ["Özel"]}) == ["ÖZEL"]
     assert short_kapak_yazisi({"ad": "a_b", "baslik": "Kem göz"}) == ["KEM", "GÖZ"]
     assert short_kapak_yazisi({"ad": "a_b"}) == ["A", "B"]
+
+
+def test_taslak_kapaklari_plandakiler(tmp_path, ornek_video):
+    """Kapaklar satırı yalnız plandaki bölümlerin var olan kapaklarını listeler (eski Short kapakları girmez)."""
+    from tools.yayin import taslak_yaz
+    s = _seans(tmp_path, ornek_video, {"derleme": [], "shorts": [{"ad": "yeni", "parcalar": [_p(0, 2)]},
+                                                                {"ad": "uretilmedi", "parcalar": [_p(0, 2)]}]})
+    (s / "cikti").mkdir(exist_ok=True)
+    for ad in ("kapak.jpg", "kapak_short_yeni.jpg", "kapak_short_eski.jpg"):
+        (s / "cikti" / ad).write_bytes(b"x")
+    satir = next(x for x in taslak_yaz(s).read_text("utf-8").splitlines() if x.startswith("- Kapaklar:"))
+    assert satir == "- Kapaklar: kapak_short_yeni.jpg"
