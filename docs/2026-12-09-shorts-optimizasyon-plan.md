@@ -100,7 +100,7 @@ def test_short_videosu_tek_kez_kayipli_kodlanir(...):
 **Interfaces:**
 - Produces: `DUZENLER = ("kes", "sigdir", "takip")` (dikey.py); `dikey_filtre(duzen: str, ust_kirp: int, boyut: tuple[int, int]) -> str` — `[0:v]`den `[s]` üreten ffmpeg filtre zinciri (kes: orta 9:16 crop + scale; sigdir: `fps=60,crop=HUD,scale=W:-2,pad=W:H:0:y` siyah zemin). `SIGDIR_MERKEZ_ORAN = 0.45` (görüntü merkezinin yükseklikteki yeri; üst bant yazıya kalır). `parca_uret(..., duzen: str = "kes", boyut: tuple[int,int] | None)`; dikeyde `boyut` taslak için (540, 960).
 
-- [ ] **Step 1: Failing testler** (kırmızı kutulu sentetik video `lavfi color+drawbox` ile 2560×1440 ve 1920×1080 üretilir):
+- [x] **Step 1: Failing testler** (kırmızı kutulu sentetik video `lavfi color+drawbox` ile 2560×1440 ve 1920×1080 üretilir):
 
 ```python
 def test_kes_ortadan_dikey_keser(...):          # kutu kaynağın ortasında → çıktıda yatay ortada, 1080x1920, siyah bant yok
@@ -113,10 +113,10 @@ def test_sigdir_altyazi_goruntu_ustunde():      # ass_yaz(..., alt_bosluk=b) →
 
 `ass_yaz` yeni parametre: `alt_bosluk: int | None = None` (None → bugünkü 560). `sigdir_alt_bosluk(kaynak_boyut, ust_kirp, H) -> int` dikey.py'de.
 
-- [ ] **Step 2:** FAIL (fonksiyon yok).
-- [ ] **Step 3:** `dikey_filtre` yaz; `parca_uret` dikeyde `duzen != "takip"` ise `takip_et`/`dikey_ham_uret` yerine bu filtreyi kullanır (tek ffmpeg çağrısı); `uret` her Short için `s.get("duzen", "kes")` geçirir, `model_yukle()` yalnız `takip` varsa; `plan_dogrula` düzeni doğrular.
-- [ ] **Step 4:** PASS + `pytest -q`.
-- [ ] **Step 5:** Commit: `Takipsiz dikey düzenler: kes ve sigdir`.
+- [x] **Step 2:** FAIL (fonksiyon yok).
+- [x] **Step 3:** `dikey_filtre` yaz; `parca_uret` dikeyde `duzen != "takip"` ise `takip_et`/`dikey_ham_uret` yerine bu filtreyi kullanır (tek ffmpeg çağrısı); `uret` her Short için `s.get("duzen", "kes")` geçirir, `model_yukle()` yalnız `takip` varsa; `plan_dogrula` düzeni doğrular.
+- [x] **Step 4:** PASS + `pytest -q`.
+- [x] **Step 5:** Commit: `Takipsiz dikey düzenler: kes ve sigdir`. → 07d4ec8; pytest 271 geçti. Gerçek kayıtta iki düzen gözle kontrol edildi.
 
 ### Task 4: Kanal stili (Inter + buzlu cam)
 
@@ -343,6 +343,7 @@ Bu plan yalnız Aşama 1'dir. Sonrası tasarım belgesindeki "Yol haritası"nda:
 ## Sapmalar
 
 - Kullanıcı (2026-12-09, Görev 1 sırasında): planın hepsi yapılmayacak; kalan görevler kullanıcıya tek tek seçtirilir, yorumu alınır. Seçilmeyen görevler planda kalır, "atlandı" diye işaretlenir.
+- Görev 3: `sigdir_alt_bosluk` H yerine `boyut` (W, H) alır (görüntü yüksekliği genişliğe bağlı). Eski iki takip testi (`test_takip_kesimi_kayar`, `test_dikey_uzaklasma_bulanik_dolgu`) varsayılan artık `kes` olduğu için `"duzen": "takip"` ile güncellendi. Ölçeklemede `flags=lanczos` (kalite).
 - Görev başlıkları yürütme betiği için "### Task N:" biçimine çevrildi (içerik aynı).
 
 - Spec "bugünkü `kodlayici("dikey")` 8,6 Mbps" diyor; gerçekte dikey NVENC 16M VBR (8,6M `hafif`'in). Hedef (20M) değişmedi.
