@@ -229,14 +229,12 @@ def derleme_kur(seans: Path, nolar: list[int]) -> list[dict]:
 
 
 def derleme_yaz(seans: Path, nolar: list[int]) -> Path:
-    """`kurgu.json`'un `derleme`'sini seçilen bölümlerle yazar: ölü kırpma kapalı, müzik konuşmada susar.
-    Başlık, Short'lar ve diğer alanlar korunur."""
+    """`kurgu.json`'un `derleme`'sini seçilen bölümlerle yazar, ölü kırpma kapalı. Başlık, Short'lar ve müzik
+    korunur; müziğin konuşmada susması (`muzik.konusmada = "sus"`) müziğe göre seçilir, burada yazılmaz."""
     yol = Path(seans) / "kurgu.json"
     plan = json_oku(yol) if yol.exists() else {"baslik": "", "derleme": [], "shorts": []}
     plan["derleme"] = derleme_kur(seans, nolar)
     plan["olu_kirp"] = False
-    if plan.get("muzik"):
-        plan["muzik"]["konusmada"] = "sus"
     json_yaz(yol, plan)
     return yol
 

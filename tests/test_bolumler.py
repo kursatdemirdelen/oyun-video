@@ -227,7 +227,7 @@ def test_derleme_cli_kurgu_yazar(tmp_path):
     derleme_yaz(s, [1, 2])
     k = json_oku(s / "kurgu.json")
     assert k["baslik"] == "Gece" and k["shorts"] == [{"ad": "x", "parcalar": []}]
-    assert k["olu_kirp"] is False and k["muzik"] == {"dosya": "m.mp3", "konusmada": "sus"}
+    assert k["olu_kirp"] is False and k["muzik"] == {"dosya": "m.mp3"}  # susturma müziğe göre seçilir
     assert [x.get("bolum") for x in k["derleme"]] == [1, None, 2]
 
 
