@@ -133,10 +133,13 @@ def menu_filtresi(adaylar: list[Aday], arac: list[float], esik: float = 0.3) -> 
     return out
 
 
-def adaylari_bul(seans: Path) -> list[Aday]:
+def adaylari_bul(seans: Path, sadece: set[str] | None = None) -> list[Aday]:
+    """Kayıtların aday listesi; `sadece` verilirse yalnız bu adlı kayıtlar (konuşma bölümlerinin yedeği)."""
     seans = Path(seans)
     tum: list[Aday] = []
     for v in videolar(seans / "kayitlar"):
+        if sadece is not None and v.name not in sadece:
+            continue
         a = seans / "analiz"
         oz = json_oku(a / f"{v.stem}.ozellik.json")
         arac_yol = a / f"{v.stem}.arac.json"

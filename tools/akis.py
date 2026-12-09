@@ -38,13 +38,13 @@ def _tespit(s: Path) -> None:
     tespit_et(s)
 
 
-def _adaylar(s: Path) -> None:
-    from tools.adaylar import adaylari_bul, onizleme_uret
-    bulunan = adaylari_bul(s)
-    print(onizleme_uret(s, bulunan), len(bulunan), "aday")
+def _bolumler(s: Path) -> None:
+    from tools.bolumler import hazirla_bolumler
+    sonuc = hazirla_bolumler(s)
+    print(sonuc["paragraf"], "paragraf;", f"yedek aday listesi: {', '.join(sonuc['yedek'])}" if sonuc["yedek"] else "")
 
 
-HAZIRLA = [("transkript", _transkript), ("analiz", _analiz), ("tespit", _tespit), ("adaylar", _adaylar)]
+HAZIRLA = [("transkript", _transkript), ("analiz", _analiz), ("tespit", _tespit), ("bolumler", _bolumler)]
 
 
 def _sure_yaz(seans: Path, adim: str, sn: float) -> None:

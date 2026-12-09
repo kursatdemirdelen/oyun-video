@@ -1,0 +1,168 @@
+"""Konuşma bölümleri: sohbet ağırlıklı kayıtları duraklamalardan paragraflara böler, nefes (konuşmasız) anlarını
+bulur. Claude paragrafları konulara göre `onizleme/bolumler.json`'da gruplar; uzun video ve Short'lar bölümlerden
+kurulur. Az konuşulan kayıtlar eski aday listesine (tools.adaylar) düşer."""
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from tools.ortak import Kelime, json_oku, json_yaz, videolar
+
+DURAKLAMA = 0.8  # sn: paragraf bu boşlukta bölünür (paragraf PARAGRAF_MIN'i doldurduysa)
+PARAGRAF_MIN = 20
+PARAGRAF_ZORLA = 60  # duraklama olmasa da paragraf bu süreyi aşmaz
+NEFES_MIN = 6  # sn: bu kadar konuşmasız aralık nefes adayıdır; paragraf da burada her zaman bölünür
+NEFES_SN = 3
+YOGUNLUK_ESIK = 20  # kelime/dk: altındaki kayıt eski aday listesine düşer
+PAY = 0.3  # sn: bölüm sınırının paragraf sınırından payı
+MENU_ESIK = 0.3  # araç güveni (adaylar.menu_filtresi ile aynı)
+
+
+@dataclass
+class Paragraf:
+    no: int
+    video: str
+    bas: float
+    son: float
+    satirlar: list[tuple[str, str]]
+
+
+def _etiket(iz: int, mik_iz: int | None) -> str:
+    return "Mikrofon" if mik_iz is not None and iz == mik_iz else "Sistem"
+
+
+def _paragraf(no: int, video: str, kel: list[Kelime], mik_iz: int | None) -> Paragraf:
+    satirlar: list[tuple[str, str]] = []
+    for k in kel:
+        e = _etiket(k.iz, mik_iz)
+        if satirlar and satirlar[-1][0] == e:
+            satirlar[-1] = (e, f"{satirlar[-1][1]} {k.metin}")
+        else:
+            satirlar.append((e, k.metin))
+    return Paragraf(no, video, kel[0].bas, max(k.son for k in kel), satirlar)
+
+
+def paragraflar_cikar(kelimeler: list[Kelime], video: str, ilk_no: int, mik_iz: int | None) -> list[Paragraf]:
+    """Kelimeleri (iki iz) zaman sırasıyla paragraflara böler: PARAGRAF_MIN dolduktan sonra ilk DURAKLAMA'da,
+    NEFES_MIN'lik sessizlikte her zaman, PARAGRAF_ZORLA'yı aşacaksa kelime sınırında."""
+    out: list[Paragraf] = []
+    grup: list[Kelime] = []
+    son = 0.0
+    for k in sorted(kelimeler, key=lambda x: x.bas):
+        if grup:
+            bosluk, sure = k.bas - son, son - grup[0].bas
+            if (bosluk >= NEFES_MIN or (sure >= PARAGRAF_MIN and bosluk >= DURAKLAMA)
+                    or k.son - grup[0].bas > PARAGRAF_ZORLA):
+                out.append(_paragraf(ilk_no + len(out), video, grup, mik_iz))
+                grup = []
+        grup.append(k)
+        son = k.son if len(grup) == 1 else max(son, k.son)
+    if grup:
+        out.append(_paragraf(ilk_no + len(out), video, grup, mik_iz))
+    return out
+
+
+def _sessizlikler(kelimeler: list[Kelime], sure: float) -> list[tuple[float, float]]:
+    out, t = [], 0.0
+    for k in sorted(kelimeler, key=lambda x: x.bas):
+        if k.bas - t >= NEFES_MIN:
+            out.append((t, k.bas))
+        t = max(t, k.son)
+    if sure - t >= NEFES_MIN:
+        out.append((t, sure))
+    return out
+
+
+def nefes_adaylari(kelimeler: list[Kelime], oz: dict, arac: list[float], video: str, sure: float) -> list[dict]:
+    """≥ NEFES_MIN sn konuşmasız aralıklar (menü/araçsız olanlar hariç); `nefes_bas`: aralıkta hareketin en
+    yüksek olduğu NEFES_SN'lik pencerenin başı."""
+    adim = oz["adim"]
+    hareket = np.asarray(oz["motion"], dtype=np.float32)
+    w = int(round(NEFES_SN / adim))
+    out = []
+    for a, b in _sessizlikler(kelimeler, sure):
+        if arac:
+            parca = arac[int(a):max(int(a) + 1, int(np.ceil(b)))]
+            if not parca or float(np.mean(parca)) < MENU_ESIK:
+                continue
+        i0, i1 = int(np.ceil(a / adim - 1e-9)), int(np.floor((b - NEFES_SN) / adim + 1e-9))
+        if i1 < i0 or i0 + w > len(hareket):
+            nefes = a
+        else:
+            i1 = min(i1, len(hareket) - w)
+            ort = [float(hareket[i:i + w].mean()) for i in range(i0, i1 + 1)]
+            nefes = (i0 + int(np.argmax(ort))) * adim
+        out.append({"video": video, "bas": round(a, 3), "son": round(b, 3), "nefes_bas": round(nefes, 3)})
+    return out
+
+
+def konusma_yogunlugu(kelimeler: list[Kelime], sure: float) -> float:
+    return len(kelimeler) / (sure / 60) if sure > 0 else 0.0
+
+
+def kisa_ad(video: str) -> str:
+    """`… 20.17.37.02.mp4` → `02`; noktasız adda kendisi."""
+    return Path(video).stem.rsplit(".", 1)[-1]
+
+
+def _dk(sn: float) -> str:
+    s = int(round(sn))
+    return f"{s // 60:02d}:{s % 60:02d}"
+
+
+def _konusma_md(paragraflar: list[Paragraf], yedek: list[str]) -> str:
+    s = ["# Konuşma paragrafları", "",
+         "Claude bunları konu değişince bölümlere ayırır ve `onizleme/bolumler.json` yazar.", ""]
+    if yedek:
+        s += ["Az konuşulan kayıtlar (eski aday listesinde, `adaylar.md`): " + ", ".join(yedek), ""]
+    for p in paragraflar:
+        s.append(f"### [{p.no}] {kisa_ad(p.video)} · {_dk(p.bas)}–{_dk(p.son)}")
+        s += [f"{e}: {m}" for e, m in p.satirlar]
+        s.append("")
+    return "\n".join(s)
+
+
+def hazirla_bolumler(seans: Path) -> dict:
+    """Kayıtları sırayla paragraflara böler; `onizleme/paragraflar.json`, `nefes.json`, `konusma.md` yazar.
+    Konuşma yoğunluğu YOGUNLUK_ESIK altındaki kayıtlar için eski aday listesi üretilir."""
+    from tools.adaylar import adaylari_bul, onizleme_uret
+    from tools.kanal import kanal
+    seans = Path(seans)
+    a = seans / "analiz"
+    paragraflar: list[Paragraf] = []
+    nefesler: list[dict] = []
+    yedek: list[str] = []
+    for v in videolar(seans / "kayitlar"):
+        oz = json_oku(a / f"{v.stem}.ozellik.json")
+        sure = len(oz["loud"]) * oz["adim"]
+        arac_yol = a / f"{v.stem}.arac.json"
+        arac = json_oku(arac_yol)["guven"] if arac_yol.exists() else []
+        kel: list[Kelime] = []
+        izler = []
+        for iz in (0, 1):
+            p = a / f"{v.stem}.iz{iz}.kelimeler.json"
+            if p.exists():
+                izler.append(iz)
+                kel += [Kelime(**d) for d in json_oku(p)]
+        if konusma_yogunlugu(kel, sure) < YOGUNLUK_ESIK:
+            yedek.append(v.name)
+            continue
+        mik = kanal().mikrofon_izi
+        paragraflar += paragraflar_cikar(kel, v.name, len(paragraflar) + 1, mik if mik in izler else None)
+        nefesler += nefes_adaylari(kel, oz, arac, v.name, sure)
+    o = seans / "onizleme"
+    json_yaz(o / "paragraflar.json", paragraflar)
+    json_yaz(o / "nefes.json", nefesler)
+    (o / "konusma.md").write_text(_konusma_md(paragraflar, yedek), encoding="utf-8")
+    if yedek:
+        onizleme_uret(seans, adaylari_bul(seans, sadece=set(yedek)))
+    return {"paragraf": len(paragraflar), "yedek": yedek}
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] != "hazirla":
+        sys.exit("Kullanım: python -m tools.bolumler hazirla <seans>")
+    print(hazirla_bolumler(Path(sys.argv[2])))
