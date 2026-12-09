@@ -256,6 +256,35 @@ def _sure(p: dict) -> float:
     return sn + (_mim_suresi(kanal().mimler / p["mim"]) if p.get("mim") else 0.0)
 
 
+def youtube_bolumleri(plan: dict, seans: Path) -> list[str]:
+    """Konuşma bölümlerinden kurulmuş derlemenin YouTube bölüm listesi (`00:00 Başlık`). Başlangıçlar son videonun
+    zaman çizgisinde (giriş ve nefesler dahil); ilk bölüm 00:00'dan sayılır (giriş klibi ayrı bölüm olamayacak kadar
+    kısa). YouTube kuralları (`bolum_hatalari`) sağlanmazsa ya da bölümlü parça yoksa boş liste."""
+    import tools.kurgu as kurgu
+    from tools.bolumler import BolumHatasi, bolumleri_oku
+    from tools.marka_video import BITIS_SN, GIRIS_SN
+    parcalar = kurgu.derleme_parcalari(plan, seans) if plan.get("derleme") else []
+    if not any(p.get("bolum") is not None for p in parcalar):
+        return []
+    try:
+        basliklar = {b.no: b.baslik for b in bolumleri_oku(seans)}
+    except (BolumHatasi, FileNotFoundError):
+        return []
+    t = GIRIS_SN if plan.get("giris", kurgu.MARKA_VARSAYILAN) else 0.0
+    liste: list[tuple[float, str]] = []
+    onceki = None
+    for p in parcalar:
+        no = p.get("bolum")
+        if no is not None and no != onceki:
+            liste.append((t, basliklar.get(no, f"Bölüm {no}")))
+            onceki = no
+        t += _sure(p)
+    if plan.get("bitis", kurgu.MARKA_VARSAYILAN):
+        t += BITIS_SN
+    liste[0] = (0.0, liste[0][1])
+    return [] if bolum_hatalari(liste, t) else [f"{_dk(a)} {ad}" for a, ad in liste]
+
+
 def taslak_yaz(seans: Path) -> Path:
     """<seans>/yayin_taslak.md: derlemenin zaman çizelgesi (giriş/bitiş dahil, son videoyla aynı) ve parça
     konuşmaları, Shorts konuşmaları, künye ve sabit metinler. Claude bundan yayin.md yazar."""
@@ -279,6 +308,8 @@ def taslak_yaz(seans: Path) -> Path:
             satir.append(f"- {_dk(t)} bitiş")
             t += BITIS_SN
         s += [f"## Derleme (toplam {_dk(t)})", "", *satir, ""]
+        if yb := youtube_bolumleri(plan, seans):  # konuşma bölümlerinden; açıklamaya olduğu gibi girer
+            s += ["## YouTube bölümleri", "", *yb, ""]
     for sh in plan.get("shorts", []):
         s += [f"## Short: {sh['ad']}", ""] + [f"- {_konusma(seans, p) or '(konuşma yok)'}" for p in sh["parcalar"]]
         if k := (sh.get("muzik", plan.get("muzik")) or {}).get("kunye"):  # videoda yok, açıklamaya girer
