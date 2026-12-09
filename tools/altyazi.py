@@ -38,7 +38,8 @@ def _baslik(dikey: bool, alt_bosluk: int | None = None, aile: str | None = None)
     boy, kenar, alt = (84, 6, 560) if dikey else (96, 7, 110)
     alt = alt if alt_bosluk is None else alt_bosluk
     if aile:  # iOS: kalın değil (ağırlık fontun kendisinde); yarı saydam koyu kontur + blur = hale
-        hiza, kenar_v = (8, STIL_UST) if alt_bosluk is None else (2, alt)
+        # kes/takip: üstte; sigdir: görüntünün alt kenarı H - alt_bosluk + 40, altyazı onun 40 px altındaki siyah bantta
+        hiza, kenar_v = 8, (STIL_UST if alt_bosluk is None else H - alt_bosluk + 80)
         stil = (f"Style: Replik,{aile},{STIL_PUNTO},&H00FFFFFF,&H00FFFFFF,&H90000000,&H00000000,"
                 f"0,0,0,0,100,100,0,0,1,4,0,{hiza},60,60,{kenar_v},1")
     else:

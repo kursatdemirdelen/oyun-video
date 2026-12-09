@@ -82,7 +82,7 @@ def test_altyazi_ios_vurgusu_ve_konumu(stilli_kanal, tmp_path):
     assert stil[1].startswith("Inter") and stil[18] == "8"  # kes/takip: üstte
     metin = ass_yaz(k, 0, 2, tmp_path / "b.ass", True, None, alt_bosluk=300).read_text(encoding="utf-8")
     stil = next(s for s in metin.splitlines() if s.startswith("Style:")).split(",")
-    assert stil[18] == "2" and stil[21] == "300"  # sigdir: alttaki bantta
+    assert stil[18] == "8" and stil[21] == str(1920 - 300 + 80)  # sigdir: görüntünün altındaki siyah bantta
 
 
 def test_ust_pencereleri():
