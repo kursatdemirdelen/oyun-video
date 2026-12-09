@@ -143,9 +143,10 @@ def kanal_oku(klasor: Path) -> Kanal:
 def _yazi(y) -> dict | None:
     if y is None:
         return None
-    if not isinstance(y, dict) or not isinstance(y.get("font"), str) or not all(
-            isinstance(y.get(r), list) and len(y[r]) == 2 for r in ("ust", "alt")):
-        raise KanalHatasi('kanal.json: "yazi" biçimi {"font": "dosya.ttf", "ust": [ağırlık, opsz], "alt": [...]}')
+    if not isinstance(y, dict) or not all(
+            isinstance(y.get(r), dict) and isinstance(y[r].get("font"), str) for r in ("ust", "alt")):
+        raise KanalHatasi('kanal.json: "yazi" biçimi {"ust": {"font": "dosya.ttf"}, '
+                          '"alt": {"font": "dosya.ttf", "wght": 500, "opsz": 20}}')
     return y
 
 

@@ -1,34 +1,35 @@
-"""Kanal yazı stili: Inter sabit örneği, buzlu cam kutu, iOS tarzı altyazı vurgusu."""
+"""Kanal yazı stili: Anton üst yazı, Inter altyazı (sabit örnek), kararma + gölge, altyazı hale ve konumu."""
 import shutil
-import subprocess
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from tools.ortak import FF, FONT, Kelime
+from tools.ortak import FONT, Kelime
 
-INTER = next((Path.home() / "Videos").glob("*/fontlar/Inter[[]opsz,wght[]].ttf"), Path("yok.ttf"))  # makinedeki kanal fontu
-YAZI = {"font": "Inter[opsz,wght].ttf", "ust": [600, 32], "alt": [500, 20]}
+FONTLAR = next((Path.home() / "Videos").glob("*/fontlar/Anton-Regular.ttf"), Path("yok/x")).parent
+YAZI = {"ust": {"font": "Anton-Regular.ttf"}, "alt": {"font": "Inter[opsz,wght].ttf", "wght": 500, "opsz": 20}}
 
 
 @pytest.fixture
-def inter_kanal(kanal_klasoru, kanal_degistir):
-    if not INTER.exists():
-        pytest.skip("Inter fontu bu makinede yok")
+def stilli_kanal(kanal_klasoru, kanal_degistir):
+    if not (FONTLAR / "Inter[opsz,wght].ttf").exists():
+        pytest.skip("kanal fontları bu makinede yok")
     (kanal_klasoru / "fontlar").mkdir(exist_ok=True)
-    shutil.copy(INTER, kanal_klasoru / "fontlar" / INTER.name)
+    for f in ("Anton-Regular.ttf", "Inter[opsz,wght].ttf"):
+        shutil.copy(FONTLAR / f, kanal_klasoru / "fontlar" / f)
     kanal_degistir(yazi=YAZI)
     return kanal_klasoru
 
 
-def test_stil_fontu_sabit_ornek(inter_kanal):
+def test_stil_fontu_sabit_ornek(stilli_kanal):
     from tools.stil import font_ailesi, stil_fontu
-    y = stil_fontu("ust")
-    assert y == inter_kanal / "fontlar" / ".onbellek" / "Inter-600-32.ttf" and y.exists()
+    y = stil_fontu("alt")
+    assert y == stilli_kanal / "fontlar" / ".onbellek" / "Inter-500-20.ttf" and y.exists()
     zaman = y.stat().st_mtime_ns
-    assert stil_fontu("ust") == y and y.stat().st_mtime_ns == zaman  # bir kez üretilir
-    assert font_ailesi(stil_fontu("alt")).startswith("Inter")
+    assert stil_fontu("alt") == y and y.stat().st_mtime_ns == zaman  # bir kez üretilir
+    assert font_ailesi(y).startswith("Inter")
+    assert stil_fontu("ust") == stilli_kanal / "fontlar" / "Anton-Regular.ttf"  # sabit font olduğu gibi
 
 
 def test_stil_yoksa_varsayilan():
@@ -36,43 +37,58 @@ def test_stil_yoksa_varsayilan():
     assert not stil_aktif() and stil_fontu("ust") == Path(FONT)
 
 
-def test_turkce_harfler_cizilir(inter_kanal):
+def test_yanlis_yazi_ayari(kanal_degistir):
+    from tools.kanal import KanalHatasi, kanal
+    kanal_degistir(yazi={"font": "x.ttf", "ust": [600, 32], "alt": [500, 20]})
+    with pytest.raises(KanalHatasi, match="yazi"):
+        kanal()
+
+
+def test_turkce_harfler_cizilir(stilli_kanal):
     from PIL import ImageFont
 
     from tools.stil import stil_fontu
-    f = ImageFont.truetype(str(stil_fontu("ust")), 80)
-    yok = f.getmask("\uffff").getbbox()  # .notdef
-    for h in "ğĞşŞıİçÇöÖüÜ":
-        assert f.getmask(h).getbbox() and f.getmask(h).size != (0, 0)
-        assert f.getmask(h).getbbox() != yok or h == "ı"
+    for rol in ("ust", "alt"):
+        f = ImageFont.truetype(str(stil_fontu(rol)), 80)
+        yok = f.getmask("\uffff").getbbox()  # .notdef
+        for h in "ğĞşŞİçÇöÖüÜ" + ("ı" if rol == "alt" else ""):
+            assert f.getmask(h).getbbox() and f.getmask(h).getbbox() != yok, (rol, h)
 
 
-def test_cam_beyaz_zeminde_kontrast(tmp_path):
-    from tools.stil import cam_filtresi
-    filtre = cam_filtresi("[0:v]", (140, 200, 940, 400), 48, "[s]")
-    r = subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=white:s=1080x1920:d=0.1", "-filter_complex",
-                        filtre, "-map", "[s]", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-                       capture_output=True, check=True)
-    k = np.frombuffer(r.stdout, np.uint8).reshape(1920, 1080, 3).astype(int)
-    ic = k[260:340, 300:780].mean()
-    assert ic <= 150  # beyaz yazı / kutu kontrastı ≥ 3:1
-    assert k[205, 145].mean() > 240  # köşe yuvarlak: köşe pikseli kutunun dışında kalır
-    assert k[150:190].mean() > 250  # kutu dışı değişmez
+def test_dengeli_satirlar(stilli_kanal):
+    from tools.stil import dengeli_sar, stil_fontu, tr_buyuk
+    assert tr_buyuk("bir insan") == "BİR İNSAN"
+    s = dengeli_sar("BİR İNSAN BU KADAR KEM GÖZLÜ OLAMAZ", 104, 930, stil_fontu("ust"))
+    assert s == "BİR İNSAN BU KADAR\nKEM GÖZLÜ OLAMAZ"
 
 
-def test_altyazi_ios_vurgusu(inter_kanal, tmp_path):
+def test_ust_yazi_karartma_ve_yazi(stilli_kanal):
+    from tools.stil import ust_yazi_png
+    im = np.asarray(ust_yazi_png("kem göz", (1080, 1920), 104, 930, 180))
+    assert im.shape == (960, 1080, 4)
+    assert im[5, 5, 3] > 140 and im[700, 5, 3] == 0  # üst kararır, bandın altı şeffaf
+    yazi = im[180:320]
+    assert ((yazi[..., :3].min(axis=2) > 235) & (yazi[..., 3] > 235)).sum() > 3000  # beyaz yazı
+    sigdir = np.asarray(ust_yazi_png("kem göz", (1080, 1920), 104, 930, 180, karartma=False))
+    assert sigdir[5, 5, 3] == 0
+
+
+def test_altyazi_ios_vurgusu_ve_konumu(stilli_kanal, tmp_path):
     from tools.altyazi import ass_yaz
     k = [Kelime("selam", 0.1, 0.5, 0), Kelime("dünya", 0.6, 0.9, 0)]
     metin = ass_yaz(k, 0, 2, tmp_path / "a.ass", True, None).read_text(encoding="utf-8")
-    assert "&H00FFFF&" not in metin and r"{\1a&H66&}" in metin
-    stil = next(s for s in metin.splitlines() if s.startswith("Style:"))
-    assert stil.split(",")[1].startswith("Inter")
+    assert "&H00FFFF&" not in metin and r"{\1a&H33&}" in metin and r"{\blur10}" in metin
+    stil = next(s for s in metin.splitlines() if s.startswith("Style:")).split(",")
+    assert stil[1].startswith("Inter") and stil[18] == "8"  # kes/takip: üstte
+    metin = ass_yaz(k, 0, 2, tmp_path / "b.ass", True, None, alt_bosluk=300).read_text(encoding="utf-8")
+    stil = next(s for s in metin.splitlines() if s.startswith("Style:")).split(",")
+    assert stil[18] == "2" and stil[21] == "300"  # sigdir: alttaki bantta
 
 
-def test_alt_kutulari(inter_kanal):
-    from tools.altyazi import alt_kutulari
-    k = [Kelime("selam", 0.1, 0.5, 0), Kelime("dünya", 0.6, 0.9, 0), Kelime("yeni", 3.0, 3.3, 0)]
-    kutular = alt_kutulari(k, 0, 5, None, 560)
-    assert [round(a, 1) for a, _, _ in kutular] == [0.1, 3.0]  # iki ifade
-    t0, t1, (x0, y0, x1, y1) = kutular[0]
-    assert t1 <= 3.0 and x0 > 0 and x1 < 1080 and abs((x0 + x1) / 2 - 540) <= 2 and y1 > 1920 - 560
+def test_ust_pencereleri():
+    from tools.kurgu import ust_pencereleri
+    assert ust_pencereleri(10, True, True) == [(0.0, 3.0), (8.0, 10)]
+    assert ust_pencereleri(10, True, False) == [(0.0, 3.0)]
+    assert ust_pencereleri(10, False, True) == [(8.0, 10)]
+    assert ust_pencereleri(4, True, True) == [(0.0, 4)]
+    assert ust_pencereleri(10, False, False) == []

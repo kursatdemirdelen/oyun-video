@@ -840,23 +840,23 @@ def test_short_fragman_varsayilan_kapali(kanal_yolu, tmp_path, monkeypatch):
     assert secilen == [1]  # yalnız açıkça isteyen Short
 
 
-def test_ust_yazi_tum_video_boyunca(tmp_path, monkeypatch):
-    """ust_yazi her parçada baştan sona görünür (özel karakterler birebir); varken başlık kartı çizilmez."""
+def test_ust_yazi_basta_ve_sonda(tmp_path, monkeypatch):
+    """ust_yazi videonun başında ve sonunda görünür, ortada görünmez (özel karakterler sorun çıkarmaz); varken
+    başlık kartı çizilmez."""
     import tools.kurgu as kurgu
     s = _seans(tmp_path)
     v = s / "kayitlar" / "a.mp4"
-    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=gray:s=1280x720:r=60:d=2",
-                    "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=2", "-map", "0:v", "-map", "1:a",
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=gray:s=1280x720:r=60:d=6",
+                    "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=6", "-map", "0:v", "-map", "1:a",
                     "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
     cagrilar, asil = [], kurgu._ff
     monkeypatch.setattr(kurgu, "_ff", lambda args, cwd=None: cagrilar.append(" ".join(map(str, args))) or asil(args, cwd))
-    _kurgu(s, shorts=[{"ad": "a", "baslik": "Başlık", "ust_yazi": "100%: Ali'nin \ yolu",
-                       "parcalar": [_p(v.name, 0, 1, altyazi=False), _p(v.name, 1, 1, altyazi=False)]}])
+    _kurgu(s, shorts=[{"ad": "a", "baslik": "Başlık", "ust_yazi": "100%: Ali'nin \\ yolu",
+                       "parcalar": [_p(v.name, i * 2, 2, altyazi=False) for i in range(3)]}])
     out = uret(s, sadece="shorts")[0]
     assert not any("lt(t," in c or "drawtext" in c for c in cagrilar)
-    for t in (0.1, 1.9):
-        k = _kare_rengi_bolge(out, t, 0, 600)
-        assert (k.min(axis=2) > 235).sum() > 2000  # beyaz yazı üst bölgede
+    beyaz = {t: int((_kare_rengi_bolge(out, t, 0, 600).min(axis=2) > 235).sum()) for t in (0.1, 3.0, 5.9)}
+    assert beyaz[0.1] > 2000 and beyaz[5.9] > 2000 and beyaz[3.0] < 50, beyaz
 
 
 def _kare_rengi_bolge(video, t, y0, y1):

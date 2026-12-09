@@ -16,9 +16,8 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.altyazi import alt_kutulari, ass_yaz
-from tools.stil import CAM_YARICAP, cam_filtresi, cam_maskesi, stil_aktif, stil_fontu, yazi_sar
-from tools.stil import yazi_png as stil_yazi_png
+from tools.altyazi import ass_yaz
+from tools.stil import stil_aktif, stil_fontu, ust_yazi_png, ust_yazi_satir_sayisi
 from tools.kirpma import fragman_sec, olu_kirp
 from tools.marka_video import bitis_uret, giris_uret
 from tools.katman import KUNYE_DIKEY_UST, yazi_png
@@ -42,8 +41,9 @@ KARARMA_DERLEME = (0.5, 0.8)  # derlemede açılış kararmadan gelir, kapanış
 MIK_KONUSMA, MIK_ARKA = 1.585, 0.708  # +4 dB / −3 dB
 GENIS, DIKEY, ONIZLEME = (2560, 1440), (1080, 1920), (1280, 720)
 TASLAK_BOYUT = (540, 960)  # Short taslağı: hızlı kontrol, cikti/taslak/
-UST_YAZI_PUNTO, UST_YAZI_MAKS_SATIR, UST_YAZI_GENISLIK = 96, 3, 0.84  # 1080 genişlikte; satır genişliği oranı
-UST_YAZI_Y, GORUNUR_UST = 220, 150  # kes/takip: yazının üst kenarı; Shorts ızgarasında görünen bandın başı
+UST_YAZI_PUNTO, UST_YAZI_MAKS_SATIR, UST_YAZI_GENISLIK = 104, 3, 0.86  # 1080 genişlikte; satır genişliği oranı
+UST_YAZI_Y, GORUNUR_UST = 180, 150  # kes/takip: yazının üst kenarı; Shorts ızgarasında görünen bandın başı
+UST_BAS_SN, UST_SON_SN, UST_GECIS = 3.0, 2.0, 0.3  # üst yazı başta/sonda görünür (döngüde başa bağlanır)
 # Ara parçalar: .mov + PCM ses (örnek düzeyinde tam süre). AAC birleştirmede tek sefer kodlanır;
 # parça başına AAC çerçeve yuvarlaması concat'te videoda boşluk açıyordu.
 ARA_SES = ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]
@@ -109,8 +109,8 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
         if muzik and not (kanal().muzik / muzik["dosya"]).exists():
             raise FileNotFoundError(f"Müzik yok: {kanal().muzik / muzik['dosya']}")
     for s in plan.get("shorts", []):
-        if s.get("ust_yazi") and yazi_sar(s["ust_yazi"], UST_YAZI_PUNTO, DIKEY[0] * UST_YAZI_GENISLIK,
-                                          stil_fontu("ust")).count("\n") >= UST_YAZI_MAKS_SATIR:
+        if s.get("ust_yazi") and ust_yazi_satir_sayisi(s["ust_yazi"], UST_YAZI_PUNTO,
+                                                       DIKEY[0] * UST_YAZI_GENISLIK) > UST_YAZI_MAKS_SATIR:
             raise ValueError(f"ust_yazi {UST_YAZI_MAKS_SATIR} satıra sığmıyor (short {s['ad']}); kısalt")
         if s.get("duzen", "kes") not in DUZENLER:
             raise ValueError(f"Geçersiz duzen: {s['duzen']!r} (short {s['ad']}; geçerli: {', '.join(DUZENLER)})")
@@ -208,7 +208,7 @@ def ses_parca_uret(parca: dict, seans: Path, hedef: Path, sozluk: list[str] | No
 def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[str] | None,
                baslik: str | None, model, gecici: Path, giris_kararma: float = 0.0,
                cikis_kararma: float = 0.0, boyut: tuple[int, int] | None = None, duzen: str = "kes",
-               ust_yazi: str | None = None) -> Path:
+               ust_yazi: str | None = None, ust_anlar: tuple[bool, bool] = (True, True)) -> Path:
     """Tek parçayı 60 fps'e, hedef çözünürlüğe (`boyut`; yoksa DIKEY/GENIS), alt yazı/bip/ses karışımıyla kodlar.
     Dikeyde `duzen`: kes/sigdir ffmpeg filtresiyle, takip YOLO takibi + numpy kadrajıyla."""
     seans, gecici = Path(seans), Path(gecici)
@@ -245,16 +245,7 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         if any(bas <= k.bas < bas + sure for k in tum):
             ass_yaz(tum, bas, sure, gecici / f"{ad}.ass", dikey, sozluk, alt_bosluk)
             fontlar = ""
-            if dikey and stil_aktif():  # iOS altyazı: ifade başına buzlu cam kutu, Inter libass'e verilir
-                olcek = W / DIKEY[0]
-                for j, (t0, t1, k) in enumerate(alt_kutulari(tum, bas, sure, sozluk, alt_bosluk or 560)):
-                    kutu, yr = tuple(round(v * olcek) for v in k), round(CAM_YARICAP["alt"] * olcek)
-                    m = cam_maskesi(kutu, yr, gecici / f"{ad}.maske{j}.png")
-                    mi = girdi.count("-i")  # maske sabit görüntü: her karede yeniden hesaplanmaz
-                    girdi += ["-loop", "1", "-framerate", "60", "-t", f"{sure:.3f}", "-i", m]
-                    f.append(cam_filtresi(son, kutu, yr, f"[ak{j}]", f"between(t,{t0:.3f},{t1:.3f})", f"ac{j}",
-                                          maske=f"[{mi}:v]"))
-                    son = f"[ak{j}]"
+            if dikey and stil_aktif():  # kanal altyazı fontu libass'e verilir
                 (gecici / "fontlar").mkdir(exist_ok=True)
                 shutil.copy(stil_fontu("alt"), gecici / "fontlar" / stil_fontu("alt").name)
                 fontlar = ":fontsdir=fontlar"
@@ -263,13 +254,14 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
     if yavas:
         f.append(f"{son}setpts=2*PTS,fps=60[yv]")
         son = "[yv]"
-    if dikey and (ust_yazi or baslik):  # iOS üst yazı: buzlu cam + PNG; başlık kartı aynı stilde, kısa süre
-        y = UST_YAZI_Y
-        if duzen == "sigdir":  # görüntünün üstündeki siyah bandın ortası (görünen bant içinde)
-            h = W * (bilgi.yukseklik - 2 * oyun.ust_kirp) / bilgi.genislik
-            y = None, int((H * SIGDIR_MERKEZ_ORAN - h / 2) / 2) * 2
-        son = _ust_yazi_ekle(ust_yazi or baslik, girdi, f, son, gecici, ad, (W, H), y, sure,
-                             None if ust_yazi else f"lt(t,{BASLIK_SN})")
+    cikis_sure = round(sure * (2 if yavas else 1) * 60) / 60
+    if dikey and (ust_yazi or baslik):  # üst yazı başta/sonda; başlık kartı aynı stilde, yalnız başta
+        bant = None
+        if duzen == "sigdir":  # görüntünün üstündeki siyah bant (1080 ölçüsünde)
+            h = DIKEY[0] * (bilgi.yukseklik - 2 * oyun.ust_kirp) / bilgi.genislik
+            bant = DIKEY[1] * SIGDIR_MERKEZ_ORAN - h / 2
+        pencere = ust_pencereleri(cikis_sure, *ust_anlar) if ust_yazi else [(0.0, min(BASLIK_SN, cikis_sure))]
+        son = _ust_yazi_ekle(ust_yazi or baslik, girdi, f, son, gecici, ad, (W, H), bant, cikis_sure, pencere)
     elif baslik:
         boy = round(92 * W / DIKEY[0]) if dikey else round(120 * W / GENIS[0])
         (gecici / f"{ad}.baslik.txt").write_text(baslik_sar(baslik, boy, W * 0.9), encoding="utf-8",
@@ -279,7 +271,6 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
                  f"fontcolor=white:borderw=8:bordercolor=black:x=(w-tw)/2:y=h*0.1:"
                  f"enable='lt(t,{BASLIK_SN})'[bs]")
         son = "[bs]"
-    cikis_sure = round(sure * (2 if yavas else 1) * 60) / 60
     if giris_kararma:
         f.append(f"{son}fade=t=in:st=0:d={giris_kararma}[fg]")
         son = "[fg]"
@@ -301,29 +292,36 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
 
 
 def _ust_yazi_ekle(metin: str, girdi: list, f: list, son: str, gecici: Path, ad: str, boyut: tuple[int, int],
-                   y, sure: float, enable: str | None) -> str:
-    """Üst yazıyı (buzlu cam kutu + beyaz yazı PNG'si) ekler; `y`: yazının üst kenarı (1080x1920 ölçüsünde) ya da
-    (None, bant_yuksekligi): yazı o bandın dikey ortasına. Sabit görüntüler girdi olarak eklenir. Döner: yeni etiket."""
+                   bant: float | None, cikis_sure: float, pencereler: list[tuple[float, float]]) -> str:
+    """Üst yazı katmanını (tools.stil.ust_yazi_png) `pencereler` içinde gösterir; pencere parça içinde başlıyor ya da
+    bitiyorsa kısa saydamlık geçişiyle. `bant`: sigdir'de üstteki siyah bandın yüksekliği (1080 ölçüsünde): yazı
+    bandın ortasına oturur, kararma çizilmez. Döner: yeni etiket."""
     W, H = boyut
-    olcek = W / DIKEY[0]
-    im, (bx0, by0, bx1, by1) = stil_yazi_png(metin, "ust", round(UST_YAZI_PUNTO * olcek),
-                                             round(W * UST_YAZI_GENISLIK))
-    x = (W - im.width) // 2
-    if isinstance(y, tuple):
-        y = max(round(GORUNUR_UST * olcek) - by0, (y[1] - im.height) // 2)
+    if bant is None:
+        y, karart = UST_YAZI_Y, True
     else:
-        y = round(y * olcek)
-    kutu, yr = (x + bx0, y + by0, x + bx1, y + by1), round(CAM_YARICAP["ust"] * olcek)
+        yuk = ust_yazi_satir_sayisi(metin, UST_YAZI_PUNTO, DIKEY[0] * UST_YAZI_GENISLIK) * UST_YAZI_PUNTO * 1.15
+        y, karart = max(GORUNUR_UST, round((bant - yuk) / 2)), False
     png = gecici / f"{ad}.ust.png"
-    im.save(png)
-    m = cam_maskesi(kutu, yr, gecici / f"{ad}.ustm.png")
-    sabit = ["-loop", "1", "-framerate", "60", "-t", f"{sure:.3f}", "-i"]
-    mi = girdi.count("-i")
-    girdi += [*sabit, m, *sabit, png]
-    en = f":enable='{enable}'" if enable else ""
-    f.append(cam_filtresi(son, kutu, yr, "[uyc]", enable, "uyk", maske=f"[{mi}:v]"))
-    f.append(f"[uyc][{mi + 1}:v]overlay={x}:{y}{en}[uy]")
-    return "[uy]"
+    ust_yazi_png(metin, (W, H), UST_YAZI_PUNTO, DIKEY[0] * UST_YAZI_GENISLIK, y, karart).save(png)
+    for j, (a, b) in enumerate(pencereler):
+        mi = girdi.count("-i")
+        girdi += ["-loop", "1", "-framerate", "60", "-t", f"{cikis_sure:.3f}", "-i", png]
+        gecis = "".join(([f",fade=t=in:st={a:.3f}:d={UST_GECIS}:alpha=1"] if a > 0 else [])
+                        + ([f",fade=t=out:st={b - UST_GECIS:.3f}:d={UST_GECIS}:alpha=1"] if b < cikis_sure else []))
+        f.append(f"[{mi}:v]format=rgba{gecis}[uk{j}];"
+                 f"{son}[uk{j}]overlay=0:0:enable='between(t,{a:.3f},{b:.3f})'[uy{j}]")
+        son = f"[uy{j}]"
+    return son
+
+
+def ust_pencereleri(cikis_sure: float, bas: bool, son: bool) -> list[tuple[float, float]]:
+    """Üst yazının parça içindeki görünme aralıkları: videonun ilk UST_BAS_SN'si ve son UST_SON_SN'si."""
+    p = ([(0.0, min(UST_BAS_SN, cikis_sure))] if bas else []) + (
+        [(max(0.0, cikis_sure - UST_SON_SN), cikis_sure)] if son else [])
+    if len(p) == 2 and p[1][0] <= p[0][1]:
+        p = [(0.0, cikis_sure)]
+    return p
 
 
 def _mim_suresi(mim: Path) -> float:
@@ -541,7 +539,8 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
         d = gecici / f"p{i:03d}.mov"
         parca_uret(p, seans, d, dikey, sozluk, baslik if i == ilk else None, model, gecici,
                    kararma[0] if i == 0 else 0.0, kararma[1] if i == len(parcalar) - 1 else 0.0, boyut=boyut, duzen=duzen,
-                   ust_yazi=ust_yazi)
+                   ust_yazi=ust_yazi if i in (ilk, len(parcalar) - 1) else None,
+                   ust_anlar=(i == ilk, i == len(parcalar) - 1))
         dosyalar.append(d)
         if p.get("mim"):
             m = gecici / f"p{i:03d}_mim.mov"

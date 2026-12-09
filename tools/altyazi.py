@@ -1,8 +1,8 @@
 """Kelime kelime vurgulu replik alt yazısı (ASS). Yalnızca gerçek transkript kullanılır.
 
-Dikeyde kanal stili (tools.stil) varsa iOS tarzı: Inter Medium, kontursuz, konuşulan kelime tam beyaz, diğerleri
-%60 beyaz; her ifadenin arkasına buzlu cam kutu (`alt_kutulari`) çizilir. Yoksa eski görünüm (Arial, kalın kontur,
-sarı vurgu).
+Dikeyde kanal stili (tools.stil) varsa iOS tarzı: altyazı fontu (Inter Medium), yumuşak koyu hale, konuşulan kelime
+tam beyaz, diğerleri %80 beyaz; kes/takip düzeninde ekranın üstünde (araba alt-ortada kalır), sigdir'de alttaki
+siyah bantta. Yoksa eski görünüm (Arial, kalın kontur, sarı vurgu).
 """
 from __future__ import annotations
 
@@ -14,9 +14,10 @@ from tools.sansur import sansurlenecek, yildizla
 BOSLUK_SN = 0.8
 UZATMA_SN = 0.3
 SARI, BEYAZ = r"{\c&H00FFFF&}", r"{\c&HFFFFFF&}"
-TAM, SOLUK = r"{\1a&H00&}", r"{\1a&H66&}"  # iOS vurgusu: tam beyaz / %60 beyaz
-STIL_PUNTO = 72  # dikey (1080 genişlik) iOS altyazı puntosu (libass: satır yüksekliği; harf ~60 px em)
-STIL_EM = 1.21  # libass puntosu / font em boyu (Inter ascender+descender)
+TAM, SOLUK = r"{\1a&H00&}", r"{\1a&H33&}"  # iOS vurgusu: tam beyaz / %80 beyaz
+HALE = r"{\blur10}"  # konturu yumuşak koyu haleye çevirir
+STIL_PUNTO = 72  # dikey (1080 genişlik) altyazı puntosu (libass: satır yüksekliği)
+STIL_UST = 500  # kes/takip: altyazının üst kenarı (üst yazının altında)
 
 
 def _zaman(t: float) -> str:
@@ -36,8 +37,10 @@ def _baslik(dikey: bool, alt_bosluk: int | None = None, aile: str | None = None)
     W, H = (1080, 1920) if dikey else (2560, 1440)
     boy, kenar, alt = (84, 6, 560) if dikey else (96, 7, 110)
     alt = alt if alt_bosluk is None else alt_bosluk
-    if aile:  # iOS: kontursuz, kalın değil (ağırlık fontun kendisinde)
-        stil = f"Style: Replik,{aile},{STIL_PUNTO},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,2,60,60,{alt},1"
+    if aile:  # iOS: kalın değil (ağırlık fontun kendisinde); yarı saydam koyu kontur + blur = hale
+        hiza, kenar_v = (8, STIL_UST) if alt_bosluk is None else (2, alt)
+        stil = (f"Style: Replik,{aile},{STIL_PUNTO},&H00FFFFFF,&H00FFFFFF,&H90000000,&H00000000,"
+                f"0,0,0,0,100,100,0,0,1,4,0,{hiza},60,60,{kenar_v},1")
     else:
         stil = (f"Style: Replik,Arial,{boy},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,"
                 f"-1,0,0,0,100,100,0,0,1,{kenar},0,2,60,60,{alt},1")
@@ -97,7 +100,7 @@ def ass_yaz(kelimeler: list[Kelime], bas: float, sure: float, yol: Path, dikey: 
         for i, k in enumerate(duz):
             bitis = duz[i + 1].bas if i + 1 < len(duz) else _ifade_sonu(ifadeler, n, sure)
             if aile:
-                metin = SOLUK + r"\N".join(" ".join((TAM + x.metin + SOLUK) if x is k else x.metin for x in satir)
+                metin = HALE + SOLUK + r"\N".join(" ".join((TAM + x.metin + SOLUK) if x is k else x.metin for x in satir)
                                            for satir in ifade)
             else:
                 metin = r"\N".join(" ".join((SARI + x.metin + BEYAZ) if x is k else x.metin for x in satir)
@@ -108,23 +111,3 @@ def ass_yaz(kelimeler: list[Kelime], bas: float, sure: float, yol: Path, dikey: 
     yol.write_text(_baslik(dikey, alt_bosluk, aile) + "\n".join(olaylar) + "\n", encoding="utf-8")
     return yol
 
-
-def alt_kutulari(kelimeler: list[Kelime], bas: float, sure: float, sansur: list[str] | None,
-                 alt_bosluk: int) -> list[tuple[float, float, tuple[int, int, int, int]]]:
-    """Dikey iOS altyazısında her ifadenin buzlu cam kutusu: (başlangıç, bitiş, (x0, y0, x1, y1)) 1080x1920
-    ölçüsünde. Yerleşim ASS ile aynı: alttan `alt_bosluk`, yatayda ortalı, satır yüksekliği = libass puntosu,
-    harf genişliği em = punto / 1.21."""
-    from PIL import ImageFont
-
-    from tools.stil import CAM_DOLGU, stil_fontu
-    f = ImageFont.truetype(str(stil_fontu("alt")), round(STIL_PUNTO / STIL_EM))
-    px, py = CAM_DOLGU["alt"]
-    ifadeler = _hazirla(kelimeler, bas, sure, True, sansur)
-    kutular = []
-    for n, ifade in enumerate(ifadeler):
-        w = max(f.getlength(" ".join(x.metin for x in satir)) for satir in ifade)
-        alt = 1920 - alt_bosluk
-        ust = alt - len(ifade) * STIL_PUNTO
-        kutu = (round(540 - w / 2 - px), round(ust - py), round(540 + w / 2 + px), round(alt + py))
-        kutular.append((ifade[0][0].bas, _ifade_sonu(ifadeler, n, sure), kutu))
-    return kutular

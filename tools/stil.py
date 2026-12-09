@@ -1,29 +1,33 @@
-"""Kanal yazı stili: iOS tarzı minimal yazı (kanal.json "yazi") ve buzlu cam kutu.
+"""Kanal yazı stili (kanal.json "yazi"): Shorts üst yazısı ve iOS tarzı altyazı fontları.
 
 `kanal.json`:
-    "yazi": {"font": "Inter[opsz,wght].ttf", "ust": [600, 32], "alt": [500, 20]}
-Font kanal klasörünün `fontlar/` altındadır; değişken fonttan rol başına sabit örnek (ağırlık, optik boyut)
-`fontlar/.onbellek/` altına bir kez çıkarılır, PIL ve libass aynı dosyayı kullanır. Ayar ya da font yoksa
-bugünkü FONT (Arial Bold) ve eski görünüm kullanılır.
+    "yazi": {"ust": {"font": "Anton-Regular.ttf"},
+             "alt": {"font": "Inter[opsz,wght].ttf", "wght": 500, "opsz": 20}}
+Fontlar kanal klasörünün `fontlar/` altındadır. Değişken fonttan rol başına sabit örnek (`wght`, `opsz`, `wdth`)
+`fontlar/.onbellek/` altına bir kez çıkarılır; PIL ve libass aynı dosyayı kullanır. Ayar ya da font yoksa bugünkü
+FONT (Arial Bold) ve eski görünüm kullanılır.
+
+Üst yazı: büyük harf, dengeli satırlar, kontursuz beyaz + yumuşak gölge; kes/takip düzeninde ekranın üstü yukarıdan
+aşağı hafifçe kararır (iOS kilit ekranı gibi), sigdir'de siyah bant zaten zemin olur.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from tools.ortak import FONT
 
-CAM_TON, CAM_OPAKLIK, CAM_BULANIK = "0x121216", 0.49, 30
-CAM_DOLGU = {"ust": (52, 40), "alt": (36, 26)}
-CAM_YARICAP = {"ust": 48, "alt": 40}
+EKSENLER = ("wght", "opsz", "wdth")
+KARARTMA_ORAN, KARARTMA_YOGUNLUK = 0.32, 0.6  # ekran yüksekliğinin üst %32'si, en üstte %60 siyah
+GOLGE_ALFA, GOLGE_BULANIK, GOLGE_KAYMA = 120, 8, 3  # 1080 genişlikte
 
 
 def _ayar() -> dict | None:
     from tools.kanal import kanal
     k = kanal()
     y = getattr(k, "yazi", None)
-    if not y or not (k.klasor / "fontlar" / y["font"]).exists():
+    if not y or not all((k.klasor / "fontlar" / y[r]["font"]).exists() for r in ("ust", "alt")):
         return None
     return y
 
@@ -34,21 +38,24 @@ def stil_aktif() -> bool:
 
 def stil_fontu(rol: str) -> Path:
     """`rol` (ust, alt) için sabit font dosyası; kanal stili yoksa FONT."""
+    from fontTools.ttLib import TTFont
+
     from tools.kanal import kanal
     y = _ayar()
     if y is None:
         return Path(FONT)
-    agirlik, opsz = y[rol]
-    kaynak = kanal().klasor / "fontlar" / y["font"]
-    hedef = kaynak.parent / ".onbellek" / f"{kaynak.stem.split('[')[0]}-{agirlik}-{opsz}.ttf"
+    r = y[rol]
+    kaynak = kanal().klasor / "fontlar" / r["font"]
+    eksen = {a.axisTag for a in TTFont(kaynak)["fvar"].axes} if "fvar" in TTFont(kaynak) else set()
+    if not eksen:
+        return kaynak
+    konum = {e: r[e] for e in EKSENLER if e in r and e in eksen}
+    ek = "-".join(str(konum[e]) for e in EKSENLER if e in konum)
+    hedef = kaynak.parent / ".onbellek" / f"{kaynak.stem.split('[')[0]}-{ek}.ttf"
     if not hedef.exists():
-        from fontTools.ttLib import TTFont
         from fontTools.varLib.instancer import instantiateVariableFont
-        f = TTFont(kaynak)
-        eksen = {a.axisTag: a for a in f["fvar"].axes}
-        konum = {"wght": agirlik} | ({"opsz": opsz} if "opsz" in eksen else {})
-        sabit = instantiateVariableFont(f, konum)
-        aile = f"{kaynak.stem.split('[')[0]} {agirlik}"  # libass/PIL için benzersiz, sade aile adı
+        sabit = instantiateVariableFont(TTFont(kaynak), konum)
+        aile = f"{kaynak.stem.split('[')[0]} {ek}"  # libass/PIL için benzersiz, sade aile adı
         ad = sabit["name"]
         for nid in (16, 17, 21, 22, 25):
             ad.removeNames(nameID=nid)
@@ -69,6 +76,10 @@ def font_ailesi(yol: Path) -> str:
     return TTFont(yol)["name"].getDebugName(1)
 
 
+def tr_buyuk(s: str) -> str:
+    return s.replace("i", "İ").upper()
+
+
 def yazi_sar(metin: str, boy: int, genislik: float, font: Path | str = FONT) -> str:
     """Metni `boy` puntoda `genislik` pikseli aşmayacak satırlara böler (kelime sınırından)."""
     f = ImageFont.truetype(str(font), boy)
@@ -81,54 +92,42 @@ def yazi_sar(metin: str, boy: int, genislik: float, font: Path | str = FONT) -> 
     return "\n".join(satirlar)
 
 
-def yazi_png(metin: str, rol: str, punto: int, genislik: int) -> tuple[Image.Image, tuple[int, int, int, int]]:
-    """Şeffaf zeminde beyaz, ortalanmış, sarılmış yazı (görüntü yazının sıkı sınırında). Döner: görüntü ve cam
-    kutusu (görüntüye göre, dolgulu: x0, y0, x1, y1)."""
-    font = ImageFont.truetype(str(stil_fontu(rol)), punto)
-    sarili = yazi_sar(metin, punto, genislik, stil_fontu(rol))
-    aralik = punto // 5
-    d = ImageDraw.Draw(Image.new("L", (1, 1)))
-    x0, y0, x1, y1 = (int(v // 1) if i < 2 else -int(-v // 1)  # PIL ondalıklı sınır döndürebilir
-                      for i, v in enumerate(d.multiline_textbbox((0, 0), sarili, font=font, align="center",
-                                                                 spacing=aralik)))
-    im = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
-    ImageDraw.Draw(im).multiline_text((-x0, -y0), sarili, font=font, fill="white", align="center", spacing=aralik)
-    px, py = CAM_DOLGU[rol]
-    return im, (-px, -py, im.width + px, im.height + py)
+def dengeli_sar(metin: str, boy: int, genislik: float, font: Path | str = FONT) -> str:
+    """`yazi_sar` gibi; iki satıra sığıyorsa satır boylarını dengeler ("BİR İNSAN BU KADAR / KEM GÖZLÜ OLAMAZ")."""
+    sarili = yazi_sar(metin, boy, genislik, font)
+    if sarili.count("\n") != 1:
+        return sarili
+    f = ImageFont.truetype(str(font), boy)
+    k = metin.split()
+    a, b = min(((" ".join(k[:i]), " ".join(k[i:])) for i in range(1, len(k))),
+               key=lambda s: max(f.getlength(s[0]), f.getlength(s[1])))
+    return f"{a}\n{b}"
 
 
-def _cift(n: float) -> int:
-    return int(round(n / 2)) * 2
+def ust_yazi_satir_sayisi(metin: str, punto: int, genislik: float) -> int:
+    return dengeli_sar(tr_buyuk(metin), punto, genislik, stil_fontu("ust")).count("\n") + 1
 
 
-def cam_maskesi(kutu: tuple[int, int, int, int], yaricap: int, yol: Path) -> Path:
-    """Kutunun yuvarlak köşeli alfa maskesi (gri PNG, kenarları yumuşatılmış); `cam_filtresi(maske=...)` için."""
-    x0, y0, x1, y1 = (_cift(v) for v in kutu)
-    w, h, r = x1 - x0, y1 - y0, min(yaricap, (y1 - y0) // 2)
-    m = Image.new("L", (w * 4, h * 4), 0)
-    ImageDraw.Draw(m).rounded_rectangle((0, 0, w * 4 - 1, h * 4 - 1), r * 4, fill=255)
-    m.resize((w, h), Image.LANCZOS).save(yol)
-    return Path(yol)
-
-
-def cam_filtresi(giris: str, kutu: tuple[int, int, int, int], yaricap: int, cikis: str,
-                 enable: str | None = None, ad: str = "cam", maske: str | None = None) -> str:
-    """Buzlu cam kutu: kutunun altındaki görüntü her karede bulanıklaşır, koyu tonla örtülür, yuvarlak köşeli
-    maskeyle aynı yere bindirilir. `giris`/`cikis` filtre etiketleri ([v] gibi). `maske`: `cam_maskesi` PNG'sinin
-    girdi etiketi ([3:v] gibi); verilmezse maske her karede geq ile hesaplanır (yavaş)."""
-    x0, y0, x1, y1 = (_cift(v) for v in kutu)
-    w, h, r = x1 - x0, y1 - y0, min(yaricap, (y1 - y0) // 2)
-    if maske:
-        return (f"{giris}split[{ad}a][{ad}b];"
-                f"[{ad}b]crop={w}:{h}:{x0}:{y0},gblur=sigma={CAM_BULANIK},"
-                f"drawbox=x=0:y=0:w=iw:h=ih:color={CAM_TON}@{CAM_OPAKLIK}:t=fill,format=yuva444p[{ad}r];"
-                f"{maske}format=gray,scale={w}:{h}[{ad}m];[{ad}r][{ad}m]alphamerge[{ad}c];"
-                f"[{ad}a][{ad}c]overlay={x0}:{y0}" + (f":enable='{enable}'" if enable else "") + cikis)
-    dis = f"pow(max(0\\,max({r}-X\\,X-({w - 1 - r})))\\,2)+pow(max(0\\,max({r}-Y\\,Y-({h - 1 - r})))\\,2)"
-    alfa = f"255*lte({dis}\\,{r * r})"
-    en = f":enable='{enable}'" if enable else ""
-    return (f"{giris}split[{ad}a][{ad}b];"
-            f"[{ad}b]crop={w}:{h}:{x0}:{y0},gblur=sigma={CAM_BULANIK},"
-            f"drawbox=x=0:y=0:w=iw:h=ih:color={CAM_TON}@{CAM_OPAKLIK}:t=fill,format=yuva444p,"
-            f"geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='{alfa}'[{ad}c];"
-            f"[{ad}a][{ad}c]overlay={x0}:{y0}{en}{cikis}")
+def ust_yazi_png(metin: str, boyut: tuple[int, int], punto: int, genislik: float, y: int,
+                 karartma: bool = True) -> Image.Image:
+    """Ekranın üst yarısı boyunda şeffaf katman: (isteğe bağlı) üstten kararma + büyük harf, ortalı, gölgeli beyaz
+    yazı; yazının üst kenarı `y`. Ölçüler 1080 genişliğe göre verilir, `boyut`a ölçeklenir."""
+    W, H = boyut
+    o = W / 1080
+    font_yolu = stil_fontu("ust")
+    boy = round(punto * o)
+    font = ImageFont.truetype(str(font_yolu), boy)
+    yazi = dengeli_sar(tr_buyuk(metin), boy, genislik * o, font_yolu)
+    tuval = Image.new("RGBA", (W, H // 2), (0, 0, 0, 0))
+    if karartma:
+        bant = round(H * KARARTMA_ORAN)
+        g = Image.linear_gradient("L").resize((W, bant)).point(lambda p: round((255 - p) * KARARTMA_YOGUNLUK))
+        tuval.paste((0, 0, 0, 255), (0, 0, W, bant), g)
+    ciz = dict(font=font, align="center", spacing=boy // 8, anchor="ma")
+    y = round(y * o)
+    golge = Image.new("RGBA", tuval.size, (0, 0, 0, 0))
+    ImageDraw.Draw(golge).multiline_text((W // 2, y + round(GOLGE_KAYMA * o)), yazi, fill=(0, 0, 0, GOLGE_ALFA),
+                                         stroke_width=2, stroke_fill=(0, 0, 0, GOLGE_ALFA), **ciz)
+    tuval = Image.alpha_composite(tuval, golge.filter(ImageFilter.GaussianBlur(GOLGE_BULANIK * o)))
+    ImageDraw.Draw(tuval).multiline_text((W // 2, y), yazi, fill="white", **ciz)
+    return tuval
