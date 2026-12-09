@@ -18,10 +18,41 @@ Kanal kurulmamışsa (`KanalHatasi: Kanal kurulmamış`) önce `kanal-kur` skill
 ```
 
 `--oyun` yalnız kanalda birden çok oyun varsa ve kullanıcı varsayılan dışındakini oynadıysa (`kanal.json`'daki
-`oyunlar` anahtarı). Kayıtları seansa taşır; transkript, analiz, tespit ve aday önizlemelerini üretir.
-Yarıda kalırsa seans klasörüyle tekrar: `hazirla <seans klasörü>` (taşıma atlanır).
-Bitince kullanıcıya yalnız şunu söyle: kaç aday çıktı, `onizleme/adaylar.md` ve önizleme videolarından
-seçim yapması. Videoları/görselleri sen açma.
+`oyunlar` anahtarı). Kayıtları seansa taşır; transkript, analiz, tespit ve konuşma paragraflarını üretir.
+Yarıda kalırsa seans klasörüyle tekrar: `hazirla <seans klasörü>` (taşıma atlanır). Yalnız paragraf adımı:
+`.venv\Scripts\python -m tools.bolumler hazirla <seans>`.
+
+Sohbetli kayıtlar `onizleme/konusma.md`'ye (paragraflar) düşer; az konuşulan kayıtlar (< 20 kelime/dk) eski aday
+listesine (`onizleme/adaylar.md` + önizleme videoları). Oyun profilindeki `terimler` (araç, parça adları) Whisper'a
+ipucu olarak gider.
+
+## 1b. Konuşma bölümleri (sohbetli kayıtlar)
+
+`konusma.md`'yi oku; konu değişince paragrafları bölümlere ayır (genelde 1–3 dk). Konu dışı/istenmeyen laf ayrı
+bölüm olsun ki kullanıcı atabilsin (bölüm içinden kesim yok). `onizleme/bolumler.json` yaz:
+`[{"no": 1, "baslik": "Spoiler ve tampon", "ozet": "tek satır", "paragraflar": [3, 7]}]` (aralık kapsayıcı, tek
+kayıtta, çakışmasız; paragraf atlanabilir). Sonra:
+
+```powershell
+.venv\Scripts\python -m tools.bolumler onizle <seans>    # bolum_NN.jpg/.mp4 + bolumler.md; hata varsa düzelt
+```
+
+Kullanıcıya `onizleme/bolumler.md`'yi sun (toplam süreyi söyle, süre sınırı koyma); özetleri okur, yalnız
+kararsız kaldıklarını izler. Seçtiği bölümlerden uzun video (sıra kullanıcının; nefes parçaları ve bölüm içi 2 sn+
+sessizlik kısaltması otomatik):
+
+```powershell
+.venv\Scripts\python -m tools.bolumler derleme <seans> 3 1 5 [--sessiz-kalsin]
+```
+
+`kurgu.json`'da `derleme` yazılır, altyazı yok, `olu_kirp: false`; başlık, Short'lar, müzik korunur. Müziği seçerken
+sor: konuşmada kısılsın (varsayılan) mı, tamamen sussun mu (`"muzik": {..., "konusmada": "sus"}`; yalnız nefes ve
+giriş/bitişte duyulur; sakin müzik için). Yayın taslağına YouTube bölümleri bölüm başlıklarından otomatik girer.
+Üretimden sonra `.venv\Scripts\python -m tools.bolumler kesimler <seans>` → `cikti/kesimler.jpg` (her kesimin
+önce/sonra karesi; sıçrama kontrolü).
+
+Short'lar da bölümlerden: bölümün paragraflarından 10–30 sn'lik tek olaylı anı kelime zamanlarıyla seç
+(`analiz/*.kelimeler.json`), 2. adımdaki biçimle.
 
 ## 2. Short planı (kullanıcının seçimiyle)
 
