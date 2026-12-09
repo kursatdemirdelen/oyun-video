@@ -180,7 +180,7 @@ def test_takip_kesimi_kayar(tmp_path, monkeypatch):
     from tools.tespit import KESIM_ORAN
     monkeypatch.setattr(kurgu, "takip_et", lambda *a: {"merkez": list(np.linspace(0, 1, 120)), "dolgu": [],
                                                        "genislik": [KESIM_ORAN] * 120})
-    _kurgu(s, shorts=[{"ad": "kay", "parcalar": [_p(v.name, 0, 2, altyazi=False)]}])
+    _kurgu(s, shorts=[{"ad": "kay", "duzen": "takip", "parcalar": [_p(v.name, 0, 2, altyazi=False)]}])
     out = uret(s, sadece="shorts")[0]
     bas, son = _kare_rengi(out, 0.05), _kare_rengi(out, 1.9)
     assert bas[0] > 150 and bas[2] < 80
@@ -234,7 +234,7 @@ def test_dikey_uzaklasma_bulanik_dolgu(tmp_path, monkeypatch):
                    check=True)
     monkeypatch.setattr(kurgu, "model_yukle", lambda: None)
     monkeypatch.setattr(kurgu, "takip_et", lambda *a: {"merkez": [0.5] * 120, "dolgu": [], "genislik": [1.0] * 120})
-    _kurgu(s, shorts=[{"ad": "uz", "parcalar": [_p(v.name, 0, 2, altyazi=False)]}])
+    _kurgu(s, shorts=[{"ad": "uz", "duzen": "takip", "parcalar": [_p(v.name, 0, 2, altyazi=False)]}])
     out = uret(s, sadece="shorts")[0]
     ust, orta = _piksel(out, 1.0, 100, 100), _piksel(out, 1.0, 540, 960)
     assert orta[0] > 230 and 90 < ust[0] < 200   # ön plan parlak kırmızı, üst/alt karartılmış dolgu
@@ -732,3 +732,31 @@ def test_cpu_ile_kisa_kurgu(tmp_path, ornek_video, monkeypatch):
     assert cikti and all(abs(incele(y).sure - 3.0) < 0.15 for y in cikti)
     r = subprocess.run([FF, "-hide_banner", "-i", str(cikti[0])], capture_output=True, text=True, errors="replace")
     assert "h264" in r.stderr
+
+
+def test_takipsiz_duzende_model_yuklenmez(kanal_yolu, tmp_path, monkeypatch):
+    """Model (YOLO) yalnız "takip" düzenli Short varsa yüklenir; düzen _bolum_uret'e geçer (varsayılan kes)."""
+    import tools.kurgu as kurgu
+    yukleme, duzenler = [], []
+    monkeypatch.setattr(kurgu, "model_yukle", lambda: yukleme.append(1))
+    monkeypatch.setattr(kurgu, "fragman_sec", lambda *a: None)
+    monkeypatch.setattr(kurgu, "_katmanlar", lambda *a: [])
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, duzen="?", **k: duzenler.append(duzen) or a[2])
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    s = _seans(tmp_path)
+    shorts = [{"ad": "a", "parcalar": [_p("a.mp4")]}, {"ad": "b", "parcalar": [_p("a.mp4")], "duzen": "sigdir"}]
+    json_yaz(s / "kurgu.json", {"baslik": "M", "derleme": [], "shorts": shorts})
+    uret(s, sadece="shorts")
+    assert yukleme == [] and duzenler == ["kes", "sigdir"]
+    shorts.append({"ad": "c", "parcalar": [_p("a.mp4")], "duzen": "takip"})
+    json_yaz(s / "kurgu.json", {"baslik": "M", "derleme": [], "shorts": shorts})
+    uret(s, sadece="shorts")
+    assert yukleme == [1]
+
+
+def test_planda_gecersiz_duzen(kanal_yolu, tmp_path):
+    s = _seans(tmp_path)
+    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")], "duzen": "yan"}]}
+    with pytest.raises(ValueError, match="duzen"):
+        plan_dogrula(plan, s)

@@ -20,7 +20,7 @@ from tools.altyazi import ass_yaz
 from tools.kirpma import fragman_sec, olu_kirp
 from tools.marka_video import bitis_uret, giris_uret
 from tools.katman import KUNYE_DIKEY_UST, yazi_png
-from tools.dikey import dikey_ham_uret
+from tools.dikey import DUZENLER, dikey_filtre, dikey_ham_uret, sigdir_alt_bosluk
 from tools.kanal import TAKIP_SINIFLARI, kanal, seans_oyunu
 from tools.ortak import (FF, FONT, Kelime, incele, kodlayici,
                          json_oku, mikrofon_var)
@@ -101,6 +101,9 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
     for muzik in [plan.get("muzik"), *(s.get("muzik") for s in plan.get("shorts", []))]:
         if muzik and not (kanal().muzik / muzik["dosya"]).exists():
             raise FileNotFoundError(f"Müzik yok: {kanal().muzik / muzik['dosya']}")
+    for s in plan.get("shorts", []):
+        if s.get("duzen", "kes") not in DUZENLER:
+            raise ValueError(f"Geçersiz duzen: {s['duzen']!r} (short {s['ad']}; geçerli: {', '.join(DUZENLER)})")
 
 
 def _duzelt(kelimeler: list[Kelime], duzeltmeler: list[dict]) -> list[Kelime]:
@@ -194,35 +197,42 @@ def ses_parca_uret(parca: dict, seans: Path, hedef: Path, sozluk: list[str] | No
 
 def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[str] | None,
                baslik: str | None, model, gecici: Path, giris_kararma: float = 0.0,
-               cikis_kararma: float = 0.0, boyut: tuple[int, int] | None = None) -> Path:
-    """Tek parçayı 60 fps'e, hedef çözünürlüğe (yatayda `boyut` ya da GENIS), alt yazı/bip/ses karışımıyla kodlar."""
+               cikis_kararma: float = 0.0, boyut: tuple[int, int] | None = None, duzen: str = "kes") -> Path:
+    """Tek parçayı 60 fps'e, hedef çözünürlüğe (`boyut`; yoksa DIKEY/GENIS), alt yazı/bip/ses karışımıyla kodlar.
+    Dikeyde `duzen`: kes/sigdir ffmpeg filtresiyle, takip YOLO takibi + numpy kadrajıyla."""
     seans, gecici = Path(seans), Path(gecici)
     kaynak = seans / "kayitlar" / parca["video"]
     bilgi = incele(kaynak)
     bas, sure, yavas = float(parca["bas"]), float(parca["sure"]), bool(parca.get("yavas"))
     ad = Path(hedef).stem
-    W, H = DIKEY if dikey else (boyut or GENIS)
+    W, H = boyut or (DIKEY if dikey else GENIS)
     kel = {iz: _kelimeler(seans, kaynak.stem, iz) for iz in (0, 1)}
     mik = mikrofon_var(bilgi)
     oyun = seans_oyunu(seans)
 
     girdi = ["-ss", bas, "-t", sure, "-i", kaynak]
-    if dikey:  # kadraj (takip + yumuşak uzaklaşma) numpy'da çizilir; ham video 0. giriş, ses 1. giriş
+    takipli = dikey and duzen == "takip"
+    alt_bosluk = None
+    if takipli:  # kadraj (takip + yumuşak uzaklaşma) numpy'da çizilir; ham video 0. giriş, ses 1. giriş
         takip = takip_et(kaynak, bas, sure, model, TAKIP_SINIFLARI[oyun.takip], oyun.ust_kirp)
         ham = dikey_ham_uret(kaynak, bas, sure, takip, gecici / f"{ad}.ham.mov", oyun.ust_kirp)
         girdi = ["-i", ham, *girdi]
         f = ["[0:v]setsar=1[s]"]
+    elif dikey:
+        f = [dikey_filtre(duzen, oyun.ust_kirp, (W, H))]
+        if duzen == "sigdir":  # altyazı görüntünün üstünde kalsın (ASS ölçüsü her zaman 1080x1920)
+            alt_bosluk = sigdir_alt_bosluk((bilgi.genislik, bilgi.yukseklik), oyun.ust_kirp, DIKEY)
     else:
         k = oyun.ust_kirp
         f = [f"[0:v]fps=60,crop=iw:ih-{2 * k}:0:{k},scale={W}:{H},setsar=1[s]"]
-    ai = 1 if dikey else 0
+    ai = 1 if takipli else 0
     son = "[s]"
     alt = parca.get("altyazi", True)  # True = iki iz, 0/1 = yalnız o iz, False/None = yok
     if alt is not False and alt is not None:
         izler = (0, 1) if alt is True else (int(alt),)
         tum = [k for iz in izler if iz == 0 or mik for k in kel[iz]]
         if any(bas <= k.bas < bas + sure for k in tum):
-            ass_yaz(tum, bas, sure, gecici / f"{ad}.ass", dikey, sozluk)
+            ass_yaz(tum, bas, sure, gecici / f"{ad}.ass", dikey, sozluk, alt_bosluk)
             f.append(f"{son}subtitles=filename={ad}.ass[alt]")
             son = "[alt]"
     if yavas:
@@ -456,7 +466,8 @@ def _katman_filtresi(katmanlar: list[dict], ilk_giris: int) -> tuple[str, str]:
 def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, sozluk, baslik, model,
                 gecici: Path, kararma: tuple[float, float] = (0.0, 0.0), muzik: dict | None = None,
                 katmanlar: list[dict] | None = None, boyut: tuple[int, int] | None = None,
-                kodla: list[str] | None = None, giris: Path | None = None, bitis: Path | None = None) -> Path:
+                kodla: list[str] | None = None, giris: Path | None = None, bitis: Path | None = None,
+                duzen: str = "kes") -> Path:
     """Parçaları üretip birleştirir; `giris`/`bitis` hazır klipleri (aynı biçim) başa/sona eklenir. Katman
     zamanları birleşik videoya göre verilir (giriş dahil)."""
     gsn = incele(giris).sure if giris else 0.0
@@ -466,7 +477,7 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
     for i, p in enumerate(parcalar):
         d = gecici / f"p{i:03d}.mov"
         parca_uret(p, seans, d, dikey, sozluk, baslik if i == ilk else None, model, gecici,
-                   kararma[0] if i == 0 else 0.0, kararma[1] if i == len(parcalar) - 1 else 0.0, boyut=boyut)
+                   kararma[0] if i == 0 else 0.0, kararma[1] if i == len(parcalar) - 1 else 0.0, boyut=boyut, duzen=duzen)
         dosyalar.append(d)
         if p.get("mim"):
             m = gecici / f"p{i:03d}_mim.mov"
@@ -584,7 +595,8 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                 _ff(["-i", genis, "-vf", "scale=1920:1080", *kodlayici("hafif"), hafif])
                 sonuc += [genis, hafif]
         if sadece in (None, "shorts") and plan.get("shorts"):
-            model = model_yukle()
+            takipli = any(s.get("duzen", "kes") == "takip" for s in plan["shorts"])
+            model = model_yukle() if takipli else None  # YOLO yalnız takip düzeni için
             for i, s in enumerate(plan["shorts"]):
                 out = hedef / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
                 muzik = s.get("muzik", plan.get("muzik"))  # Short'un kendi müziği planınkini ezer
@@ -595,7 +607,7 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                     parcalar = beat_hizala(parcalar, float(muzik["bpm"]))
                 kat = _katmanlar({**plan, "muzik": muzik}, parcalar, seans, DIKEY, gecici / f"katman_short_{i}", True)
                 sonuc.append(_bolum_uret(parcalar, seans, out, True, sozluk, s.get("baslik"), model,
-                                         gecici, muzik=muzik, katmanlar=kat))
+                                         gecici, muzik=muzik, katmanlar=kat, duzen=s.get("duzen", "kes")))
     return sonuc
 
 

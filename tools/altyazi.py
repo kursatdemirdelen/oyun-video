@@ -16,9 +16,10 @@ def _zaman(t: float) -> str:
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
 
 
-def _baslik(dikey: bool) -> str:
+def _baslik(dikey: bool, alt_bosluk: int | None = None) -> str:
     W, H = (1080, 1920) if dikey else (2560, 1440)
     boy, kenar, alt = (84, 6, 560) if dikey else (96, 7, 110)
+    alt = alt if alt_bosluk is None else alt_bosluk
     return ("[Script Info]\nScriptType: v4.00+\n"
             f"PlayResX: {W}\nPlayResY: {H}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
             "[V4+ Styles]\n"
@@ -49,7 +50,7 @@ def _ifadeler(kelimeler: list[Kelime], satir_max: int) -> list[list[list[Kelime]
 
 
 def ass_yaz(kelimeler: list[Kelime], bas: float, sure: float, yol: Path, dikey: bool,
-            sansur: list[str] | None) -> Path:
+            sansur: list[str] | None, alt_bosluk: int | None = None) -> Path:
     satir_max = 28 if dikey else 42
     kotu = {id(k) for k in sansurlenecek(kelimeler, sansur)} if sansur else set()
     secili = []
@@ -69,5 +70,5 @@ def ass_yaz(kelimeler: list[Kelime], bas: float, sure: float, yol: Path, dikey: 
             olaylar.append(f"Dialogue: 0,{_zaman(k.bas)},{_zaman(bitis)},Replik,,0,0,0,,{metin}")
     yol = Path(yol)
     yol.parent.mkdir(parents=True, exist_ok=True)
-    yol.write_text(_baslik(dikey) + "\n".join(olaylar) + "\n", encoding="utf-8")
+    yol.write_text(_baslik(dikey, alt_bosluk) + "\n".join(olaylar) + "\n", encoding="utf-8")
     return yol
