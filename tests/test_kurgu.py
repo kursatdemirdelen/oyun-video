@@ -180,7 +180,7 @@ def test_takip_kesimi_kayar(tmp_path, monkeypatch):
     from tools.tespit import KESIM_ORAN
     monkeypatch.setattr(kurgu, "takip_et", lambda *a: {"merkez": list(np.linspace(0, 1, 120)), "dolgu": [],
                                                        "genislik": [KESIM_ORAN] * 120})
-    _kurgu(s, shorts=[{"ad": "kay", "parcalar": [_p(v.name, 0, 2, altyazi=False)]}])
+    _kurgu(s, shorts=[{"ad": "kay", "duzen": "takip", "parcalar": [_p(v.name, 0, 2, altyazi=False)]}])
     out = uret(s, sadece="shorts")[0]
     bas, son = _kare_rengi(out, 0.05), _kare_rengi(out, 1.9)
     assert bas[0] > 150 and bas[2] < 80
@@ -234,7 +234,7 @@ def test_dikey_uzaklasma_bulanik_dolgu(tmp_path, monkeypatch):
                    check=True)
     monkeypatch.setattr(kurgu, "model_yukle", lambda: None)
     monkeypatch.setattr(kurgu, "takip_et", lambda *a: {"merkez": [0.5] * 120, "dolgu": [], "genislik": [1.0] * 120})
-    _kurgu(s, shorts=[{"ad": "uz", "parcalar": [_p(v.name, 0, 2, altyazi=False)]}])
+    _kurgu(s, shorts=[{"ad": "uz", "duzen": "takip", "parcalar": [_p(v.name, 0, 2, altyazi=False)]}])
     out = uret(s, sadece="shorts")[0]
     ust, orta = _piksel(out, 1.0, 100, 100), _piksel(out, 1.0, 540, 960)
     assert orta[0] > 230 and 90 < ust[0] < 200   # ön plan parlak kırmızı, üst/alt karartılmış dolgu
@@ -359,6 +359,50 @@ def test_sifir_sureli_kelimeler_atilir(tmp_path):
              [Kelime("Sana", 1.0, 1.4, 1), Kelime("bir", 1.4, 1.4, 1), Kelime("çarpayım", 1.4, 1.4, 1),
               Kelime("Seni", 1.4, 1.6, 1), Kelime("M", 2.0, 2.0, 1)])
     assert [k.metin for k in kurgu._kelimeler(s, "v", 1)] == ["Sana", "Seni"]
+
+
+def test_short_kendi_muzigini_kullanir(kanal_yolu, tmp_path, monkeypatch):
+    """Short'taki "muzik" planınkini ezer (null → müziksiz); yoksa planınki kullanılır. Künye de aynı müzikten."""
+    import tools.kurgu as kurgu
+    monkeypatch.setattr(kurgu, "model_yukle", lambda: None)
+    monkeypatch.setattr(kurgu, "fragman_sec", lambda *a: None)
+    kunyeler, muzikler = [], []
+    monkeypatch.setattr(kurgu, "_katmanlar", lambda plan, *a: kunyeler.append(plan.get("muzik")) or [])
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, muzik=None, **k: muzikler.append(muzik) or a[2])
+    s = _seans(tmp_path)
+    ana, ozel = {"dosya": "ana.mp3"}, {"dosya": "ozel.mp3", "kunye": "Müzik: Özel"}
+    json_yaz(s / "kurgu.json", {"baslik": "M", "derleme": [], "muzik": ana, "shorts": [
+        {"ad": "a", "parcalar": [_p("a.mp4")], "muzik": ozel},
+        {"ad": "b", "parcalar": [_p("a.mp4")]},
+        {"ad": "c", "parcalar": [_p("a.mp4")], "muzik": None}]})
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    uret(s, sadece="shorts")
+    assert muzikler == [ozel, ana, None]
+    assert kunyeler == [{"dosya": "ozel.mp3"}, ana, None]  # Short videosuna künye yazılmaz (açıklamada)
+
+
+def test_uzun_baslik_satirlara_bolunur():
+    """Dikey başlık sabit puntoda; sığmayan başlık kelime sınırından satırlara bölünür, kısa başlık tek satır."""
+    from PIL import ImageFont
+
+    from tools.kurgu import baslik_sar
+    from tools.ortak import FONT
+    uzun = "Bir insan bu kadar kem gözlü olamaz"
+    m = baslik_sar(uzun, 92, 972)
+    f = ImageFont.truetype(FONT, 92)
+    assert "\n" in m and all(f.getlength(s) <= 972 for s in m.split("\n"))
+    assert m.replace("\n", " ") == uzun
+    assert baslik_sar("Dağda tandem", 92, 972) == "Dağda tandem"
+
+
+def test_short_muzik_dosyasi_yok(kanal_yolu, tmp_path):
+    kanal_yolu(muzik=tmp_path / "muzik")
+    s = _seans(tmp_path)
+    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")],
+                                                      "muzik": {"dosya": "yok.mp3"}}]}
+    with pytest.raises(FileNotFoundError, match="Müzik"):
+        plan_dogrula(plan, s)
 
 
 @pytest.mark.gpu
@@ -645,7 +689,7 @@ def test_short_basina_fragman_eklenir(tmp_path, ornek_video, monkeypatch):
     json_yaz(s / "analiz" / "a.ozellik.json", {"video": "a.mp4", "adim": 0.5, "loud": loud, "hi": [0] * 16,
                                                "motion": [5.0] * 16, "mik_loud": None})
     json_yaz(s / "kurgu.json", {"baslik": "F", "derleme": [], "shorts": [
-        {"ad": "f", "parcalar": [_p("a.mp4", 1, 5.5, altyazi=False)]},
+        {"ad": "f", "fragman": True, "parcalar": [_p("a.mp4", 1, 5.5, altyazi=False)]},
         {"ad": "g", "fragman": False, "parcalar": [_p("a.mp4", 1, 5.5, altyazi=False)]}]})
     f, g = uret(s, sadece="shorts")
     assert incele(f).sure == pytest.approx(5.5 + 1.2, abs=0.05)
@@ -689,3 +733,164 @@ def test_cpu_ile_kisa_kurgu(tmp_path, ornek_video, monkeypatch):
     assert cikti and all(abs(incele(y).sure - 3.0) < 0.15 for y in cikti)
     r = subprocess.run([FF, "-hide_banner", "-i", str(cikti[0])], capture_output=True, text=True, errors="replace")
     assert "h264" in r.stderr
+
+
+def test_takipsiz_duzende_model_yuklenmez(kanal_yolu, tmp_path, monkeypatch):
+    """Model (YOLO) yalnız "takip" düzenli Short varsa yüklenir; düzen _bolum_uret'e geçer (varsayılan kes)."""
+    import tools.kurgu as kurgu
+    yukleme, duzenler = [], []
+    monkeypatch.setattr(kurgu, "model_yukle", lambda: yukleme.append(1))
+    monkeypatch.setattr(kurgu, "fragman_sec", lambda *a: None)
+    monkeypatch.setattr(kurgu, "_katmanlar", lambda *a: [])
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, duzen="?", **k: duzenler.append(duzen) or a[2])
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    s = _seans(tmp_path)
+    shorts = [{"ad": "a", "parcalar": [_p("a.mp4")]}, {"ad": "b", "parcalar": [_p("a.mp4")], "duzen": "sigdir"}]
+    json_yaz(s / "kurgu.json", {"baslik": "M", "derleme": [], "shorts": shorts})
+    uret(s, sadece="shorts")
+    assert yukleme == [] and duzenler == ["kes", "sigdir"]
+    shorts.append({"ad": "c", "parcalar": [_p("a.mp4")], "duzen": "takip"})
+    json_yaz(s / "kurgu.json", {"baslik": "M", "derleme": [], "shorts": shorts})
+    uret(s, sadece="shorts")
+    assert yukleme == [1]
+
+
+def test_planda_gecersiz_duzen(kanal_yolu, tmp_path):
+    s = _seans(tmp_path)
+    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")], "duzen": "yan"}]}
+    with pytest.raises(ValueError, match="duzen"):
+        plan_dogrula(plan, s)
+
+
+def test_short_videosu_tek_kez_kayipli_kodlanir(tmp_path, monkeypatch):
+    """Ara parçalar kayıpsız (x264 qp 0); video yalnız son geçişte kayıplı kodlanır (müzikli ve müziksiz)."""
+    import tools.kurgu as kurgu
+    s = _seans(tmp_path)
+    v = s / "kayitlar" / "a.mp4"
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=60:d=1",
+                    "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=1", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
+    cagrilar, asil = [], kurgu._ff
+    monkeypatch.setattr(kurgu, "_ff", lambda args, cwd=None: cagrilar.append([str(a) for a in args]) or asil(args, cwd))
+    _kurgu(s, shorts=[{"ad": "a", "parcalar": [_p(v.name, 0, 0.5, altyazi=False), _p(v.name, 0.5, 0.5, altyazi=False)]}])
+    uret(s, sadece="shorts")
+
+    def kayipli(a):
+        if "-c:v" not in a:
+            return False
+        kod = a[a.index("-c:v") + 1]
+        return kod == "h264_nvenc" or (kod == "libx264" and "-qp" not in a)
+    assert sum(map(kayipli, cagrilar)) == 1
+
+
+def _uc_short(s):
+    _kurgu(s, shorts=[{"ad": ad, "parcalar": [_p("a.mp4")]} for ad in ("a", "b", "c")])
+
+
+def test_bilinmeyen_short_adi_hata(kanal_yolu, tmp_path, monkeypatch):
+    import tools.kurgu as kurgu
+    cagri = []
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, **k: cagri.append(a))
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    s = _seans(tmp_path)
+    _uc_short(s)
+    with pytest.raises(ValueError, match="yok"):
+        uret(s, shorts=["b", "yok"])
+    assert cagri == []
+
+
+def test_yalniz_secilen_short(kanal_yolu, tmp_path, monkeypatch):
+    import tools.kurgu as kurgu
+    ciktilar = []
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, **k: ciktilar.append(a[2].name) or a[2])
+    monkeypatch.setattr(kurgu, "_katmanlar", lambda *a: [])
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    s = _seans(tmp_path)
+    _uc_short(s)
+    uret(s, shorts=["b"])  # --short tek başına yeter: derleme üretilmez
+    assert ciktilar == ["short_b.mp4"]
+
+
+def test_taslak_yolu_ve_boyutu(tmp_path):
+    s = _seans(tmp_path)
+    v = s / "kayitlar" / "a.mp4"
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=60:d=1",
+                    "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=1", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
+    _kurgu(s, shorts=[{"ad": "a", "baslik": "Uzun bir başlık deneme", "parcalar": [_p(v.name, 0, 1, altyazi=False)]}])
+    out = uret(s, shorts=["a"], taslak=True)[0]
+    b = incele(out)
+    assert out == s / "cikti" / "taslak" / "short_a.mp4"
+    assert (b.genislik, b.yukseklik) == (540, 960) and round(b.fps) == 30
+    assert not (s / "cikti" / "short_a.mp4").exists()
+
+
+def test_short_fragman_varsayilan_kapali(kanal_yolu, tmp_path, monkeypatch):
+    import tools.kurgu as kurgu
+    secilen = []
+    monkeypatch.setattr(kurgu, "fragman_sec", lambda parcalar, s: secilen.append(len(parcalar)))
+    monkeypatch.setattr(kurgu, "_katmanlar", lambda *a: [])
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, **k: a[2])
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    s = _seans(tmp_path)
+    _kurgu(s, shorts=[{"ad": "a", "parcalar": [_p("a.mp4")]},
+                      {"ad": "b", "parcalar": [_p("a.mp4")], "fragman": True}])
+    uret(s, sadece="shorts")
+    assert secilen == [1]  # yalnız açıkça isteyen Short
+
+
+def test_ust_yazi_basta_ve_sonda(tmp_path, monkeypatch):
+    """ust_yazi videonun başında ve sonunda görünür, ortada görünmez (özel karakterler sorun çıkarmaz); varken
+    başlık kartı çizilmez."""
+    import tools.kurgu as kurgu
+    s = _seans(tmp_path)
+    v = s / "kayitlar" / "a.mp4"
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=gray:s=1280x720:r=60:d=6",
+                    "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=6", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
+    cagrilar, asil = [], kurgu._ff
+    monkeypatch.setattr(kurgu, "_ff", lambda args, cwd=None: cagrilar.append(" ".join(map(str, args))) or asil(args, cwd))
+    _kurgu(s, shorts=[{"ad": "a", "baslik": "Başlık", "ust_yazi": "100%: Ali'nin \\ yolu",
+                       "parcalar": [_p(v.name, i * 2, 2, altyazi=False) for i in range(3)]}])
+    out = uret(s, sadece="shorts")[0]
+    assert not any("lt(t," in c or "drawtext" in c for c in cagrilar)
+    beyaz = {t: int((_kare_rengi_bolge(out, t, 0, 600).min(axis=2) > 235).sum()) for t in (0.1, 3.0, 5.9)}
+    assert beyaz[0.1] > 2000 and beyaz[5.9] > 2000 and beyaz[3.0] < 50, beyaz
+
+
+def _kare_rengi_bolge(video, t, y0, y1):
+    r = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1", "-f", "rawvideo",
+                        "-pix_fmt", "rgb24", "-"], capture_output=True, check=True)
+    return np.frombuffer(r.stdout, np.uint8).reshape(1920, 1080, 3)[y0:y1]
+
+
+def test_ust_yazi_cok_uzun_hata(kanal_yolu, tmp_path):
+    s = _seans(tmp_path)
+    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    uzun = "Bu yazı o kadar uzun ki üç satıra kesinlikle sığmaz çünkü içinde bir sürü gereksiz kelime var işte"
+    plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")], "ust_yazi": uzun}]}
+    with pytest.raises(ValueError, match="ust_yazi"):
+        plan_dogrula(plan, s)
+
+
+def test_short_adlari_benzersiz(kanal_yolu, tmp_path):
+    s = _seans(tmp_path)
+    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")]},
+                                                     {"ad": "a", "parcalar": [_p("a.mp4")]}]}
+    with pytest.raises(ValueError, match="ad"):
+        plan_dogrula(plan, s)
+
+
+def test_sure_uyarilari(tmp_path):
+    from tools.kurgu import plan_uyarilari
+
+    def uyari(*sureler, yavas=False):
+        return plan_uyarilari({"shorts": [{"ad": "a", "parcalar": [_p("a.mp4", 0, x, yavas=yavas) for x in sureler]}]},
+                              tmp_path)
+    assert any("ölü bölge" in u for u in uyari(20, 15))
+    assert uyari(45.5) == [] and uyari(55) == [] and uyari(15) == []
+    assert any("60 sn" in u for u in uyari(65))
+    assert any("5 sn" in u for u in uyari(4))
+    assert any("ölü bölge" in u for u in uyari(18, yavas=True))  # ağır çekim süreyi ikiye katlar

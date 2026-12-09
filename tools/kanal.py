@@ -53,6 +53,7 @@ class Kanal:
     varsayilan_oyun: str
     oyunlar: dict[str, Oyun]
     transkript_modeli: str = "medium"  # CUDA yokken whisper modeli
+    yazi: dict | None = None  # kanal yazı stili (tools.stil); yoksa eski görünüm
 
     @property
     def seanslar(self) -> Path:
@@ -135,7 +136,18 @@ def kanal_oku(klasor: Path) -> Kanal:
                  dil=v.get("dil", "tr"), program=program, mikrofon_izi=mik,
                  zaman_deseni=kayit.get("zaman_deseni") or ZAMAN_DESENLERI[program],
                  giris=bool(v.get("giris", True)), bitis=bool(v.get("bitis", True)),
-                 varsayilan_oyun=varsayilan, oyunlar=oyunlar, transkript_modeli=tmodel.strip())
+                 varsayilan_oyun=varsayilan, oyunlar=oyunlar, transkript_modeli=tmodel.strip(),
+                 yazi=_yazi(v.get("yazi")))
+
+
+def _yazi(y) -> dict | None:
+    if y is None:
+        return None
+    if not isinstance(y, dict) or not all(
+            isinstance(y.get(r), dict) and isinstance(y[r].get("font"), str) for r in ("ust", "alt")):
+        raise KanalHatasi('kanal.json: "yazi" biçimi {"ust": {"font": "dosya.ttf"}, '
+                          '"alt": {"font": "dosya.ttf", "wght": 500, "opsz": 20}}')
+    return y
 
 
 def kanal_klasoru() -> Path:

@@ -61,7 +61,7 @@ Bir örnek sohbet:
 | Çıktı | İçinde ne var |
 |---|---|
 | 🎬 **Derleme** | 1440p ve 1080p, kanal girişi ve YouTube bitiş ekranına uygun kapanışla |
-| 📱 **Shorts** | 9:16 dikey; araç ya da karakteri takip eden kadraj, başında kısa fragman |
+| 📱 **Shorts** | 9:16 dikey, 1080p60; ortadan kırpma, tam görüntü (siyah bantlı) ya da araç takibi; başta ve sonda üst yazı; ~10 sn'lik taslakla önce kontrol |
 | 💬 **Altyazı** | Kelime kelime vurgulanan altyazı, küfürlere otomatik bip |
 | 🔊 **Ses** | Mikrofon gürültü temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
 | ✨ **Katmanlar** | Belirli kelimeler söylenince ekrana gelen görseller ve sayaçlar |
@@ -112,7 +112,8 @@ Kayıt ayarları (NVIDIA ve OBS, mikrofonu ayrı iz almak) için: [docs/kayit-re
 ffmpeg `imageio-ffmpeg` paketiyle gelir, ayrıca kurman gerekmez. NVIDIA kart yoksa video işlemcide (libx264)
 kodlanır ve transkript işlemcide `medium` modelle yapılır. Çalışır ama daha yavaştır; `kanal.json`'daki
 `transkript_modeli` ile daha küçük bir model seçebilirsin. Yazılar Windows'un Bahnschrift ve Arial fontlarıyla
-çizilir.
+çizilir. Shorts yazıları için kanal fontu seçebilirsin: kanal klasöründe `fontlar/` altına fontu koy, `kanal.json`'a
+`"yazi": {"ust": {"font": "Anton-Regular.ttf"}, "alt": {"font": "Inter[opsz,wght].ttf", "wght": 500, "opsz": 20}}` ekle.
 
 </details>
 
@@ -125,6 +126,8 @@ Claude Code'da şunları demen yeterli:
 | `yeni seans: <ad>` | Kayıtları seans klasörüne taşır, aday anları ve önizlemeleri hazırlar |
 | anları, başlığı ve müziği söylersin | Kurgu planını (`kurgu.json`) yazar |
 | `altyazı tamam` | Düzelttiğin altyazıları işler |
+| `<ad> short'unun taslağı` | Tek Short'u küçük boyutta hızlıca üretir (kontrol için) |
+| `<ad> short'unu üret` | Yalnız o Short'u son kalitede üretir |
 | `üret` | Derlemeyi, Shorts'u, kapakları ve Resolve paketini üretir |
 | `yeni oyun ekle` | Kanalına başka bir oyun ekler |
 
@@ -136,6 +139,8 @@ Claude Code'da şunları demen yeterli:
 # onizleme/adaylar.md'den anları seç, kurgu.json yaz (örnek: docs/kurgu-ornegi.json)
 .venv\Scripts\python -m tools.altyazi_duzelt disa <seans>          # altyazıyı düzenlenebilir metne dök
 .venv\Scripts\python -m tools.altyazi_duzelt ice <seans>           # düzeltmeleri işle
+.venv\Scripts\python -m tools.akis uret <seans> --short <ad> --taslak  # tek Short, 540x960 hızlı taslak
+.venv\Scripts\python -m tools.akis uret <seans> --short <ad>         # tek Short, son kalite
 .venv\Scripts\python -m tools.akis uret <seans>                    # derleme, Shorts, Resolve paketi, kapaklar, taslak
 ```
 

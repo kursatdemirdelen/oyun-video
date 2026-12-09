@@ -51,9 +51,9 @@ def test_hazirla_hata_veren_adimda_durur_bitenleri_kaydeder(sahte, monkeypatch, 
 
 def test_uret_derleme_shorts_ve_resolve(monkeypatch, tmp_path):
     cagri = []
-    monkeypatch.setattr(akis, "_kurgu", lambda s, sadece, sansursuz: cagri.append(("kurgu", sadece)) or [])
+    monkeypatch.setattr(akis, "_kurgu", lambda s, sadece, sansursuz, **k: cagri.append(("kurgu", sadece)) or [])
     monkeypatch.setattr(akis, "_resolve", lambda s, sansursuz: cagri.append(("resolve", None)))
-    monkeypatch.setattr(akis, "_yayin", lambda s: cagri.append(("yayin", None)))
+    monkeypatch.setattr(akis, "_yayin", lambda s, **k: cagri.append(("yayin", k.get("shorts"))))
     akis.uret(tmp_path)
     assert cagri == [("kurgu", None), ("resolve", None), ("yayin", None)]
     cagri.clear()
@@ -86,3 +86,24 @@ def _yeni(tmp_path, ad):
     s = tmp_path / "seanslar" / f"2026-12-09_{ad}"
     (s / "kayitlar").mkdir(parents=True)
     return s
+
+
+def test_uret_tek_short_ve_taslak(monkeypatch, tmp_path):
+    """--short: yalnız o Short'lar, Resolve yok, kapak yalnız onlar için; --taslak: kapak/yayın da yok."""
+    cagri = []
+    monkeypatch.setattr(akis, "_kurgu", lambda s, sadece, sansursuz, **k: cagri.append(("kurgu", sadece, k)) or [])
+    monkeypatch.setattr(akis, "_resolve", lambda s, sansursuz: cagri.append(("resolve",)))
+    monkeypatch.setattr(akis, "_yayin", lambda s, **k: cagri.append(("yayin", k.get("shorts"))))
+    akis.uret(tmp_path, shorts=["a"])
+    assert cagri == [("kurgu", "shorts", {"shorts": ["a"], "taslak": False}), ("yayin", ["a"])]
+    cagri.clear()
+    akis.uret(tmp_path, shorts=["a", "b"], taslak=True)
+    assert cagri == [("kurgu", "shorts", {"shorts": ["a", "b"], "taslak": True})]
+
+
+def test_uret_komut_satiri_secenekleri():
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, "-m", "tools.akis", "uret", "--help"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    assert "--short" in r.stdout and "--taslak" in r.stdout

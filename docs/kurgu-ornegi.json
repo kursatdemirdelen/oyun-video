@@ -51,7 +51,29 @@
     "KİM DAHA",
     "YAKIN?"
    ],
-   "fragman": true
+   "ust_yazi": "Kim daha yakın geçti?",
+   "duzen": "kes"
+  },
+  {
+   "ad": "genis_aci",
+   "baslik": "Tandem dönüş",
+   "ust_yazi": "Bu dönüşü kimse beklemiyordu",
+   "duzen": "sigdir",
+   "muzik": null,
+   "parcalar": [
+    {
+     "video": "2026-12-06 21-32-40.mkv",
+     "bas": 70.0,
+     "sure": 12.0,
+     "yavas": false,
+     "altyazi": true,
+     "mim": null
+    }
+   ]
   }
- ]
+ ],
+ "muzik": {
+  "dosya": "gece_ritmi.mp3",
+  "kunye": "Müzik: Gece Ritmi (Pixabay)"
+ }
 }

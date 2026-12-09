@@ -78,3 +78,32 @@ def dikey_ham_uret(kaynak: Path, bas: float, sure: float, takip: dict, hedef: Pa
     if kod:
         raise RuntimeError(f"Dikey kodlama başarısız:\n{hata[-2000:]}")
     return Path(hedef)
+
+
+# --- Takipsiz düzenler: tamamen ffmpeg filtresi, Python'da kare işlemi yok ---------------------------------------
+
+DUZENLER = ("kes", "sigdir", "takip")
+SIGDIR_MERKEZ_ORAN = 0.45  # sigdir'de görüntü merkezinin yükseklikteki yeri; üst bant yazıya, alt bant arayüze
+
+
+def dikey_filtre(duzen: str, ust_kirp: int, boyut: tuple[int, int]) -> str:
+    """`[0:v]`den `[s]` üreten dikey kadraj filtresi. kes: HUD kırpılmış görüntünün ortasından 9:16 kesim;
+    sigdir: görüntü kırpılmadan genişliğe ölçeklenir, siyah zemine (merkez yüksekliğin %45'inde) yerleşir."""
+    W, H = boyut
+    hud = f"fps=60,crop=iw:ih-{2 * ust_kirp}:0:{ust_kirp}"
+    if duzen == "kes":
+        return f"[0:v]{hud},crop=trunc(ih*{W}/{H}/2)*2:ih,scale={W}:{H}:flags=lanczos,setsar=1[s]"
+    if duzen == "sigdir":
+        return (f"[0:v]{hud},scale={W}:-2:flags=lanczos,"
+                f"pad={W}:{H}:0:trunc((oh*{SIGDIR_MERKEZ_ORAN}-ih/2)/2)*2:black,setsar=1[s]")
+    raise ValueError(f"Geçersiz duzen: {duzen!r} (filtreli düzenler: kes, sigdir)")
+
+
+def sigdir_alt_bosluk(kaynak_boyut: tuple[int, int], ust_kirp: int, boyut: tuple[int, int]) -> int:
+    """sigdir'de altyazının alt boşluğu (ASS MarginV): görüntünün alt kenarından 40 px yukarıda kalır.
+    Hesap `dikey_filtre`deki ffmpeg ölçekleme (scale=W:-2, en yakın çifte yuvarlama) ve pad ile aynıdır."""
+    kw, kh = kaynak_boyut
+    W, H = boyut
+    h = int(W * (kh - 2 * ust_kirp) / (kw * 2) + 0.5) * 2
+    ust = int((H * SIGDIR_MERKEZ_ORAN - h / 2) / 2) * 2
+    return H - (ust + h) + 40

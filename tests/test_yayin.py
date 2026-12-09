@@ -106,3 +106,24 @@ def test_short_kapak_dolu_kadraj_arabayi_ortalar():
     assert abs(xs.mean() - 540) < 40
     assert 0.45 < ys.mean() / 1920 < 0.75             # yazının altında, görünen bantta
     assert a[1820, 540, 1] > 75                       # alt bölge karartılmış bulanık şerit değil, kare
+
+
+def test_taslak_short_kunyesi(tmp_path, ornek_video):
+    """Short videosunda künye yok; açıklama taslağında Short'un kendi müziğinin (yoksa planınkinin) künyesi."""
+    from tools.yayin import taslak_yaz
+    s = _seans(tmp_path, ornek_video, {"derleme": [], "muzik": {"dosya": "m.mp3", "kunye": "Müzik: Ana"},
+                                       "shorts": [{"ad": "x", "parcalar": [_p(0, 2)],
+                                                   "muzik": {"dosya": "o.mp3", "kunye": "Müzik: Özel"}},
+                                                  {"ad": "y", "parcalar": [_p(0, 2)]},
+                                                  {"ad": "z", "parcalar": [_p(0, 2)], "muzik": None}]})
+    metin = taslak_yaz(s).read_text("utf-8")
+    x, y, z = (metin.split(f"## Short: {a}")[1].split("##")[0] for a in "xyz")
+    assert "Müzik: Özel" in x and "Müzik: Ana" in y and "Müzik:" not in z
+
+
+def test_short_kapak_yazisi_kaynagi():
+    from tools.yayin import short_kapak_yazisi
+    assert short_kapak_yazisi({"ad": "a_b", "ust_yazi": "Dağda tandem"}) == ["DAĞDA", "TANDEM"]
+    assert short_kapak_yazisi({"ad": "a_b", "ust_yazi": "x", "kapak": ["Özel"]}) == ["ÖZEL"]
+    assert short_kapak_yazisi({"ad": "a_b", "baslik": "Kem göz"}) == ["KEM", "GÖZ"]
+    assert short_kapak_yazisi({"ad": "a_b"}) == ["A", "B"]
