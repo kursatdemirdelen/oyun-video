@@ -63,7 +63,7 @@ Bir örnek sohbet:
 | 🎬 **Derleme** | 1440p ve 1080p, kanal girişi ve YouTube bitiş ekranına uygun kapanışla |
 | 📱 **Shorts** | 9:16 dikey, 1080p60; ortadan kırpma, tam görüntü (siyah bantlı) ya da araç takibi; başta ve sonda üst yazı; ~10 sn'lik taslakla önce kontrol |
 | 💬 **Altyazı** | Kelime kelime vurgulanan altyazı, küfürlere otomatik bip |
-| 🔊 **Ses** | Mikrofon gürültü temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
+| 🔊 **Ses** | Mikrofon uğultusu temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
 | ✨ **Katmanlar** | Belirli kelimeler söylenince ekrana gelen görseller ve sayaçlar |
 | 🖼️ **Yayın paketi** | Video ve Short kapakları, bölüm zamanlı açıklama taslağı, etiketler |
 | 🎞️ **Resolve paketi** | FCPXML zaman çizelgesi, parça sesleri, müzik, `.srt` altyazı, katman görselleri |

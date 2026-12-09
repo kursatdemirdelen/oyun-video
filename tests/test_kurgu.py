@@ -894,3 +894,11 @@ def test_sure_uyarilari(tmp_path):
     assert any("60 sn" in u for u in uyari(65))
     assert any("5 sn" in u for u in uyari(4))
     assert any("ölü bölge" in u for u in uyari(18, yavas=True))  # ağır çekim süreyi ikiye katlar
+
+
+def test_mikrofon_tizleri_kismaz():
+    """Mikrofon izi gürültü temizlemeden (afftdn) geçmez: sabit eşikli temizleme 1 kHz üstünü ~12 dB kısıp sesi boğuyordu."""
+    from tools.kurgu import _ses_filtresi
+    f, _ = _ses_filtresi(0, {0: [], 1: []}, 0.0, 5.0, True, None)
+    mik = next(p for p in f if p.startswith("[0:a:1]"))
+    assert "afftdn" not in mik and "highpass=f=80" in mik
