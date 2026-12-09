@@ -236,3 +236,34 @@ def test_derleme_cli_kurgu_yoksa_olusturur(tmp_path):
     derleme_yaz(s, [3])
     k = json_oku(s / "kurgu.json")
     assert k["baslik"] == "" and k["shorts"] == [] and "muzik" not in k and len(k["derleme"]) == 1
+
+
+def _kelimeli(tmp_path, kel):
+    s = _derleme_seansi(tmp_path)
+    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [])
+    json_yaz(s / "analiz" / "a.iz1.kelimeler.json", kel)
+    return s
+
+
+def test_derleme_uzun_sessizlik_kisalir(tmp_path):
+    s = _kelimeli(tmp_path, [_k("a", 10.3, 30.0), _k("b", 33.0, 69.7)])  # bölüm 1 içinde 3 sn boşluk
+    p = derleme_kur(s, [1])
+    assert [(x["bas"], x["sure"], x["bolum"]) for x in p] == [(10.0, 20.25, 1), (32.75, 37.25, 1)]
+    assert all(x["altyazi"] is False for x in p)
+
+
+def test_derleme_kisa_sessizlik_kalir(tmp_path):
+    s = _kelimeli(tmp_path, [_k("a", 10.3, 30.0), _k("b", 31.5, 69.7)])  # 1.5 sn
+    assert len(derleme_kur(s, [1])) == 1
+
+
+def test_derleme_sessiz_kalsin(tmp_path):
+    s = _kelimeli(tmp_path, [_k("a", 10.3, 30.0), _k("b", 33.0, 69.7)])
+    assert len(derleme_kur(s, [1], sessiz_kisalt=False)) == 1
+    derleme_yaz(s, [1], sessiz_kisalt=False)
+    assert len(json_oku(s / "kurgu.json")["derleme"]) == 1
+
+
+def test_derleme_kisaltma_nefesle_birlikte(tmp_path):
+    s = _kelimeli(tmp_path, [_k("a", 10.3, 30.0), _k("b", 33.0, 69.7), _k("c", 90.3, 149.7)])
+    assert [x.get("bolum") for x in derleme_kur(s, [1, 2])] == [1, 1, None, 2]

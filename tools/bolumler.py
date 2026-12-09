@@ -18,6 +18,8 @@ NEFES_MIN = 6  # sn: bu kadar konuşmasız aralık nefes adayıdır; paragraf da
 NEFES_SN = 3
 YOGUNLUK_ESIK = 20  # kelime/dk: altındaki kayıt eski aday listesine düşer
 PAY = 0.3  # sn: bölüm sınırının paragraf sınırından payı
+SESSIZ_KISALT = 2.0  # sn: bölüm içinde bundan uzun konuşmasız yer kısaltılır
+SESSIZ_KALAN = 0.5  # sn: kısaltılan yerden kalan (iki yana yarısı)
 MENU_ESIK = 0.3  # araç güveni (adaylar.menu_filtresi ile aynı)
 
 
@@ -206,9 +208,36 @@ def _nefes(nefesler: list[dict], onceki: Bolum, sonraki: Bolum) -> float | None:
     return None
 
 
-def derleme_kur(seans: Path, nolar: list[int]) -> list[dict]:
+def _kayit_kelimeleri(seans: Path, video: str) -> list[Kelime]:
+    a = Path(seans) / "analiz"
+    kel: list[Kelime] = []
+    for iz in (0, 1):
+        p = a / f"{Path(video).stem}.iz{iz}.kelimeler.json"
+        if p.exists():
+            kel += [Kelime(**d) for d in json_oku(p)]
+    return kel
+
+
+def _bolum_parcalari(b: Bolum, kelimeler: list[Kelime] | None) -> list[dict]:
+    """Bölümün derleme parçaları; `kelimeler` verilirse içindeki SESSIZ_KISALT'tan uzun konuşmasız yerler
+    SESSIZ_KALAN'a kısaltılır (parçalar aynı `bolum` no'sunu taşır)."""
+    sinirlar = [b.bas]
+    if kelimeler:
+        yari = SESSIZ_KALAN / 2
+        son = None
+        for k in sorted((k for k in kelimeler if b.bas <= k.bas and k.son <= b.son), key=lambda k: k.bas):
+            if son is not None and k.bas - son >= SESSIZ_KISALT:
+                sinirlar += [son + yari, k.bas - yari]
+            son = k.son if son is None else max(son, k.son)
+    sinirlar.append(b.son)
+    return [{"video": b.video, "bas": round(a, 3), "sure": round(c - a, 3), "altyazi": False, "bolum": b.no}
+            for a, c in zip(sinirlar[::2], sinirlar[1::2])]
+
+
+def derleme_kur(seans: Path, nolar: list[int], sessiz_kisalt: bool = True) -> list[dict]:
     """Seçilen bölümlerden `derleme` parçaları, verilen sırayla. Sırada art arda iki bölüm aynı kayıttaysa,
-    ikincisi zamanda ileriyse ve arada nefes adayı varsa araya NEFES_SN'lik konuşmasız parça girer."""
+    ikincisi zamanda ileriyse ve arada nefes adayı varsa araya NEFES_SN'lik konuşmasız parça girer.
+    `sessiz_kisalt`: bölüm içindeki uzun sessizlikler kısaltılır."""
     bolumler = {b.no: b for b in bolumleri_oku(seans)}
     eksik = [n for n in nolar if n not in bolumler]
     if eksik:
@@ -217,23 +246,26 @@ def derleme_kur(seans: Path, nolar: list[int]) -> list[dict]:
     nefesler = json_oku(yol) if yol.exists() else []
     out: list[dict] = []
     onceki: Bolum | None = None
+    kelimeler: dict[str, list[Kelime]] = {}
     for n in nolar:
         b = bolumler[n]
         if onceki and onceki.video == b.video and b.bas > onceki.son:
             t = _nefes(nefesler, onceki, b)
             if t is not None:
                 out.append({"video": b.video, "bas": t, "sure": NEFES_SN, "altyazi": False})
-        out.append({"video": b.video, "bas": b.bas, "sure": round(b.son - b.bas, 3), "altyazi": False, "bolum": b.no})
+        if sessiz_kisalt and b.video not in kelimeler:
+            kelimeler[b.video] = _kayit_kelimeleri(seans, b.video)
+        out += _bolum_parcalari(b, kelimeler.get(b.video))
         onceki = b
     return out
 
 
-def derleme_yaz(seans: Path, nolar: list[int]) -> Path:
+def derleme_yaz(seans: Path, nolar: list[int], sessiz_kisalt: bool = True) -> Path:
     """`kurgu.json`'un `derleme`'sini seçilen bölümlerle yazar, ölü kırpma kapalı. Başlık, Short'lar ve müzik
     korunur; müziğin konuşmada susması (`muzik.konusmada = "sus"`) müziğe göre seçilir, burada yazılmaz."""
     yol = Path(seans) / "kurgu.json"
     plan = json_oku(yol) if yol.exists() else {"baslik": "", "derleme": [], "shorts": []}
-    plan["derleme"] = derleme_kur(seans, nolar)
+    plan["derleme"] = derleme_kur(seans, nolar, sessiz_kisalt)
     plan["olu_kirp"] = False
     json_yaz(yol, plan)
     return yol
@@ -299,7 +331,8 @@ def hazirla_bolumler(seans: Path) -> dict:
 
 
 if __name__ == "__main__":
-    kullanim = "Kullanım: python -m tools.bolumler hazirla|onizle <seans> | derleme <seans> <no> [<no> …]"
+    kullanim = ("Kullanım: python -m tools.bolumler hazirla|onizle <seans> | "
+                "derleme <seans> <no> [<no> …] [--sessiz-kalsin]")
     if len(sys.argv) < 3 or sys.argv[1] not in ("hazirla", "onizle", "derleme"):
         sys.exit(kullanim)
     s = Path(sys.argv[2])
@@ -309,8 +342,9 @@ if __name__ == "__main__":
         elif sys.argv[1] == "onizle":
             print(bolum_onizleme_uret(s))
         else:
-            if len(sys.argv) < 4 or not all(x.isdigit() for x in sys.argv[3:]):
+            nolar = [x for x in sys.argv[3:] if x != "--sessiz-kalsin"]
+            if not nolar or not all(x.isdigit() for x in nolar):
                 sys.exit(kullanim)
-            print(derleme_yaz(s, [int(x) for x in sys.argv[3:]]))
+            print(derleme_yaz(s, [int(x) for x in nolar], "--sessiz-kalsin" not in sys.argv))
     except BolumHatasi as e:
         sys.exit(f"bolumler.json hatalı: {e}")
