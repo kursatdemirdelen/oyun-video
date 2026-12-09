@@ -133,7 +133,7 @@ def test_sigdir_altyazi_goruntu_ustunde():      # ass_yaz(..., alt_bosluk=b) →
   - `cam_filtresi(giris: str, kutu: tuple[int,int,int,int], yaricap: int, cikis: str) -> str` — ffmpeg filtre parçası: `split` → kutuyu `crop` → `gblur=sigma=30` → koyu ton (`CAM_TON = (18,18,22)`, opaklık 0.49) → yuvarlak köşe maskesiyle (`alphamerge`) → `overlay`. Hareketli görüntüde her karede yeniden bulanıklaşır.
   - `ass_yaz` stil satırı: `Fontname` = Inter Medium örneğinin aile adı, `fontsdir` ile `.onbellek/`; vurgu `{\c&HFFFFFF&}`, diğer kelimeler `{\1a&H66&}` (%60).
 
-- [ ] **Step 1: Failing testler**
+- [x] **Step 1: Failing testler**
 
 ```python
 def test_stil_fontu_sabit_ornek(tmp_kanal):      # Inter değişken font → .onbellek/Inter-600-32.ttf oluşur; ikinci çağrı aynı yol, dosya yeniden yazılmaz (mtime aynı)
@@ -143,10 +143,11 @@ def test_cam_beyaz_zeminde_kontrast(...):         # tamamen beyaz 1080x1920 kayn
 def test_altyazi_vurgu_iose_uygun():              # ass_yaz çıktısında "&H00FFFF&" (sarı) yok, "\1a&H66&" var; Style satırı Inter
 ```
 
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Uygula. Altyazının cam kutusu: ifade (phrase) başına bir kutu; boyutu `yazi_png` ölçüsünden, görünürlüğü ifadenin zaman aralığıyla (`enable='between(t,a,b)'`); yazının kendisi ASS'den (kelime vurgusu libass'te kalır).
-- [ ] **Step 4:** PASS + `pytest -q`.
-- [ ] **Step 5:** Commit: `Kanal stili: Inter ve buzlu cam yazı kutusu`.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Uygula. Altyazının cam kutusu: ifade (phrase) başına bir kutu; boyutu `yazi_png` ölçüsünden, görünürlüğü ifadenin zaman aralığıyla (`enable='between(t,a,b)'`); yazının kendisi ASS'den (kelime vurgusu libass'te kalır).
+- [x] **Step 4:** PASS + `pytest -q`.
+- [x] **Step 5:** Commit: `Kanal stili: Inter ve buzlu cam yazı kutusu`.
+  - Sonuç: 999c701 (cam), sonra kullanıcı seçimiyle 71e448a (Anton + hale, cam kaldırıldı). Testler: `tests/test_stil.py` 9 geçti; tam takım 292 geçti.
 
 ### Task 5: Üst yazı
 
@@ -158,7 +159,7 @@ def test_altyazi_vurgu_iose_uygun():              # ass_yaz çıktısında "&H00
 - Produces: `yazi_sar(metin: str, boy: int, genislik: float, font: Path | str = FONT) -> str` (eski `baslik_sar` adı kaldırılır, çağrılar güncellenir); `UST_YAZI_PUNTO = 96` (1080 genişlik için; taslakta ölçeklenir); `UST_YAZI_MAKS_SATIR = 3`; `ust_yazi_y(duzen: str, H: int) -> int` (kes: `KISA_GORUNUR[0] + 70` ölçekli; sigdir: üst bandın dikey ortası).
 - Consumes: Görev 3 `parca_uret(duzen, boyut)`; Görev 4 `yazi_png`, `cam_filtresi`, `stil_fontu`.
 
-- [ ] **Step 1: Failing testler**
+- [x] **Step 1: Failing testler**
 
 ```python
 def test_ust_yazi_tum_video_boyunca(...):       # 2 parçalı Short, ust_yazi="Kem göz": t=0.1 ve son kare-0.1'de üst bölgede beyaz piksel > 2000
@@ -169,10 +170,11 @@ def test_kapak_yazisi_ust_yazidan(...):         # kapak yok, ust_yazi var → ka
 def test_tetikler_ust_yazinin_altinda(monkeypatch, ...):  # ust_yazi varken _katmanlar'a giden ust_oran > üst yazı alt kenarı / H
 ```
 
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Short'un her parçasına `ust_yazi` süre boyunca eklenir: `cam_filtresi` + `yazi_png("ust")` overlay (drawtext değil); `ust_yazi` varken `baslik` kartı gösterilmez; `baslik` kartı da aynı stile geçer. `plan_dogrula` 3 satır sınırını `yazi_sar` ile ölçer.
-- [ ] **Step 4:** PASS + `pytest -q`.
-- [ ] **Step 5:** Commit: `Shorts: video boyunca kalan üst yazı`.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Short'un her parçasına `ust_yazi` süre boyunca eklenir: `cam_filtresi` + `yazi_png("ust")` overlay (drawtext değil); `ust_yazi` varken `baslik` kartı gösterilmez; `baslik` kartı da aynı stile geçer. `plan_dogrula` 3 satır sınırını `yazi_sar` ile ölçer.
+- [x] **Step 4:** PASS + `pytest -q`.
+- [x] **Step 5:** Commit: `Shorts: video boyunca kalan üst yazı`.
+  - Sonuç: 9ba2d5f, 71e448a (yalnız başta/sonda). `test_ust_yazi_basta_ve_sonda`, `test_ust_yazi_cok_uzun_hata`, `test_short_kapak_yazisi_kaynagi` geçti.
 
 ### Task 6: Fragman kapalı, künye açıklamaya
 
@@ -180,7 +182,7 @@ def test_tetikler_ust_yazinin_altinda(monkeypatch, ...):  # ust_yazi varken _kat
 - Modify: `tools/kurgu.py` (`uret` Shorts döngüsü, `_katmanlar` çağrısı), `tools/yayin.py` (`taslak_yaz`)
 - Test: `tests/test_kurgu.py`, `tests/test_yayin.py`
 
-- [ ] **Step 1: Failing testler**
+- [x] **Step 1: Failing testler**
 
 ```python
 def test_short_fragman_varsayilan_kapali(monkeypatch, ...):   # fragman belirtilmemiş → fragman_sec çağrılmaz; "fragman": true → çağrılır
@@ -188,10 +190,11 @@ def test_short_kunye_videoya_yazilmaz(monkeypatch, ...):      # Short için _kat
 def test_taslak_short_kunyesi(tmp_path, ...):                 # yayin_taslak.md "## Short: x" bölümünde "Müzik: ..." satırı (Short'un kendi müziği, yoksa planınki)
 ```
 
-- [ ] **Step 2:** FAIL. (Not: Görev öncesi yazılmış `test_short_kendi_muzigini_kullanir` künye beklentisi `kunyeler == [ozel, ana, None]` bu görevde künyesiz müziğe güncellenir; değişiklik Sapmalar'a yazılır.)
-- [ ] **Step 3:** Uygula.
-- [ ] **Step 4:** PASS + `pytest -q`.
-- [ ] **Step 5:** Commit: `Shorts: fragman varsayılan kapalı, müzik künyesi açıklamada`.
+- [x] **Step 2:** FAIL. (Not: Görev öncesi yazılmış `test_short_kendi_muzigini_kullanir` künye beklentisi `kunyeler == [ozel, ana, None]` bu görevde künyesiz müziğe güncellenir; değişiklik Sapmalar'a yazılır.)
+- [x] **Step 3:** Uygula.
+- [x] **Step 4:** PASS + `pytest -q`.
+- [x] **Step 5:** Commit: `Shorts: fragman varsayılan kapalı, müzik künyesi açıklamada`.
+  - Sonuç: fb3f3c7. Fragman ve künye testleri geçti.
 
 ### Task 7: Plan uyarıları
 
@@ -329,12 +332,17 @@ def test_pencere_videoya_kirpilir():  # temas bas=1 → bas 0.0
 - `sigdir`'de görüntü merkezi yüksekliğin %45'inde; üst bant yazıya, alt bant YouTube arayüzüne.
 - `baslik_sar` → `yazi_sar` adıyla genelleşir (üst yazı, başlık, derleme künyesi).
 - Hazırla uyarıları `seans/uyarilar.txt`'ye de yazılır (Claude sonradan okuyabilsin).
-- Yazı stili (kullanıcı, 2026-12-09): iOS tarzı minimal, Inter SemiBold + Medium, buzlu cam kutu. SF Pro'nun lisansı Apple platformları dışına izin vermediği için Inter (OFL) seçildi.
+- Yazı stili (kullanıcı, 2026-12-09): iOS tarzı minimal, Inter SemiBold + Medium, buzlu cam kutu. SF Pro'nun lisansı Apple platformları dışına izin vermediği için Inter (OFL) seçildi. **Sonradan değişti, aşağıya bakın.**
 - Üst yazı ve başlık PIL ile PNG çizilip overlay edilir (drawtext yerine): değişken font ve özel karakter sorunu kalmaz. Altyazı metni libass'te kalır (kelime vurgusu zamanlaması), kutusu ffmpeg cam filtresiyle.
 - Değişken fonttan sabit örnek `fontTools` ile kanal klasöründe önbelleğe yazılır; `fonttools` `requirements.txt`'ye açıkça eklenir (zaten kurulu, yeni bağımlılık değil).
 - Süre uyarıları claude-youtube derlemesine göre: 30–45 sn "ölü bölge", > 60 sn, < 5 sn (tasarım "Dış kaynak" bölümü). `test_short_muziksiz` bugünkü kodda zaten geçebilir (`s.get("muzik", ...)` null'ı korur); test davranışı sabitlemek içindir, RED görülmezse bu not yeterli.
 - Başlık/hashtag kontrolleri ve zamanlanmış yayın önerisi Aşama 3'e aittir, bu planda yok.
 - Fontlar repo'ya değil kanal klasörüne (`KursatDD/fontlar/`) konur; kanal ayarı olmayan kurulumda bugünkü Arial kullanılır.
+- Yazı stili, son hali (kullanıcı, 2026-12-09, örnekler `docs/stil_font_secimi.jpg`, `docs/stil_son.jpg`): buzlu cam görüntüyü fazla kapattığı için kaldırıldı. Üst yazı Anton (OFL), büyük harf, dengeli iki satır, gölgeli beyaz, ekranın üst %32'si yukarıdan aşağı hafifçe kararır (sigdir'de kararma yok, siyah bant zemin). Altyazı Inter Medium, yumuşak koyu hale (yarı saydam kontur + blur), konuşulan kelime tam, diğerleri %80 beyaz.
+- Altyazı konumu (kullanıcı: "alt yazı arabayı kapatmış"): kes/takip'te üstte (üst kenarı 500 px), sigdir'de alttaki siyah bantta.
+- Üst yazı süresi (kullanıcı): ilk 3 sn ve son 2 sn, 0,3 sn saydamlık geçişiyle (videonun ilk karesinde ve son karesinde geçiş yok, döngüde başa bağlanır). İlk parça 3 sn'den kısaysa yazı parça bitince kaybolur.
+- `kanal.json` `yazi` biçimi rol başına font: `{"ust": {"font": "Anton-Regular.ttf"}, "alt": {"font": "Inter[opsz,wght].ttf", "wght": 500, "opsz": 20}}`; sabit fontlar olduğu gibi, değişkenler önbellekte sabit örnekle kullanılır.
+- Fontlar (Anton, Montserrat, Poppins ExtraBold, Bricolage Grotesque) kullanıcı onayıyla Google Fonts deposundan `KursatDD/fontlar/`'a indirildi; yalnız Anton ve Inter kullanılıyor.
 
 ## Sonraki aşamalar
 
@@ -348,3 +356,6 @@ Bu plan yalnız Aşama 1'dir. Sonrası tasarım belgesindeki "Yol haritası"nda:
 - Görev başlıkları yürütme betiği için "### Task N:" biçimine çevrildi (içerik aynı).
 
 - Spec "bugünkü `kodlayici("dikey")` 8,6 Mbps" diyor; gerçekte dikey NVENC 16M VBR (8,6M `hafif`'in). Hedef (20M) değişmedi.
+- Görev 4/5: tasarımdaki buzlu cam ve "video boyunca üst yazı" kullanıcı geri bildirimiyle değişti (Kararlar'a bakın). `cam_filtresi`, `yazi_png`, `alt_kutulari` kaldırıldı; yerine `stil.ust_yazi_png`, `dengeli_sar`, `kurgu.ust_pencereleri`. Kontrast testi (`test_cam_beyaz_zeminde_kontrast`) yerine kararma/yazı testi.
+- Görev 5: `test_tetikler_ust_yazinin_altinda` yazılmadı; üst yazı artık yalnız başta/sonda göründüğü için sayaç/görsel çakışması nadir. Gerekirse Görev 7 ile birlikte bakılır.
+- Görev 5: `kurgu.json` (`2026-12-08_gece`) `kem_goz`'a deneme için `ust_yazi` eklendi.
