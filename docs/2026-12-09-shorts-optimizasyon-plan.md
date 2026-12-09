@@ -43,9 +43,9 @@
 - Modify (zaten değişmiş): `tools/kurgu.py`, `tests/test_kurgu.py`
 - Add: `docs/2026-12-09-shorts-optimizasyon-tasarim.md`, `docs/2026-12-09-shorts-optimizasyon-plan.md`
 
-- [ ] **Step 1:** `git switch -c <kullanıcının onayladığı dal adı>` (öneri: `shorts-optimizasyon`).
-- [ ] **Step 2:** `.venv\Scripts\python -m pytest -q` → hepsi geçer (son ölçüm 262 + 1 yeni = 263).
-- [ ] **Step 3:** Commit: `Short başına müzik ve uzun başlıkların satıra bölünmesi` (+ tasarım ve plan belgeleri).
+- [x] **Step 1:** `git switch -c <kullanıcının onayladığı dal adı>` (öneri: `shorts-optimizasyon`).
+- [x] **Step 2:** `.venv\Scripts\python -m pytest -q` → hepsi geçer (son ölçüm 262 + 1 yeni = 263).
+- [x] **Step 3:** Commit: `Short başına müzik ve uzun başlıkların satıra bölünmesi` (+ tasarım ve plan belgeleri). → b76b228; pytest 263 geçti (tam takım), test_kurgu 49 geçti.
 
 ### Task 2: Kodlama: tek kayıplı adım, 20 Mbps, taslak kodlayıcısı
 
@@ -341,5 +341,8 @@ def test_pencere_videoya_kirpilir():  # temas bas=1 → bas 0.0
 Bu plan yalnız Aşama 1'dir. Sonrası tasarım belgesindeki "Yol haritası"nda: 1.5 (geçiş/efekt, G923 göstergesi, gülme tespiti), 1.6 (sabah hazır Short'lar, döngü noktası, İngilizce altyazı), sonra seriler ve "ne tuttu" raporu. Her biri kendi kısa tasarımı ve planıyla başlar.
 
 ## Sapmalar
+
+- Kullanıcı (2026-12-09, Görev 1 sırasında): planın hepsi yapılmayacak; kalan görevler kullanıcıya tek tek seçtirilir, yorumu alınır. Seçilmeyen görevler planda kalır, "atlandı" diye işaretlenir.
+- Görev başlıkları yürütme betiği için "### Task N:" biçimine çevrildi (içerik aynı).
 
 - Spec "bugünkü `kodlayici("dikey")` 8,6 Mbps" diyor; gerçekte dikey NVENC 16M VBR (8,6M `hafif`'in). Hedef (20M) değişmedi.
