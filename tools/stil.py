@@ -88,7 +88,9 @@ def yazi_png(metin: str, rol: str, punto: int, genislik: int) -> tuple[Image.Ima
     sarili = yazi_sar(metin, punto, genislik, stil_fontu(rol))
     aralik = punto // 5
     d = ImageDraw.Draw(Image.new("L", (1, 1)))
-    x0, y0, x1, y1 = d.multiline_textbbox((0, 0), sarili, font=font, align="center", spacing=aralik)
+    x0, y0, x1, y1 = (int(v // 1) if i < 2 else -int(-v // 1)  # PIL ondalıklı sınır döndürebilir
+                      for i, v in enumerate(d.multiline_textbbox((0, 0), sarili, font=font, align="center",
+                                                                 spacing=aralik)))
     im = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
     ImageDraw.Draw(im).multiline_text((-x0, -y0), sarili, font=font, fill="white", align="center", spacing=aralik)
     px, py = CAM_DOLGU[rol]

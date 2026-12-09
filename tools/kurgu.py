@@ -17,11 +17,12 @@ from pathlib import Path
 import numpy as np
 
 from tools.altyazi import alt_kutulari, ass_yaz
-from tools.stil import CAM_YARICAP, cam_filtresi, cam_maskesi, stil_aktif, stil_fontu
+from tools.stil import CAM_YARICAP, cam_filtresi, cam_maskesi, stil_aktif, stil_fontu, yazi_sar
+from tools.stil import yazi_png as stil_yazi_png
 from tools.kirpma import fragman_sec, olu_kirp
 from tools.marka_video import bitis_uret, giris_uret
 from tools.katman import KUNYE_DIKEY_UST, yazi_png
-from tools.dikey import DUZENLER, dikey_filtre, dikey_ham_uret, sigdir_alt_bosluk
+from tools.dikey import DUZENLER, SIGDIR_MERKEZ_ORAN, dikey_filtre, dikey_ham_uret, sigdir_alt_bosluk
 from tools.kanal import TAKIP_SINIFLARI, kanal, seans_oyunu
 from tools.ortak import (FF, FONT, Kelime, incele, kodlayici,
                          json_oku, mikrofon_var)
@@ -41,6 +42,8 @@ KARARMA_DERLEME = (0.5, 0.8)  # derlemede açılış kararmadan gelir, kapanış
 MIK_KONUSMA, MIK_ARKA = 1.585, 0.708  # +4 dB / −3 dB
 GENIS, DIKEY, ONIZLEME = (2560, 1440), (1080, 1920), (1280, 720)
 TASLAK_BOYUT = (540, 960)  # Short taslağı: hızlı kontrol, cikti/taslak/
+UST_YAZI_PUNTO, UST_YAZI_MAKS_SATIR, UST_YAZI_GENISLIK = 96, 3, 0.84  # 1080 genişlikte; satır genişliği oranı
+UST_YAZI_Y, GORUNUR_UST = 220, 150  # kes/takip: yazının üst kenarı; Shorts ızgarasında görünen bandın başı
 # Ara parçalar: .mov + PCM ses (örnek düzeyinde tam süre). AAC birleştirmede tek sefer kodlanır;
 # parça başına AAC çerçeve yuvarlaması concat'te videoda boşluk açıyordu.
 ARA_SES = ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]
@@ -106,6 +109,9 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
         if muzik and not (kanal().muzik / muzik["dosya"]).exists():
             raise FileNotFoundError(f"Müzik yok: {kanal().muzik / muzik['dosya']}")
     for s in plan.get("shorts", []):
+        if s.get("ust_yazi") and yazi_sar(s["ust_yazi"], UST_YAZI_PUNTO, DIKEY[0] * UST_YAZI_GENISLIK,
+                                          stil_fontu("ust")).count("\n") >= UST_YAZI_MAKS_SATIR:
+            raise ValueError(f"ust_yazi {UST_YAZI_MAKS_SATIR} satıra sığmıyor (short {s['ad']}); kısalt")
         if s.get("duzen", "kes") not in DUZENLER:
             raise ValueError(f"Geçersiz duzen: {s['duzen']!r} (short {s['ad']}; geçerli: {', '.join(DUZENLER)})")
 
@@ -201,7 +207,8 @@ def ses_parca_uret(parca: dict, seans: Path, hedef: Path, sozluk: list[str] | No
 
 def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[str] | None,
                baslik: str | None, model, gecici: Path, giris_kararma: float = 0.0,
-               cikis_kararma: float = 0.0, boyut: tuple[int, int] | None = None, duzen: str = "kes") -> Path:
+               cikis_kararma: float = 0.0, boyut: tuple[int, int] | None = None, duzen: str = "kes",
+               ust_yazi: str | None = None) -> Path:
     """Tek parçayı 60 fps'e, hedef çözünürlüğe (`boyut`; yoksa DIKEY/GENIS), alt yazı/bip/ses karışımıyla kodlar.
     Dikeyde `duzen`: kes/sigdir ffmpeg filtresiyle, takip YOLO takibi + numpy kadrajıyla."""
     seans, gecici = Path(seans), Path(gecici)
@@ -256,7 +263,14 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
     if yavas:
         f.append(f"{son}setpts=2*PTS,fps=60[yv]")
         son = "[yv]"
-    if baslik:
+    if dikey and (ust_yazi or baslik):  # iOS üst yazı: buzlu cam + PNG; başlık kartı aynı stilde, kısa süre
+        y = UST_YAZI_Y
+        if duzen == "sigdir":  # görüntünün üstündeki siyah bandın ortası (görünen bant içinde)
+            h = W * (bilgi.yukseklik - 2 * oyun.ust_kirp) / bilgi.genislik
+            y = None, int((H * SIGDIR_MERKEZ_ORAN - h / 2) / 2) * 2
+        son = _ust_yazi_ekle(ust_yazi or baslik, girdi, f, son, gecici, ad, (W, H), y, sure,
+                             None if ust_yazi else f"lt(t,{BASLIK_SN})")
+    elif baslik:
         boy = round(92 * W / DIKEY[0]) if dikey else round(120 * W / GENIS[0])
         (gecici / f"{ad}.baslik.txt").write_text(baslik_sar(baslik, boy, W * 0.9), encoding="utf-8",
                                                      newline="\n")  # \r\n drawtext'te boş satır olur
@@ -284,6 +298,32 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
          "-map", "[v]", "-map", "[ao]", "-t", f"{cikis_sure:.4f}",
          *(ARA_VIDEO if dikey else _video_kodla(dikey)), *ARA_SES, Path(hedef).resolve()], cwd=gecici)
     return Path(hedef)
+
+
+def _ust_yazi_ekle(metin: str, girdi: list, f: list, son: str, gecici: Path, ad: str, boyut: tuple[int, int],
+                   y, sure: float, enable: str | None) -> str:
+    """Üst yazıyı (buzlu cam kutu + beyaz yazı PNG'si) ekler; `y`: yazının üst kenarı (1080x1920 ölçüsünde) ya da
+    (None, bant_yuksekligi): yazı o bandın dikey ortasına. Sabit görüntüler girdi olarak eklenir. Döner: yeni etiket."""
+    W, H = boyut
+    olcek = W / DIKEY[0]
+    im, (bx0, by0, bx1, by1) = stil_yazi_png(metin, "ust", round(UST_YAZI_PUNTO * olcek),
+                                             round(W * UST_YAZI_GENISLIK))
+    x = (W - im.width) // 2
+    if isinstance(y, tuple):
+        y = max(round(GORUNUR_UST * olcek) - by0, (y[1] - im.height) // 2)
+    else:
+        y = round(y * olcek)
+    kutu, yr = (x + bx0, y + by0, x + bx1, y + by1), round(CAM_YARICAP["ust"] * olcek)
+    png = gecici / f"{ad}.ust.png"
+    im.save(png)
+    m = cam_maskesi(kutu, yr, gecici / f"{ad}.ustm.png")
+    sabit = ["-loop", "1", "-framerate", "60", "-t", f"{sure:.3f}", "-i"]
+    mi = girdi.count("-i")
+    girdi += [*sabit, m, *sabit, png]
+    en = f":enable='{enable}'" if enable else ""
+    f.append(cam_filtresi(son, kutu, yr, "[uyc]", enable, "uyk", maske=f"[{mi}:v]"))
+    f.append(f"[uyc][{mi + 1}:v]overlay={x}:{y}{en}[uy]")
+    return "[uy]"
 
 
 def _mim_suresi(mim: Path) -> float:
@@ -490,7 +530,7 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
                 gecici: Path, kararma: tuple[float, float] = (0.0, 0.0), muzik: dict | None = None,
                 katmanlar: list[dict] | None = None, boyut: tuple[int, int] | None = None,
                 kodla: list[str] | None = None, giris: Path | None = None, bitis: Path | None = None,
-                duzen: str = "kes", taslak: bool = False) -> Path:
+                duzen: str = "kes", taslak: bool = False, ust_yazi: str | None = None) -> Path:
     """Parçaları üretip birleştirir; `giris`/`bitis` hazır klipleri (aynı biçim) başa/sona eklenir. Katman
     zamanları birleşik videoya göre verilir (giriş dahil)."""
     gsn = incele(giris).sure if giris else 0.0
@@ -500,7 +540,8 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
     for i, p in enumerate(parcalar):
         d = gecici / f"p{i:03d}.mov"
         parca_uret(p, seans, d, dikey, sozluk, baslik if i == ilk else None, model, gecici,
-                   kararma[0] if i == 0 else 0.0, kararma[1] if i == len(parcalar) - 1 else 0.0, boyut=boyut, duzen=duzen)
+                   kararma[0] if i == 0 else 0.0, kararma[1] if i == len(parcalar) - 1 else 0.0, boyut=boyut, duzen=duzen,
+                   ust_yazi=ust_yazi)
         dosyalar.append(d)
         if p.get("mim"):
             m = gecici / f"p{i:03d}_mim.mov"
@@ -647,9 +688,10 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                     parcalar = beat_hizala(parcalar, float(muzik["bpm"]))
                 kunyesiz = {k: v for k, v in muzik.items() if k != "kunye"} if muzik else None  # künye açıklamada
                 kat = _katmanlar({**plan, "muzik": kunyesiz}, parcalar, seans, boyut, gecici / f"katman_short_{i}", True)
-                sonuc.append(_bolum_uret(parcalar, seans, out, True, sozluk, s.get("baslik"), model,
+                baslik = None if s.get("ust_yazi") else s.get("baslik")  # üst yazı varken başlık kartı yok
+                sonuc.append(_bolum_uret(parcalar, seans, out, True, sozluk, baslik, model,
                                          gecici, muzik=muzik, katmanlar=kat, duzen=s.get("duzen", "kes"),
-                                         boyut=boyut, kodla=vkod, taslak=taslak))
+                                         boyut=boyut, kodla=vkod, taslak=taslak, ust_yazi=s.get("ust_yazi")))
     return sonuc
 
 

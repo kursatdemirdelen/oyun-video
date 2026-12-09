@@ -838,3 +838,37 @@ def test_short_fragman_varsayilan_kapali(kanal_yolu, tmp_path, monkeypatch):
                       {"ad": "b", "parcalar": [_p("a.mp4")], "fragman": True}])
     uret(s, sadece="shorts")
     assert secilen == [1]  # yalnız açıkça isteyen Short
+
+
+def test_ust_yazi_tum_video_boyunca(tmp_path, monkeypatch):
+    """ust_yazi her parçada baştan sona görünür (özel karakterler birebir); varken başlık kartı çizilmez."""
+    import tools.kurgu as kurgu
+    s = _seans(tmp_path)
+    v = s / "kayitlar" / "a.mp4"
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=gray:s=1280x720:r=60:d=2",
+                    "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=2", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
+    cagrilar, asil = [], kurgu._ff
+    monkeypatch.setattr(kurgu, "_ff", lambda args, cwd=None: cagrilar.append(" ".join(map(str, args))) or asil(args, cwd))
+    _kurgu(s, shorts=[{"ad": "a", "baslik": "Başlık", "ust_yazi": "100%: Ali'nin \ yolu",
+                       "parcalar": [_p(v.name, 0, 1, altyazi=False), _p(v.name, 1, 1, altyazi=False)]}])
+    out = uret(s, sadece="shorts")[0]
+    assert not any("lt(t," in c or "drawtext" in c for c in cagrilar)
+    for t in (0.1, 1.9):
+        k = _kare_rengi_bolge(out, t, 0, 600)
+        assert (k.min(axis=2) > 235).sum() > 2000  # beyaz yazı üst bölgede
+
+
+def _kare_rengi_bolge(video, t, y0, y1):
+    r = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1", "-f", "rawvideo",
+                        "-pix_fmt", "rgb24", "-"], capture_output=True, check=True)
+    return np.frombuffer(r.stdout, np.uint8).reshape(1920, 1080, 3)[y0:y1]
+
+
+def test_ust_yazi_cok_uzun_hata(kanal_yolu, tmp_path):
+    s = _seans(tmp_path)
+    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    uzun = "Bu yazı o kadar uzun ki üç satıra kesinlikle sığmaz çünkü içinde bir sürü gereksiz kelime var işte"
+    plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")], "ust_yazi": uzun}]}
+    with pytest.raises(ValueError, match="ust_yazi"):
+        plan_dogrula(plan, s)

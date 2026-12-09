@@ -119,3 +119,11 @@ def test_taslak_short_kunyesi(tmp_path, ornek_video):
     metin = taslak_yaz(s).read_text("utf-8")
     x, y, z = (metin.split(f"## Short: {a}")[1].split("##")[0] for a in "xyz")
     assert "Müzik: Özel" in x and "Müzik: Ana" in y and "Müzik:" not in z
+
+
+def test_short_kapak_yazisi_kaynagi():
+    from tools.yayin import short_kapak_yazisi
+    assert short_kapak_yazisi({"ad": "a_b", "ust_yazi": "Dağda tandem"}) == ["DAĞDA", "TANDEM"]
+    assert short_kapak_yazisi({"ad": "a_b", "ust_yazi": "x", "kapak": ["Özel"]}) == ["ÖZEL"]
+    assert short_kapak_yazisi({"ad": "a_b", "baslik": "Kem göz"}) == ["KEM", "GÖZ"]
+    assert short_kapak_yazisi({"ad": "a_b"}) == ["A", "B"]

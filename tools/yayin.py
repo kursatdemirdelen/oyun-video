@@ -193,6 +193,11 @@ def _kaydet(im: Image.Image, yol: Path) -> Path:
     return yol
 
 
+def short_kapak_yazisi(s: dict) -> list[str]:
+    """Short kapağının satırları: `kapak`, yoksa üst yazı, yoksa başlık, yoksa ad."""
+    return kapak_satirlari({**s, "baslik": s.get("ust_yazi") or s.get("baslik") or s["ad"].replace("_", " ")})
+
+
 def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list[Path]:
     """Derleme (varsa) ve her Short için kapak yazar; `shorts` verilirse yalnız o Shorts. Döner: yazılan dosyalar."""
     from tools.kurgu import _dosya_adi, derleme_parcalari
@@ -210,7 +215,7 @@ def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list
         if shorts and s["ad"] not in shorts:
             continue
         a = en_iyi(adaylar(seans, s["parcalar"], model, ekran=False, kare_sayisi=3))
-        yazi = kapak_satirlari({**s, "baslik": s.get("baslik") or s["ad"].replace("_", " ")})
+        yazi = short_kapak_yazisi(s)
         sonuc.append(_kaydet(kapak_ciz_dikey(a, yazi),
                              seans / "cikti" / f"kapak_short_{_dosya_adi(s['ad'])}.jpg"))
     return sonuc
