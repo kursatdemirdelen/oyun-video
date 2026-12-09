@@ -205,7 +205,7 @@ def test_taslak_short_kunyesi(tmp_path, ...):                 # yayin_taslak.md 
 **Interfaces:**
 - Produces: `plan_uyarilari(plan: dict, seans: Path) -> list[str]` (durdurmaz; `uret` başında yazdırılır). `plan_dogrula` ek hatalar: Short adları benzersiz.
 
-- [ ] **Step 1: Failing testler**
+- [x] **Step 1: Failing testler**
 
 ```python
 def test_short_adlari_benzersiz():               # iki "a" → ValueError("ad")
@@ -213,8 +213,9 @@ def test_sure_uyarilari():                        # 35 sn → "ölü bölge" iç
 def test_short_muziksiz(monkeypatch, ...):        # plan müzikli, Short'ta "muzik": null → o Short için _bolum_uret muzik=None; muzik anahtarı yoksa planınki
 ```
 
-- [ ] **Step 2–4:** FAIL → uygula → PASS + `pytest -q`.
-- [ ] **Step 5:** Commit: `Kurgu planı uyarıları: Short süresi ve benzersiz adlar`.
+- [x] **Step 2–4:** FAIL → uygula → PASS + `pytest -q`.
+- [x] **Step 5:** Commit: `Kurgu planı uyarıları: Short süresi ve benzersiz adlar`.
+  - Sonuç: 1a1d331. `test_short_adlari_benzersiz`, `test_sure_uyarilari` geçti; `test_short_muziksiz` yazılmadı, mevcut `test_short_kendi_muzigini_kullanir` (null → müziksiz) aynı davranışı sabitliyor.
 
 ### Task 8: Komut satırı: `--short` ve `--taslak`
 
@@ -263,6 +264,7 @@ def test_kontrol_sayfasi(ornek_video, tmp_path):
 
 - [ ] **Step 2–4:** FAIL → uygula (ffmpeg ile kare çek, PIL ile birleştir; kapak varsa ilk hücre) → PASS.
 - [ ] **Step 5:** Commit: `Short kontrol sayfası`.
+  - **Atlandı** (kullanıcı, 2026-12-09): taslak (8 sn) kontrol sayfası işini görüyor; hazırla uyarıları ve pencere önerisi sonraki aşamaya (1.5/1.6).
 
 ### Task 10: Hazırla uyarıları (GPU, Discord sesi)
 
@@ -285,6 +287,7 @@ def test_tek_izli_kayitta_uyari_yok(tmp_path):   # yalnız iz0.kelimeler.json �
 
 - [ ] **Step 2–4:** FAIL → uygula → PASS + `pytest -q`.
 - [ ] **Step 5:** Commit: `Hazırla öncesi uyarılar: meşgul GPU ve eksik Discord sesi`.
+  - **Atlandı** (kullanıcı, 2026-12-09): hazırla adımına ait, sonraki aşamaya (1.5/1.6).
 
 ### Task 11: Short penceresi önerisi
 
@@ -305,16 +308,18 @@ def test_pencere_videoya_kirpilir():  # temas bas=1 → bas 0.0
 
 - [ ] **Step 2–4:** FAIL → uygula → PASS + `pytest -q`.
 - [ ] **Step 5:** Commit: `Aday listesinde Short penceresi önerisi`.
+  - **Atlandı** (kullanıcı, 2026-12-09): hazırla adımına ait, sonraki aşamaya (1.5/1.6).
 
 ### Task 12: Akış belgeleri
 
 **Files:**
 - Modify: `.claude/skills/yeni-video/SKILL.md`, `docs/kurgu-ornegi.json`, `README.md` (Shorts bölümü)
 
-- [ ] **Step 1:** SKILL.md akışı: hazırla → uyarıları bildir → Short adayları için 2–3 üst yazı (espri serbest) + düzen önerisi → kullanıcı seçer → `kurgu.json` → `uret --short <ad> --taslak` → Claude kontrol sayfasına bakar → onay → `uret --short <ad>` (son). Derleme yalnız gece iyiyse.
-- [ ] **Step 2:** `kurgu-ornegi.json`'a `duzen`, `ust_yazi`, Short `muzik` örnekleri; README'de yeni seçenekler.
-- [ ] **Step 3:** `pytest -q` → PASS (belge değişikliği testleri bozmaz; örnek JSON'u okuyan test varsa geçer).
-- [ ] **Step 4:** Commit: `Akış belgeleri: Shorts öncelikli yeni akış`.
+- [x] **Step 1:** SKILL.md akışı: hazırla → uyarıları bildir → Short adayları için 2–3 üst yazı (espri serbest) + düzen önerisi → kullanıcı seçer → `kurgu.json` → `uret --short <ad> --taslak` → Claude kontrol sayfasına bakar → onay → `uret --short <ad>` (son). Derleme yalnız gece iyiyse.
+- [x] **Step 2:** `kurgu-ornegi.json`'a `duzen`, `ust_yazi`, Short `muzik` örnekleri; README'de yeni seçenekler.
+- [x] **Step 3:** `pytest -q` → PASS (belge değişikliği testleri bozmaz; örnek JSON'u okuyan test varsa geçer).
+- [x] **Step 4:** Commit: `Akış belgeleri: Shorts öncelikli yeni akış`.
+  - Sonuç: SKILL.md (taslak → son akışı, üst yazı/düzen/süre önerileri), `kurgu-ornegi.json` (`ust_yazi`, `duzen`, Short `muzik`), README (tek Short komutları, kanal fontu). `pytest -q` → 294 geçti.
 
 ### Task 13: Gerçek seansta hız ve kalite ölçümü
 
@@ -369,3 +374,4 @@ Bu plan yalnız Aşama 1'dir. Sonrası tasarım belgesindeki "Yol haritası"nda:
 - Görev 5: `test_tetikler_ust_yazinin_altinda` yazılmadı; üst yazı artık yalnız başta/sonda göründüğü için sayaç/görsel çakışması nadir. Gerekirse Görev 7 ile birlikte bakılır.
 - Görev 5: `kurgu.json` (`2026-12-08_gece`) `kem_goz`'a deneme için `ust_yazi` eklendi.
 - Görev 13: dikey son çıktı ortalaması ~30 Mbps (hedef 20M). Neden: NVENC VBR'de `-cq 18` belirleyici, `-b:v 20M` fiilen etkisiz, tavan `-maxrate 30M`. Kullanıcı 30M'de kalmayı seçti (Kararlar).
+- Görev 9, 10, 11 kullanıcı onayıyla atlandı; SKILL.md'de kontrol sayfası yerine taslaktan 2–3 kareye bakma adımı var.
