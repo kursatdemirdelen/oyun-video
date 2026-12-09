@@ -68,10 +68,29 @@ def test_mikrofon_var_ayar_ve_kayit(kanal_degistir, capsys, monkeypatch):
 def test_kodlayici_nvenc_yokken_libx264(monkeypatch):
     from tools import ortak
     monkeypatch.setattr(ortak, "nvenc_var", lambda: False)
-    for tur, crf in (("genis", "20"), ("dikey", "20"), ("hafif", "23")):
+    for tur, crf in (("genis", "20"), ("hafif", "23")):
         k = ortak.kodlayici(tur)
         assert "h264_nvenc" not in k and k[:8] == ["-c:v", "libx264", "-preset", "medium", "-crf", crf, "-r", "60"]
         assert k[k.index("-c:a"):k.index("-c:a") + 2] == ["-c:a", "aac"]
+    k = ortak.kodlayici("dikey")  # Shorts: kalite öncelikli x264 yedeği
+    assert k[:6] == ["-c:v", "libx264", "-preset", "slow", "-crf", "16"]
+    assert k[k.index("-maxrate") + 1] == "30M" and k[k.index("-b:a") + 1] == "320k"
+
+
+def test_dikey_kodlayici_20_mbps(monkeypatch):
+    from tools import ortak
+    monkeypatch.setattr(ortak, "nvenc_var", lambda: True)
+    k = ortak.kodlayici("dikey")
+    assert k[k.index("-b:v") + 1] == "20M" and k[k.index("-maxrate") + 1] == "30M"
+    assert k[k.index("-b:a") + 1] == "320k" and k[k.index("-r") + 1] == "60"
+
+
+def test_taslak_kodlayici_hizli(monkeypatch):
+    from tools import ortak
+    for nv in (True, False):  # taslak her makinede aynı: x264 ultrafast, 30 fps
+        monkeypatch.setattr(ortak, "nvenc_var", lambda nv=nv: nv)
+        k = ortak.kodlayici("taslak")
+        assert "libx264" in k and k[k.index("-preset") + 1] == "ultrafast" and k[k.index("-r") + 1] == "30"
 
 
 def test_kodlayici_nvenc_varken_bugunku(monkeypatch):

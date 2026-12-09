@@ -760,3 +760,24 @@ def test_planda_gecersiz_duzen(kanal_yolu, tmp_path):
     plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")], "duzen": "yan"}]}
     with pytest.raises(ValueError, match="duzen"):
         plan_dogrula(plan, s)
+
+
+def test_short_videosu_tek_kez_kayipli_kodlanir(tmp_path, monkeypatch):
+    """Ara parçalar kayıpsız (x264 qp 0); video yalnız son geçişte kayıplı kodlanır (müzikli ve müziksiz)."""
+    import tools.kurgu as kurgu
+    s = _seans(tmp_path)
+    v = s / "kayitlar" / "a.mp4"
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=60:d=1",
+                    "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=1", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
+    cagrilar, asil = [], kurgu._ff
+    monkeypatch.setattr(kurgu, "_ff", lambda args, cwd=None: cagrilar.append([str(a) for a in args]) or asil(args, cwd))
+    _kurgu(s, shorts=[{"ad": "a", "parcalar": [_p(v.name, 0, 0.5, altyazi=False), _p(v.name, 0.5, 0.5, altyazi=False)]}])
+    uret(s, sadece="shorts")
+
+    def kayipli(a):
+        if "-c:v" not in a:
+            return False
+        kod = a[a.index("-c:v") + 1]
+        return kod == "h264_nvenc" or (kod == "libx264" and "-qp" not in a)
+    assert sum(map(kayipli, cagrilar)) == 1

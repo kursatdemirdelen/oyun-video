@@ -42,6 +42,8 @@ GENIS, DIKEY, ONIZLEME = (2560, 1440), (1080, 1920), (1280, 720)
 # Ara parçalar: .mov + PCM ses (örnek düzeyinde tam süre). AAC birleştirmede tek sefer kodlanır;
 # parça başına AAC çerçeve yuvarlaması concat'te videoda boşluk açıyordu.
 ARA_SES = ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]
+# Dikey ara parçalar kayıpsız: Shorts'ta video yalnız son geçişte bir kez kayıplı kodlanır
+ARA_VIDEO = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p", "-r", "60"]
 MARKA_VARSAYILAN = True  # derlemeye kanal girişi/bitişi; planda "giris"/"bitis": false kapatır
 
 
@@ -50,8 +52,8 @@ def _video_kodla(dikey: bool) -> list[str]:
     return k[:k.index("-c:a")]
 
 
-def _ses_kodla() -> list[str]:
-    k = kodlayici("genis")
+def _ses_kodla(dikey: bool = False) -> list[str]:
+    k = kodlayici("dikey" if dikey else "genis")
     return k[k.index("-c:a"):]
 
 
@@ -264,7 +266,7 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
 
     _ff([*girdi, "-filter_complex", ";".join(f),
          "-map", "[v]", "-map", "[ao]", "-t", f"{cikis_sure:.4f}",
-         *_video_kodla(dikey), *ARA_SES, Path(hedef).resolve()], cwd=gecici)
+         *(ARA_VIDEO if dikey else _video_kodla(dikey)), *ARA_SES, Path(hedef).resolve()], cwd=gecici)
     return Path(hedef)
 
 
@@ -287,7 +289,7 @@ def mim_uret(mim: Path, hedef: Path, dikey: bool) -> Path:
         girdi = (["-i", mim, "-map", "0:v", "-map", "0:a:0"] if b.ses_iz
                  else ["-i", mim, *sessiz, "-map", "0:v", "-map", "1:a"])
     _ff([*girdi, "-vf", vf, "-af", "aresample=48000,aformat=channel_layouts=stereo,apad",
-         "-t", f"{sure:.4f}", *_video_kodla(dikey), *ARA_SES, hedef])
+         "-t", f"{sure:.4f}", *(ARA_VIDEO if dikey else _video_kodla(dikey)), *ARA_SES, hedef])
     return hedef
 
 
@@ -349,12 +351,12 @@ def ses_lufs(yol: Path) -> float:
     return float(_loudnorm_olc(yol)["input_i"])
 
 
-def ses_normalle(girdi: Path, cikti: Path) -> Path:
+def ses_normalle(girdi: Path, cikti: Path, dikey: bool = False) -> Path:
     """İki geçişli loudnorm ile sesi −14 LUFS'e getirir; video akışı kopyalanır."""
     o = _loudnorm_olc(girdi)
     af = (f"{LOUDNORM}:measured_I={o['input_i']}:measured_TP={o['input_tp']}:measured_LRA={o['input_lra']}"
           f":measured_thresh={o['input_thresh']}:offset={o['target_offset']}:linear=true,aresample=48000")
-    _ff(["-i", girdi, "-map", "0:v", "-map", "0:a:0", "-c:v", "copy", "-af", af, *_ses_kodla(), cikti])
+    _ff(["-i", girdi, "-map", "0:v", "-map", "0:a:0", "-c:v", "copy", "-af", af, *_ses_kodla(dikey), cikti])
     return Path(cikti)
 
 
@@ -488,9 +490,10 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
     liste.write_text("".join(f"file '{d.resolve().as_posix()}'\n" for d in dosyalar), encoding="utf-8")
     ham = gecici / f"ham_{Path(cikti).stem}.mov"  # son adım: ses −14 LUFS'e normallenir
     if not muzik and not katmanlar:
-        _ff(["-f", "concat", "-safe", "0", "-i", liste, "-map", "0:v", "-map", "0:a", "-c:v", "copy",
-             *_ses_kodla(), ham])
-        return ses_normalle(ham, cikti)
+        vkod = (kodla or _video_kodla(True)) if dikey else ["-c:v", "copy"]
+        _ff(["-f", "concat", "-safe", "0", "-i", liste, "-map", "0:v", "-map", "0:a", *vkod,
+             *_ses_kodla(dikey), ham])
+        return ses_normalle(ham, cikti, dikey)
     birlesik = gecici / "birlesik.mov"  # kopya birleştirme; müzik ve katmanlar sonra tek geçişte eklenir
     _ff(["-f", "concat", "-safe", "0", "-i", liste, "-c", "copy", birlesik])
     sure = incele(birlesik).sure
@@ -510,11 +513,13 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
         vf, video = _katman_filtresi(katmanlar, ilk)
         f.append(vf)
         vkod = kodla or _video_kodla(dikey)
+    elif dikey:  # ara parçalar kayıpsız: son kodlama burada
+        video, vkod = "0:v", kodla or _video_kodla(True)
     else:
         video, vkod = "0:v", ["-c:v", "copy"]
-    _ff([*girdi, "-filter_complex", ";".join(f), "-map", video, "-map", ses, *vkod, *_ses_kodla(),
+    _ff([*girdi, "-filter_complex", ";".join(f), "-map", video, "-map", ses, *vkod, *_ses_kodla(dikey),
          "-t", f"{sure:.3f}", ham])
-    return ses_normalle(ham, cikti)
+    return ses_normalle(ham, cikti, dikey)
 
 
 def beat_hizala(parcalar: list[dict], bpm: float) -> list[dict]:

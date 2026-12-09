@@ -134,15 +134,22 @@ _ORTAK_VIDEO = ["-r", "60", "-profile:v", "high", "-pix_fmt", "yuv420p"]
 _ORTAK_SES = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
 KODLA_GENIS = (["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "20",
                 "-b:v", "30M", "-maxrate", "45M", "-bufsize", "60M"] + _ORTAK_VIDEO + _ORTAK_SES)
-KODLA_DIKEY = (["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "20",
-                "-b:v", "16M", "-maxrate", "24M", "-bufsize", "32M"] + _ORTAK_VIDEO + _ORTAK_SES)
+_SES_320 = ["-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
+# Shorts: kalite kanalın öne çıkacağı nokta; Google önerisinin (15 Mbps, 1080p60) üstü
+KODLA_DIKEY = (["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-multipass", "fullres", "-rc", "vbr",
+                "-cq", "18", "-b:v", "20M", "-maxrate", "30M", "-bufsize", "40M"] + _ORTAK_VIDEO + _SES_320)
+# Taslak (hızlı kontrol): NVENC olsa da x264 ultrafast; 540x960'ta yeterince hızlı, her makinede aynı sonuç
+KODLA_TASLAK = (["-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-r", "30", "-pix_fmt", "yuv420p",
+                 "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"])
 KODLA_HAFIF = (["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-multipass", "fullres",
                 "-rc", "vbr", "-b:v", "8.6M", "-maxrate", "12M", "-bufsize", "17M"]
                + _ORTAK_VIDEO[:2] + ["-profile:v", "high", "-pix_fmt", "yuv420p",
                                      "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
                                      "-movflags", "+faststart"])
 _NVENC = {"genis": KODLA_GENIS, "dikey": KODLA_DIKEY, "hafif": KODLA_HAFIF}
-_X264_CRF = {"genis": "20", "dikey": "20", "hafif": "23"}
+_X264 = {"genis": ["-preset", "medium", "-crf", "20"],
+         "dikey": ["-preset", "slow", "-crf", "16", "-maxrate", "30M", "-bufsize", "40M"],
+         "hafif": ["-preset", "medium", "-crf", "23"]}
 
 
 @functools.cache
@@ -164,11 +171,13 @@ def cuda_var() -> bool:
 
 
 def kodlayici(tur: str) -> list[str]:
-    """Video + ses kodlama parametreleri (`tur`: genis, dikey, hafif). NVENC varsa NVIDIA ayarları, yoksa aynı
-    çıktı biçimiyle libx264 (CPU)."""
+    """Video + ses kodlama parametreleri (`tur`: genis, dikey, hafif, taslak). NVENC varsa NVIDIA ayarları, yoksa
+    aynı çıktı biçimiyle libx264 (CPU). taslak her zaman x264 ultrafast."""
+    if tur == "taslak":
+        return list(KODLA_TASLAK)
     if tur not in _NVENC:
         raise ValueError(f"Bilinmeyen kodlayıcı turu: {tur!r} (geçerli: {', '.join(_NVENC)})")
     k = _NVENC[tur]
     if nvenc_var():
         return list(k)
-    return ["-c:v", "libx264", "-preset", "medium", "-crf", _X264_CRF[tur]] + k[k.index("-r"):]
+    return ["-c:v", "libx264", *_X264[tur]] + k[k.index("-r"):]
