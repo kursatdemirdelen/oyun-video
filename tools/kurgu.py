@@ -16,7 +16,8 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.altyazi import ass_yaz
+from tools.altyazi import alt_kutulari, ass_yaz
+from tools.stil import CAM_YARICAP, cam_filtresi, cam_maskesi, stil_aktif, stil_fontu
 from tools.kirpma import fragman_sec, olu_kirp
 from tools.marka_video import bitis_uret, giris_uret
 from tools.katman import KUNYE_DIKEY_UST, yazi_png
@@ -236,7 +237,21 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         tum = [k for iz in izler if iz == 0 or mik for k in kel[iz]]
         if any(bas <= k.bas < bas + sure for k in tum):
             ass_yaz(tum, bas, sure, gecici / f"{ad}.ass", dikey, sozluk, alt_bosluk)
-            f.append(f"{son}subtitles=filename={ad}.ass[alt]")
+            fontlar = ""
+            if dikey and stil_aktif():  # iOS altyazı: ifade başına buzlu cam kutu, Inter libass'e verilir
+                olcek = W / DIKEY[0]
+                for j, (t0, t1, k) in enumerate(alt_kutulari(tum, bas, sure, sozluk, alt_bosluk or 560)):
+                    kutu, yr = tuple(round(v * olcek) for v in k), round(CAM_YARICAP["alt"] * olcek)
+                    m = cam_maskesi(kutu, yr, gecici / f"{ad}.maske{j}.png")
+                    mi = girdi.count("-i")  # maske sabit görüntü: her karede yeniden hesaplanmaz
+                    girdi += ["-loop", "1", "-framerate", "60", "-t", f"{sure:.3f}", "-i", m]
+                    f.append(cam_filtresi(son, kutu, yr, f"[ak{j}]", f"between(t,{t0:.3f},{t1:.3f})", f"ac{j}",
+                                          maske=f"[{mi}:v]"))
+                    son = f"[ak{j}]"
+                (gecici / "fontlar").mkdir(exist_ok=True)
+                shutil.copy(stil_fontu("alt"), gecici / "fontlar" / stil_fontu("alt").name)
+                fontlar = ":fontsdir=fontlar"
+            f.append(f"{son}subtitles=filename={ad}.ass{fontlar}[alt]")
             son = "[alt]"
     if yavas:
         f.append(f"{son}setpts=2*PTS,fps=60[yv]")
