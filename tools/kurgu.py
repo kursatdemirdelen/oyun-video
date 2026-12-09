@@ -626,11 +626,12 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                 out = klasor / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
                 muzik = s.get("muzik", plan.get("muzik"))  # Short'un kendi müziği planınkini ezer
                 parcalar = s["parcalar"]
-                if s.get("fragman", True) and (f := fragman_sec(parcalar, seans)):
+                if s.get("fragman", False) and (f := fragman_sec(parcalar, seans)):  # kanca ilk karede olaydır
                     parcalar = [f, *parcalar]
                 if (muzik or {}).get("bpm"):
                     parcalar = beat_hizala(parcalar, float(muzik["bpm"]))
-                kat = _katmanlar({**plan, "muzik": muzik}, parcalar, seans, boyut, gecici / f"katman_short_{i}", True)
+                kunyesiz = {k: v for k, v in muzik.items() if k != "kunye"} if muzik else None  # künye açıklamada
+                kat = _katmanlar({**plan, "muzik": kunyesiz}, parcalar, seans, boyut, gecici / f"katman_short_{i}", True)
                 sonuc.append(_bolum_uret(parcalar, seans, out, True, sozluk, s.get("baslik"), model,
                                          gecici, muzik=muzik, katmanlar=kat, duzen=s.get("duzen", "kes"),
                                          boyut=boyut, kodla=vkod, taslak=taslak))

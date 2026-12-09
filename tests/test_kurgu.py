@@ -377,7 +377,8 @@ def test_short_kendi_muzigini_kullanir(kanal_yolu, tmp_path, monkeypatch):
         {"ad": "c", "parcalar": [_p("a.mp4")], "muzik": None}]})
     monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
     uret(s, sadece="shorts")
-    assert muzikler == [ozel, ana, None] and kunyeler == [ozel, ana, None]
+    assert muzikler == [ozel, ana, None]
+    assert kunyeler == [{"dosya": "ozel.mp3"}, ana, None]  # Short videosuna künye yazılmaz (açıklamada)
 
 
 def test_uzun_baslik_satirlara_bolunur():
@@ -688,7 +689,7 @@ def test_short_basina_fragman_eklenir(tmp_path, ornek_video, monkeypatch):
     json_yaz(s / "analiz" / "a.ozellik.json", {"video": "a.mp4", "adim": 0.5, "loud": loud, "hi": [0] * 16,
                                                "motion": [5.0] * 16, "mik_loud": None})
     json_yaz(s / "kurgu.json", {"baslik": "F", "derleme": [], "shorts": [
-        {"ad": "f", "parcalar": [_p("a.mp4", 1, 5.5, altyazi=False)]},
+        {"ad": "f", "fragman": True, "parcalar": [_p("a.mp4", 1, 5.5, altyazi=False)]},
         {"ad": "g", "fragman": False, "parcalar": [_p("a.mp4", 1, 5.5, altyazi=False)]}]})
     f, g = uret(s, sadece="shorts")
     assert incele(f).sure == pytest.approx(5.5 + 1.2, abs=0.05)
@@ -823,3 +824,17 @@ def test_taslak_yolu_ve_boyutu(tmp_path):
     assert out == s / "cikti" / "taslak" / "short_a.mp4"
     assert (b.genislik, b.yukseklik) == (540, 960) and round(b.fps) == 30
     assert not (s / "cikti" / "short_a.mp4").exists()
+
+
+def test_short_fragman_varsayilan_kapali(kanal_yolu, tmp_path, monkeypatch):
+    import tools.kurgu as kurgu
+    secilen = []
+    monkeypatch.setattr(kurgu, "fragman_sec", lambda parcalar, s: secilen.append(len(parcalar)))
+    monkeypatch.setattr(kurgu, "_katmanlar", lambda *a: [])
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, **k: a[2])
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    s = _seans(tmp_path)
+    _kurgu(s, shorts=[{"ad": "a", "parcalar": [_p("a.mp4")]},
+                      {"ad": "b", "parcalar": [_p("a.mp4")], "fragman": True}])
+    uret(s, sadece="shorts")
+    assert secilen == [1]  # yalnız açıkça isteyen Short

@@ -276,6 +276,8 @@ def taslak_yaz(seans: Path) -> Path:
         s += [f"## Derleme (toplam {_dk(t)})", "", *satir, ""]
     for sh in plan.get("shorts", []):
         s += [f"## Short: {sh['ad']}", ""] + [f"- {_konusma(seans, p) or '(konuşma yok)'}" for p in sh["parcalar"]]
+        if k := (sh.get("muzik", plan.get("muzik")) or {}).get("kunye"):  # videoda yok, açıklamaya girer
+            s.append(f"- Açıklamaya: {k}")
         s.append("")
     kapaklar = sorted(p.name for p in (seans / "cikti").glob("kapak*.jpg")) if (seans / "cikti").is_dir() else []
     from tools.kanal import seans_oyunu
