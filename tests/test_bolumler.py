@@ -1,6 +1,6 @@
 import pytest
 
-from tools.bolumler import (PARAGRAF_ZORLA, BolumHatasi, bolum_onizleme_uret, bolumleri_oku, hazirla_bolumler, konusma_yogunlugu, nefes_adaylari,
+from tools.bolumler import (NEFES_SN, PARAGRAF_ZORLA, BolumHatasi, derleme_kur, derleme_yaz, bolum_onizleme_uret, bolumleri_oku, hazirla_bolumler, konusma_yogunlugu, nefes_adaylari,
                             paragraflar_cikar)
 from tools.ortak import Kelime, json_oku, json_yaz
 
@@ -178,3 +178,61 @@ def test_bolum_onizleme_dosyalari(tmp_path, ornek_video):
         assert (s / "onizleme" / f"bolum_{no}.jpg").exists() and (s / "onizleme" / f"bolum_{no}.mp4").exists()
     assert "| 1 | a | 00:00–00:03 | 0:03 | İlk konu | özet |" in md
     assert "İkinci / konu" in md and "Toplam: 0:06" in md
+
+
+def _derleme_seansi(tmp_path):
+    """Bölüm 1: a 10–70, 2: a 90–150 (arada nefes 72–88), 3: b 5–65; bölüm 4: a 151–170 (2'ye bitişik)."""
+    s = tmp_path / "s"
+    o = s / "onizleme"
+    json_yaz(o / "paragraflar.json", [
+        {"no": 1, "video": "a.mp4", "bas": 10.3, "son": 69.7, "satirlar": []},
+        {"no": 2, "video": "a.mp4", "bas": 90.3, "son": 149.7, "satirlar": []},
+        {"no": 3, "video": "a.mp4", "bas": 150.3, "son": 169.7, "satirlar": []},
+        {"no": 4, "video": "b.mp4", "bas": 5.3, "son": 64.7, "satirlar": []}])
+    json_yaz(o / "bolumler.json", [_b(1, 1, 1, "A"), _b(2, 2, 2, "B"), _b(3, 4, 4, "C"), _b(4, 3, 3, "D")])
+    json_yaz(o / "nefes.json", [{"video": "a.mp4", "bas": 72.0, "son": 88.0, "nefes_bas": 80.0},
+                                {"video": "b.mp4", "bas": 70.0, "son": 80.0, "nefes_bas": 71.0}])
+    json_yaz(s / "analiz" / "a.ozellik.json", _oz(400, "a.mp4"))
+    json_yaz(s / "analiz" / "b.ozellik.json", _oz(200, "b.mp4"))
+    return s
+
+
+def test_derleme_nefes_kurallari(tmp_path):
+    s = _derleme_seansi(tmp_path)
+    p = derleme_kur(s, [1, 2, 3])
+    assert [x.get("bolum") for x in p] == [1, None, 2, 3]  # 2→3 farklı kayıt: nefes yok
+    assert p[1] == {"video": "a.mp4", "bas": 80.0, "sure": NEFES_SN, "altyazi": False}
+    assert p[0] == {"video": "a.mp4", "bas": 10.0, "sure": 60.0, "altyazi": False, "bolum": 1}
+    assert [x.get("bolum") for x in derleme_kur(s, [2, 1])] == [2, 1]  # geri gidiyor: nefes yok
+    assert [x.get("bolum") for x in derleme_kur(s, [2, 4])] == [2, 4]  # arada sessizlik yok
+    assert all(x["altyazi"] is False for x in derleme_kur(s, [1, 2]))
+
+
+def test_derleme_nefes_bolum_icine_tasmaz(tmp_path):
+    s = _derleme_seansi(tmp_path)
+    json_yaz(s / "onizleme" / "nefes.json", [{"video": "a.mp4", "bas": 69.7, "son": 90.3, "nefes_bas": 69.7}])
+    nefes = derleme_kur(s, [1, 2])[1]
+    assert nefes["bas"] >= 70.0 and nefes["bas"] + NEFES_SN <= 90.0
+
+
+def test_derleme_olmayan_bolum(tmp_path):
+    with pytest.raises(BolumHatasi, match="7"):
+        derleme_kur(_derleme_seansi(tmp_path), [1, 7])
+
+
+def test_derleme_cli_kurgu_yazar(tmp_path):
+    s = _derleme_seansi(tmp_path)
+    json_yaz(s / "kurgu.json", {"baslik": "Gece", "derleme": [], "shorts": [{"ad": "x", "parcalar": []}],
+                                "muzik": {"dosya": "m.mp3"}})
+    derleme_yaz(s, [1, 2])
+    k = json_oku(s / "kurgu.json")
+    assert k["baslik"] == "Gece" and k["shorts"] == [{"ad": "x", "parcalar": []}]
+    assert k["olu_kirp"] is False and k["muzik"] == {"dosya": "m.mp3", "konusmada": "sus"}
+    assert [x.get("bolum") for x in k["derleme"]] == [1, None, 2]
+
+
+def test_derleme_cli_kurgu_yoksa_olusturur(tmp_path):
+    s = _derleme_seansi(tmp_path)
+    derleme_yaz(s, [3])
+    k = json_oku(s / "kurgu.json")
+    assert k["baslik"] == "" and k["shorts"] == [] and "muzik" not in k and len(k["derleme"]) == 1

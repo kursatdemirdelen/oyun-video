@@ -195,6 +195,52 @@ def bolum_onizleme_uret(seans: Path) -> Path:
     return md
 
 
+def _nefes(nefesler: list[dict], onceki: Bolum, sonraki: Bolum) -> float | None:
+    """İki bölüm arasındaki ilk nefes adayından NEFES_SN'lik pencerenin başı; pencere iki bölüme taşmaz."""
+    for n in nefesler:
+        if n["video"] != onceki.video:
+            continue
+        alt, ust = max(n["bas"], onceki.son), min(n["son"], sonraki.bas) - NEFES_SN
+        if ust >= alt:
+            return round(min(max(n["nefes_bas"], alt), ust), 3)
+    return None
+
+
+def derleme_kur(seans: Path, nolar: list[int]) -> list[dict]:
+    """Seçilen bölümlerden `derleme` parçaları, verilen sırayla. Sırada art arda iki bölüm aynı kayıttaysa,
+    ikincisi zamanda ileriyse ve arada nefes adayı varsa araya NEFES_SN'lik konuşmasız parça girer."""
+    bolumler = {b.no: b for b in bolumleri_oku(seans)}
+    eksik = [n for n in nolar if n not in bolumler]
+    if eksik:
+        raise BolumHatasi(f"olmayan bölüm: {', '.join(map(str, eksik))} (bölümler: {', '.join(map(str, bolumler))})")
+    yol = Path(seans) / "onizleme" / "nefes.json"
+    nefesler = json_oku(yol) if yol.exists() else []
+    out: list[dict] = []
+    onceki: Bolum | None = None
+    for n in nolar:
+        b = bolumler[n]
+        if onceki and onceki.video == b.video and b.bas > onceki.son:
+            t = _nefes(nefesler, onceki, b)
+            if t is not None:
+                out.append({"video": b.video, "bas": t, "sure": NEFES_SN, "altyazi": False})
+        out.append({"video": b.video, "bas": b.bas, "sure": round(b.son - b.bas, 3), "altyazi": False, "bolum": b.no})
+        onceki = b
+    return out
+
+
+def derleme_yaz(seans: Path, nolar: list[int]) -> Path:
+    """`kurgu.json`'un `derleme`'sini seçilen bölümlerle yazar: ölü kırpma kapalı, müzik konuşmada susar.
+    Başlık, Short'lar ve diğer alanlar korunur."""
+    yol = Path(seans) / "kurgu.json"
+    plan = json_oku(yol) if yol.exists() else {"baslik": "", "derleme": [], "shorts": []}
+    plan["derleme"] = derleme_kur(seans, nolar)
+    plan["olu_kirp"] = False
+    if plan.get("muzik"):
+        plan["muzik"]["konusmada"] = "sus"
+    json_yaz(yol, plan)
+    return yol
+
+
 def kisa_ad(video: str) -> str:
     """`… 20.17.37.02.mp4` → `02`; noktasız adda kendisi."""
     return Path(video).stem.rsplit(".", 1)[-1]
@@ -255,12 +301,18 @@ def hazirla_bolumler(seans: Path) -> dict:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("hazirla", "onizle"):
-        sys.exit("Kullanım: python -m tools.bolumler hazirla|onizle <seans>")
-    if sys.argv[1] == "hazirla":
-        print(hazirla_bolumler(Path(sys.argv[2])))
-    else:
-        try:
-            print(bolum_onizleme_uret(Path(sys.argv[2])))
-        except BolumHatasi as e:
-            sys.exit(f"bolumler.json hatalı: {e}")
+    kullanim = "Kullanım: python -m tools.bolumler hazirla|onizle <seans> | derleme <seans> <no> [<no> …]"
+    if len(sys.argv) < 3 or sys.argv[1] not in ("hazirla", "onizle", "derleme"):
+        sys.exit(kullanim)
+    s = Path(sys.argv[2])
+    try:
+        if sys.argv[1] == "hazirla":
+            print(hazirla_bolumler(s))
+        elif sys.argv[1] == "onizle":
+            print(bolum_onizleme_uret(s))
+        else:
+            if len(sys.argv) < 4 or not all(x.isdigit() for x in sys.argv[3:]):
+                sys.exit(kullanim)
+            print(derleme_yaz(s, [int(x) for x in sys.argv[3:]]))
+    except BolumHatasi as e:
+        sys.exit(f"bolumler.json hatalı: {e}")
