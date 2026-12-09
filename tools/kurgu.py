@@ -455,7 +455,10 @@ def _susma_araliklari(parcalar: list[dict]) -> list[tuple[float, float]]:
     for p in parcalar:
         sure = round(float(p["sure"]) * (2 if p.get("yavas") else 1) * 60) / 60
         if p.get("bolum") is not None:
-            out.append((round(t0, 3), round(t0 + sure, 3)))
+            if out and abs(out[-1][1] - round(t0, 3)) < 1e-6:  # kısaltılmış bölümün bitişik parçaları tek aralık
+                out[-1] = (out[-1][0], round(t0 + sure, 3))
+            else:
+                out.append((round(t0, 3), round(t0 + sure, 3)))
         t0 += sure
         if p.get("mim"):
             t0 += _mim_suresi(kanal().mimler / p["mim"])
@@ -531,9 +534,11 @@ def muzik_wav_uret(muzik: dict, konusma: list[tuple[float, float]], sure: float,
     hedef.parent.mkdir(parents=True, exist_ok=True)
     dongu = muzik_dongu(dosya, sure, muzik.get("bpm"), hedef.with_name(hedef.stem + ".dongu.wav"))
     kazanc = min(max(ref_db + muzik.get("alti_db", MUZIK_ALTI_DB) - _ort_ses_db(dosya), -40), 6)
-    _ff(["-i", dongu, "-filter_complex", _muzik_zinciri("[0:a]", sure, kazanc, konusma, "[m]", kisma),
-         "-map", "[m]", "-t", f"{sure:.4f}", *ARA_SES, hedef])
+    betik = hedef.with_name(hedef.stem + ".filtre.txt")  # uzun sohbette ifade Windows komut satırı sınırını aşar
+    betik.write_text(_muzik_zinciri("[0:a]", sure, kazanc, konusma, "[m]", kisma), encoding="utf-8")
+    _ff(["-i", dongu, "-/filter_complex", betik, "-map", "[m]", "-t", f"{sure:.4f}", *ARA_SES, hedef])
     dongu.unlink()
+    betik.unlink()
     return hedef
 
 

@@ -202,7 +202,7 @@ def test_derleme_nefes_kurallari(tmp_path):
     p = derleme_kur(s, [1, 2, 3])
     assert [x.get("bolum") for x in p] == [1, None, 2, 3]  # 2→3 farklı kayıt: nefes yok
     assert p[1] == {"video": "a.mp4", "bas": 80.0, "sure": NEFES_SN, "altyazi": False}
-    assert p[0] == {"video": "a.mp4", "bas": 10.0, "sure": 60.0, "altyazi": False, "bolum": 1}
+    assert p[0] == {"video": "a.mp4", "bas": 10.0, "sure": 60.0, "altyazi": False, "hizala": False, "bolum": 1}
     assert [x.get("bolum") for x in derleme_kur(s, [2, 1])] == [2, 1]  # geri gidiyor: nefes yok
     assert [x.get("bolum") for x in derleme_kur(s, [2, 4])] == [2, 4]  # arada sessizlik yok
     assert all(x["altyazi"] is False for x in derleme_kur(s, [1, 2]))
@@ -291,3 +291,12 @@ def test_kesim_seridi(tmp_path, ornek_video):
     assert yol == s / "cikti" / "kesimler.jpg"
     gen, _ = Image.open(yol).size
     assert 4 * KESIM_KARE_GEN <= gen <= 4 * KESIM_KARE_GEN + 40  # 2 kesim × (önce, sonra)
+
+
+def test_derleme_bolum_parcalari_vurusa_hizalanmaz(tmp_path):
+    from tools.kurgu import beat_hizala
+    s = _kelimeli(tmp_path, [_k("a", 10.3, 30.0), _k("b", 33.0, 69.7), _k("c", 90.3, 149.7)])
+    p = derleme_kur(s, [1, 2])
+    assert all(x.get("hizala") is False for x in p if x.get("bolum"))
+    assert [round(x["sure"], 2) for x in beat_hizala(p, 120) if x.get("bolum")] == \
+        [round(x["sure"], 2) for x in p if x.get("bolum")]

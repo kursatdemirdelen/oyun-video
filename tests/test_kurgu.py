@@ -942,3 +942,20 @@ def test_muzik_araliklari_secimi(monkeypatch):
     assert kurgu.muzik_araliklari({"konusmada": "sus"}, Path("."), bolumlu) == ([(0.0, 10.0)], 1.0)
     assert kurgu.muzik_araliklari({"konusmada": "sus"}, Path("."), duz) == ([(5.0, 6.0)], kurgu.MUZIK_KISMA)
     assert kurgu.muzik_araliklari({}, Path("."), bolumlu) == ([(5.0, 6.0)], kurgu.MUZIK_KISMA)
+
+
+def test_uzun_muzik_kismasi_komut_satirina_sigar(kanal_klasoru, tmp_path):
+    """Uzun sohbet derlemesinde yüzlerce konuşma aralığı: filtre Windows komut satırı sınırını (32K) aşmamalı."""
+    from tools.kurgu import muzik_wav_uret
+    subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:sample_rate=48000:d=3",
+                    str(kanal_klasoru / "muzik" / "m.wav")], check=True)
+    konusma = [(i * 0.004, i * 0.004 + 0.002) for i in range(700)]
+    yol = muzik_wav_uret({"dosya": "m.wav"}, konusma, 3.0, -20.0, tmp_path / "muzik.wav")
+    assert yol.exists()
+
+
+def test_susma_araliklari_bitisikleri_birlestirir():
+    from tools.kurgu import _susma_araliklari
+    p = [{"video": "a", "bas": 0, "sure": 10, "bolum": 1}, {"video": "a", "bas": 12, "sure": 5, "bolum": 1},
+         {"video": "a", "bas": 20, "sure": 3}, {"video": "a", "bas": 30, "sure": 4, "bolum": 2}]
+    assert _susma_araliklari(p) == [(0.0, 15.0), (18.0, 22.0)]

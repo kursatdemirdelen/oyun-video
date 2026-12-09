@@ -230,8 +230,8 @@ def _bolum_parcalari(b: Bolum, kelimeler: list[Kelime] | None) -> list[dict]:
                 sinirlar += [son + yari, k.bas - yari]
             son = k.son if son is None else max(son, k.son)
     sinirlar.append(b.son)
-    return [{"video": b.video, "bas": round(a, 3), "sure": round(c - a, 3), "altyazi": False, "bolum": b.no}
-            for a, c in zip(sinirlar[::2], sinirlar[1::2])]
+    return [{"video": b.video, "bas": round(a, 3), "sure": round(c - a, 3), "altyazi": False, "hizala": False,
+             "bolum": b.no} for a, c in zip(sinirlar[::2], sinirlar[1::2])]  # vuruşa hizalama son heceyi keserdi
 
 
 def derleme_kur(seans: Path, nolar: list[int], sessiz_kisalt: bool = True) -> list[dict]:
