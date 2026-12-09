@@ -25,7 +25,7 @@ from tools.dikey import DUZENLER, SIGDIR_MERKEZ_ORAN, dikey_filtre, dikey_ham_ur
 from tools.kanal import TAKIP_SINIFLARI, kanal, seans_oyunu
 from tools.ortak import (FF, FONT, Kelime, incele, kodlayici,
                          json_oku, mikrofon_var)
-from tools.sansur import bip_filtresi, sansurlenecek, sozluk_oku
+from tools.sansur import bip_filtresi, ifade_max, sansurlenecek, sozluk_oku
 from tools.tespit import model_yukle, takip_et
 from tools.tetik import katmanlar_kur
 
@@ -38,7 +38,7 @@ MUZIK_GIRIS_SN, MUZIK_CIKIS_SN = 1.5, 2.5
 MUZIK_KISMA, MUZIK_GECIS_SN = 0.6, 0.35  # konuşmada müzik seviyesi ×(1−0.6); yumuşak geçiş süresi
 KUNYE_ARALIK = (3.2, 9.2)  # müzik künyesi: ilk parçada başlıktan sonra görünür (saniye)
 KARARMA_DERLEME = (0.5, 0.8)  # derlemede açılış kararmadan gelir, kapanış kararır (saniye)
-MIK_KONUSMA, MIK_ARKA = 1.585, 0.708  # +4 dB / −3 dB
+MIK_SEVIYE = 1.585  # +4 dB, sabit (kelime kelime aç/kıs uzun parçada ffmpeg ifade sınırını aşıyordu)
 GENIS, DIKEY, ONIZLEME = (2560, 1440), (1080, 1920), (1280, 720)
 TASLAK_BOYUT = (540, 960)  # Short taslağı: hızlı kontrol, cikti/taslak/
 UST_YAZI_PUNTO, UST_YAZI_MAKS_SATIR, UST_YAZI_GENISLIK = 104, 3, 0.86  # 1080 genişlikte; satır genişliği oranı
@@ -188,10 +188,6 @@ def _goreli(kelimeler: list[Kelime], bas: float, sure: float) -> list[tuple[floa
             for k in kelimeler if k.son > bas and k.bas < bas + sure]
 
 
-def _kosul(araliklar: list[tuple[float, float]]) -> str:
-    return "+".join(f"between(t,{a:g},{b:g})" for a, b in araliklar)
-
-
 MIK_TEMIZLE = "highpass=f=80"  # yalnız uğultu; afftdn (nf=-25) 1 kHz üstünü ~12 dB kısıp sesi boğuyordu
 
 
@@ -204,10 +200,7 @@ def _ses_filtresi(ai: int, kel: dict[int, list[Kelime]], bas: float, sure: float
     f = [f"[{ai}:a:0]{stereo}[a0r]", bip_filtresi(bip[0], "[a0r]", "[a0]")]
     if not mik:
         return f, "[a0]"
-    konusma = _kosul(_goreli(kel[1], bas, sure))
-    hacim = (f"volume=volume='if({konusma},{MIK_KONUSMA},{MIK_ARKA})':eval=frame" if konusma
-             else f"volume={MIK_ARKA}")
-    f += [f"[{ai}:a:1]{stereo},{MIK_TEMIZLE},{hacim}[a1r]", bip_filtresi(bip[1], "[a1r]", "[a1]"),
+    f += [f"[{ai}:a:1]{stereo},{MIK_TEMIZLE},volume={MIK_SEVIYE}[a1r]", bip_filtresi(bip[1], "[a1r]", "[a1]"),
           "[a0][a1]amix=inputs=2:duration=first:normalize=0[am]"]
     return f, "[am]"
 
@@ -453,10 +446,7 @@ def _kisma_ifadesi(konusma: list[tuple[float, float]]) -> str:
     if not konusma:
         return "1"
     trap = [f"clip(min((t-{a - r:.3f})/{r},({b + r:.3f}-t)/{r}),0,1)" for a, b in konusma]
-    en = trap[0]
-    for x in trap[1:]:
-        en = f"max({en},{x})"
-    return f"1-{MUZIK_KISMA}*{en}"
+    return f"1-{MUZIK_KISMA}*{ifade_max(trap)}"
 
 
 def _dolu_baslangic(dosya: Path, adim: float) -> float:

@@ -78,3 +78,12 @@ def test_bip_ffmpeg_ile_calisir(tmp_path, ornek_video):
 
 def test_sozluk_varsayilan_kanaldan(kanal_klasoru):
     assert sozluk_oku() == ["amk", "aq", "siktir", "orospu", "piç"]
+
+
+def test_uzun_bip_filtresi_ffmpeg_kurulur():
+    import subprocess
+    import imageio_ffmpeg
+    f = bip_filtresi([(i * 2.0, i * 2.0 + 0.5) for i in range(300)], giris="[0:a]", cikis="[s]")
+    r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "anullsrc=d=1:cl=stereo",
+                        "-filter_complex", f, "-map", "[s]", "-f", "null", "-"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-300:]

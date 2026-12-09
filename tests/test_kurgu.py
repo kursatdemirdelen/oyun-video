@@ -664,7 +664,7 @@ def test_ses_normalle_hedef_lufs_ve_video_kopya(tmp_path):
 
 
 def test_mikrofon_ugultusu_suzulur(tmp_path):
-    from tools.kurgu import MIK_ARKA, ses_parca_uret
+    from tools.kurgu import MIK_SEVIYE, ses_parca_uret
     s = _seans(tmp_path)
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=320x240:r=30:d=4",
                     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-f", "lavfi",
@@ -673,7 +673,7 @@ def test_mikrofon_ugultusu_suzulur(tmp_path):
                     "-pix_fmt", "yuv420p", "-c:a", "aac", str(s / "kayitlar" / "u.mp4")], check=True)
     r = ses_parca_uret(_p("u.mp4", 1, 2), s, tmp_path / "u.wav", None, tutamac=0)
     rms = float(np.sqrt(np.mean(_ses(r["ses"]) ** 2))) / 32768
-    assert rms < 0.3 / np.sqrt(2) * MIK_ARKA * 0.3  # 40 Hz uğultu ≥10 dB bastırılır
+    assert rms < 0.3 / np.sqrt(2) * MIK_SEVIYE * 0.3  # 40 Hz uğultu ≥10 dB bastırılır
 
 
 @pytest.mark.gpu
@@ -902,3 +902,20 @@ def test_mikrofon_tizleri_kismaz():
     f, _ = _ses_filtresi(0, {0: [], 1: []}, 0.0, 5.0, True, None)
     mik = next(p for p in f if p.startswith("[0:a:1]"))
     assert "afftdn" not in mik and "highpass=f=80" in mik
+
+
+def test_mikrofon_sabit_seviyede():
+    """Mikrofon kelime kelime açılıp kısılmaz (uzun parçada ffmpeg ifade sınırını aşıyordu); sabit seviyede karışır."""
+    from tools.kurgu import MIK_SEVIYE, _ses_filtresi
+    kel = [Kelime("a", i * 0.4, i * 0.4 + 0.3, 1) for i in range(300)]
+    f, _ = _ses_filtresi(0, {0: [], 1: kel}, 0.0, 120.0, True, None)
+    mik = next(p for p in f if p.startswith("[0:a:1]"))
+    assert "between" not in mik and f"volume={MIK_SEVIYE}" in mik
+
+
+def test_uzun_muzik_kismasi_ffmpeg_kurulur():
+    from tools.kurgu import _kisma_ifadesi
+    ifade = _kisma_ifadesi([(i * 2.0, i * 2.0 + 1.0) for i in range(300)])
+    r = subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "anullsrc=d=1",
+                        "-af", f"volume='{ifade}':eval=frame", "-f", "null", "-"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-300:]
