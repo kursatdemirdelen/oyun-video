@@ -136,6 +136,7 @@ KODLA_GENIS = (["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vb
                 "-b:v", "30M", "-maxrate", "45M", "-bufsize", "60M"] + _ORTAK_VIDEO + _ORTAK_SES)
 _SES_320 = ["-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
 # Shorts: kalite kanalın öne çıkacağı nokta; Google önerisinin (15 Mbps, 1080p60) üstü
+# Dikey son: cq 18 belirleyici, hareketli sahnede ortalama ~30M tavanına dayanır (kalite önceliği, bilinçli)
 KODLA_DIKEY = (["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-multipass", "fullres", "-rc", "vbr",
                 "-cq", "18", "-b:v", "20M", "-maxrate", "30M", "-bufsize", "40M"] + _ORTAK_VIDEO + _SES_320)
 # Taslak (hızlı kontrol): NVENC olsa da x264 ultrafast; 540x960'ta yeterince hızlı, her makinede aynı sonuç

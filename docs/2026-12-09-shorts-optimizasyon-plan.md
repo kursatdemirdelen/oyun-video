@@ -351,6 +351,7 @@ def test_pencere_videoya_kirpilir():  # temas bas=1 → bas 0.0
 - Üst yazı süresi (kullanıcı): ilk 3 sn ve son 2 sn, 0,3 sn saydamlık geçişiyle (videonun ilk karesinde ve son karesinde geçiş yok, döngüde başa bağlanır). İlk parça 3 sn'den kısaysa yazı parça bitince kaybolur.
 - `kanal.json` `yazi` biçimi rol başına font: `{"ust": {"font": "Anton-Regular.ttf"}, "alt": {"font": "Inter[opsz,wght].ttf", "wght": 500, "opsz": 20}}`; sabit fontlar olduğu gibi, değişkenler önbellekte sabit örnekle kullanılır.
 - Fontlar (Anton, Montserrat, Poppins ExtraBold, Bricolage Grotesque) kullanıcı onayıyla Google Fonts deposundan `KursatDD/fontlar/`'a indirildi; yalnız Anton ve Inter kullanılıyor.
+- Bit hızı (kullanıcı, 2026-12-09, Görev 13 sonrası): dikey son çıktı ~30 Mbps'te kalır (`cq 18` + `maxrate 30M`); kalite önceliği, YouTube yeniden kodladığı için temiz kaynak. 22 sn ≈ 83 MB.
 
 ## Sonraki aşamalar
 
@@ -367,4 +368,4 @@ Bu plan yalnız Aşama 1'dir. Sonrası tasarım belgesindeki "Yol haritası"nda:
 - Görev 4/5: tasarımdaki buzlu cam ve "video boyunca üst yazı" kullanıcı geri bildirimiyle değişti (Kararlar'a bakın). `cam_filtresi`, `yazi_png`, `alt_kutulari` kaldırıldı; yerine `stil.ust_yazi_png`, `dengeli_sar`, `kurgu.ust_pencereleri`. Kontrast testi (`test_cam_beyaz_zeminde_kontrast`) yerine kararma/yazı testi.
 - Görev 5: `test_tetikler_ust_yazinin_altinda` yazılmadı; üst yazı artık yalnız başta/sonda göründüğü için sayaç/görsel çakışması nadir. Gerekirse Görev 7 ile birlikte bakılır.
 - Görev 5: `kurgu.json` (`2026-12-08_gece`) `kem_goz`'a deneme için `ust_yazi` eklendi.
-- Görev 13: dikey son çıktı ortalaması ~30 Mbps (hedef 20M). Neden: NVENC VBR'de `-cq 18` belirleyici, `-b:v 20M` fiilen etkisiz, tavan `-maxrate 30M`. Karar kullanıcıda: kalite önceliğiyle 30M'de kalmak ya da `-cq`'yu kaldırıp gerçek 20M ortalamaya inmek.
+- Görev 13: dikey son çıktı ortalaması ~30 Mbps (hedef 20M). Neden: NVENC VBR'de `-cq 18` belirleyici, `-b:v 20M` fiilen etkisiz, tavan `-maxrate 30M`. Kullanıcı 30M'de kalmayı seçti (Kararlar).

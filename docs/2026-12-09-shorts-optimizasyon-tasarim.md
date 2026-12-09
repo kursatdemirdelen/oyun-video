@@ -230,6 +230,7 @@ olup olmadığı doğrulanmadı. Pixabay müziğinin gelir payı kuralına girip
    5 parçalı 60 sn'lik Short'lar için hedef yok; yalnız bugünkünden belirgin hızlı olmalı.
 3. **Bit hızı (kullanıcı: "kalite iyi olsun, bizi öne çıkarır"):** son çıktı Google önerisinin (15 Mbps) üstünde,
    ortalama ~20 Mbps hedefli VBR, tepe ~30 Mbps; hem NVENC (yüksek kalite ön ayarı) hem x264 yedeğinde (x264:
+   > Ölçüm sonrası karar (kullanıcı, 2026-12-09): kalite hedefi `cq 18` belirleyici, gerçek ortalama ~30 Mbps (tavan). Kalite önceliğiyle bu kabul edildi.
    CRF 16, `preset slow` ya da daha iyisi, `maxrate`/`bufsize`). Kalite için son üretimin birkaç saniye uzaması
    kabul; hız hedefi taslak içindir. Ara adımlarda kayıp birikmez (yalnız tek kayıplı son kodlama hedeflenir).
 4. **Tek olay zorlaması yok:** çok parçalı Short normal kabul edilir. Süre uyarıları (claude-youtube kaynağıyla
