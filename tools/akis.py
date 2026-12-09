@@ -80,9 +80,10 @@ def hazirla(hedef: str, oyun: str | None = None, kaynak: Path | None = None, kok
     return seans
 
 
-def _kurgu(s: Path, sadece: str | None, sansursuz: bool = False) -> list[Path]:
+def _kurgu(s: Path, sadece: str | None, sansursuz: bool = False, shorts: list[str] | None = None,
+           taslak: bool = False) -> list[Path]:
     from tools.kurgu import uret as kurgu_uret
-    return kurgu_uret(s, sansursuz, sadece)
+    return kurgu_uret(s, sansursuz, sadece, shorts=shorts, taslak=taslak)
 
 
 def _resolve(s: Path, sansursuz: bool = False) -> Path:
@@ -90,22 +91,29 @@ def _resolve(s: Path, sansursuz: bool = False) -> Path:
     return paket_uret(s, sansursuz)
 
 
-def _yayin(s: Path) -> None:
+def _yayin(s: Path, shorts: list[str] | None = None) -> None:
     from tools.yayin import kapak_uret, taslak_yaz
-    for y in kapak_uret(s):
+    for y in kapak_uret(s, shorts=shorts):
         print(y)
     print(taslak_yaz(s))
 
 
-def uret(seans: Path, sadece: str | None = None, sansursuz: bool = False) -> None:
+def uret(seans: Path, sadece: str | None = None, sansursuz: bool = False, shorts: list[str] | None = None,
+         taslak: bool = False) -> None:
     """Derleme ve/veya Shorts'u üretir; derleme de üretildiyse Resolve paketini yazar; sonda kapaklar ve
-    yükleme metni taslağı (tools.yayin)."""
+    yükleme metni taslağı (tools.yayin). `shorts`: yalnız bu Shorts (kapak da yalnız onlara);
+    `taslak`: hızlı Short taslağı, kapak/yayın yok."""
     seans = Path(seans)
-    _olc(seans, f"kurgu{'_' + sadece if sadece else ''}",
-         lambda s: [print(p) for p in _kurgu(s, sadece, sansursuz)])
+    if shorts or taslak:
+        sadece = "shorts"
+    ek = {"shorts": shorts, "taslak": taslak} if shorts or taslak else {}
+    adim = f"kurgu{'_' + sadece if sadece else ''}{'_taslak' if taslak else ''}"
+    _olc(seans, adim, lambda s: [print(p) for p in _kurgu(s, sadece, sansursuz, **ek)])
+    if taslak:
+        return
     if sadece != "shorts":  # Resolve paketi derlemenin zaman çizelgesidir
         _olc(seans, "resolve", lambda s: print(_resolve(s, sansursuz)))
-    _olc(seans, "yayin", _yayin)
+    _olc(seans, "yayin", (lambda s: _yayin(s, shorts=shorts)) if shorts else _yayin)
 
 
 if __name__ == "__main__":
@@ -119,8 +127,11 @@ if __name__ == "__main__":
     u.add_argument("seans", type=Path)
     u.add_argument("--sadece", choices=["derleme", "shorts"])
     u.add_argument("--sansursuz", action="store_true")
+    u.add_argument("--short", action="append", dest="shorts", metavar="AD",
+                   help="yalnız bu Short (tekrarlanabilir); derleme ve Resolve paketi üretilmez")
+    u.add_argument("--taslak", action="store_true", help="Shorts 540x960 hızlı taslak (cikti/taslak/), kapak yok")
     a = ap.parse_args()
     if a.komut == "hazirla":
         print(hazirla(a.hedef, a.oyun, a.kaynak))
     else:
-        uret(a.seans, a.sadece, a.sansursuz)
+        uret(a.seans, a.sadece, a.sansursuz, a.shorts, a.taslak)

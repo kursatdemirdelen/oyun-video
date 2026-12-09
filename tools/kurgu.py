@@ -39,6 +39,7 @@ KUNYE_ARALIK = (3.2, 9.2)  # müzik künyesi: ilk parçada başlıktan sonra gö
 KARARMA_DERLEME = (0.5, 0.8)  # derlemede açılış kararmadan gelir, kapanış kararır (saniye)
 MIK_KONUSMA, MIK_ARKA = 1.585, 0.708  # +4 dB / −3 dB
 GENIS, DIKEY, ONIZLEME = (2560, 1440), (1080, 1920), (1280, 720)
+TASLAK_BOYUT = (540, 960)  # Short taslağı: hızlı kontrol, cikti/taslak/
 # Ara parçalar: .mov + PCM ses (örnek düzeyinde tam süre). AAC birleştirmede tek sefer kodlanır;
 # parça başına AAC çerçeve yuvarlaması concat'te videoda boşluk açıyordu.
 ARA_SES = ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]
@@ -219,7 +220,7 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         takip = takip_et(kaynak, bas, sure, model, TAKIP_SINIFLARI[oyun.takip], oyun.ust_kirp)
         ham = dikey_ham_uret(kaynak, bas, sure, takip, gecici / f"{ad}.ham.mov", oyun.ust_kirp)
         girdi = ["-i", ham, *girdi]
-        f = ["[0:v]setsar=1[s]"]
+        f = [f"[0:v]scale={W}:{H},setsar=1[s]"]
     elif dikey:
         f = [dikey_filtre(duzen, oyun.ust_kirp, (W, H))]
         if duzen == "sigdir":  # altyazı görüntünün üstünde kalsın (ASS ölçüsü her zaman 1080x1920)
@@ -241,7 +242,7 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         f.append(f"{son}setpts=2*PTS,fps=60[yv]")
         son = "[yv]"
     if baslik:
-        boy = 92 if dikey else round(120 * W / GENIS[0])
+        boy = round(92 * W / DIKEY[0]) if dikey else round(120 * W / GENIS[0])
         (gecici / f"{ad}.baslik.txt").write_text(baslik_sar(baslik, boy, W * 0.9), encoding="utf-8",
                                                      newline="\n")  # \r\n drawtext'te boş satır olur
         f.append(f"{son}drawtext=fontfile=font.ttf:textfile={ad}.baslik.txt:expansion=none:fontsize={boy}:"
@@ -274,9 +275,9 @@ def _mim_suresi(mim: Path) -> float:
     return MIM_GORSEL_SN if mim.suffix.lower() in GORSEL_UZANTI else round(incele(mim).sure * 60) / 60
 
 
-def mim_uret(mim: Path, hedef: Path, dikey: bool) -> Path:
+def mim_uret(mim: Path, hedef: Path, dikey: bool, boyut: tuple[int, int] | None = None) -> Path:
     """Kullanıcının mimler/ klasöründeki görseli (1.5 sn) ya da videoyu tam ekran parçaya çevirir."""
-    W, H = DIKEY if dikey else GENIS
+    W, H = boyut or (DIKEY if dikey else GENIS)
     vf = (f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
           f"setsar=1,fps=60,format=yuv420p")
     sessiz = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
@@ -351,8 +352,13 @@ def ses_lufs(yol: Path) -> float:
     return float(_loudnorm_olc(yol)["input_i"])
 
 
-def ses_normalle(girdi: Path, cikti: Path, dikey: bool = False) -> Path:
-    """İki geçişli loudnorm ile sesi −14 LUFS'e getirir; video akışı kopyalanır."""
+def ses_normalle(girdi: Path, cikti: Path, dikey: bool = False, hizli: bool = False) -> Path:
+    """İki geçişli loudnorm ile sesi −14 LUFS'e getirir; video akışı kopyalanır. `hizli`: ölçümsüz tek geçiş
+    (taslak)."""
+    if hizli:
+        _ff(["-i", girdi, "-map", "0:v", "-map", "0:a:0", "-c:v", "copy", "-af", f"{LOUDNORM},aresample=48000",
+             *_ses_kodla(dikey), cikti])
+        return Path(cikti)
     o = _loudnorm_olc(girdi)
     af = (f"{LOUDNORM}:measured_I={o['input_i']}:measured_TP={o['input_tp']}:measured_LRA={o['input_lra']}"
           f":measured_thresh={o['input_thresh']}:offset={o['target_offset']}:linear=true,aresample=48000")
@@ -469,7 +475,7 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
                 gecici: Path, kararma: tuple[float, float] = (0.0, 0.0), muzik: dict | None = None,
                 katmanlar: list[dict] | None = None, boyut: tuple[int, int] | None = None,
                 kodla: list[str] | None = None, giris: Path | None = None, bitis: Path | None = None,
-                duzen: str = "kes") -> Path:
+                duzen: str = "kes", taslak: bool = False) -> Path:
     """Parçaları üretip birleştirir; `giris`/`bitis` hazır klipleri (aynı biçim) başa/sona eklenir. Katman
     zamanları birleşik videoya göre verilir (giriş dahil)."""
     gsn = incele(giris).sure if giris else 0.0
@@ -483,7 +489,7 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
         dosyalar.append(d)
         if p.get("mim"):
             m = gecici / f"p{i:03d}_mim.mov"
-            dosyalar.append(mim_uret(kanal().mimler / p["mim"], m, dikey))
+            dosyalar.append(mim_uret(kanal().mimler / p["mim"], m, dikey, boyut))
     if bitis:
         dosyalar.append(bitis)
     liste = gecici / "liste.txt"
@@ -493,7 +499,7 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
         vkod = (kodla or _video_kodla(True)) if dikey else ["-c:v", "copy"]
         _ff(["-f", "concat", "-safe", "0", "-i", liste, "-map", "0:v", "-map", "0:a", *vkod,
              *_ses_kodla(dikey), ham])
-        return ses_normalle(ham, cikti, dikey)
+        return ses_normalle(ham, cikti, dikey, hizli=taslak)
     birlesik = gecici / "birlesik.mov"  # kopya birleştirme; müzik ve katmanlar sonra tek geçişte eklenir
     _ff(["-f", "concat", "-safe", "0", "-i", liste, "-c", "copy", birlesik])
     sure = incele(birlesik).sure
@@ -519,7 +525,7 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
         video, vkod = "0:v", ["-c:v", "copy"]
     _ff([*girdi, "-filter_complex", ";".join(f), "-map", video, "-map", ses, *vkod, *_ses_kodla(dikey),
          "-t", f"{sure:.3f}", ham])
-    return ses_normalle(ham, cikti, dikey)
+    return ses_normalle(ham, cikti, dikey, hizli=taslak)
 
 
 def beat_hizala(parcalar: list[dict], bpm: float) -> list[dict]:
@@ -556,15 +562,24 @@ def derleme_parcalari(plan: dict, seans: Path) -> list[dict]:
     return parcalar
 
 
-def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizleme: bool = False) -> list[Path]:
+def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizleme: bool = False,
+         shorts: list[str] | None = None, taslak: bool = False) -> list[Path]:
     """Kurgu planından derleme (+1080p) ve Shorts üretir. `onizleme=True`: yalnız derleme, 1280x720
-    `cikti/onizleme_720p.mp4` (kurgu onayı için hızlı sürüm)."""
+    `cikti/onizleme_720p.mp4` (kurgu onayı için hızlı sürüm). `shorts`: yalnız bu adlı Shorts (derleme yok).
+    `taslak`: Shorts 540x960 30 fps hızlı kodlamayla `cikti/taslak/`a (son çıktılara dokunmaz)."""
     if sadece not in (None, "derleme", "shorts"):
         raise ValueError("sadece: 'derleme' ya da 'shorts' olmalı")
     if onizleme:
         sadece = "derleme"
+    if shorts or taslak:
+        sadece = "shorts"
     seans = Path(seans).resolve()  # ffmpeg geçici klasörde çalışır: göreli yol bozulur
     plan = json_oku(seans / "kurgu.json")
+    if shorts:
+        adlar = [s["ad"] for s in plan.get("shorts", [])]
+        if yok := [a for a in shorts if a not in adlar]:
+            raise ValueError(f"Planda olmayan Short: {', '.join(yok)} (planda: {', '.join(adlar) or 'yok'})")
+        plan = {**plan, "shorts": [s for s in plan["shorts"] if s["ad"] in shorts]}
     plan_dogrula(plan, seans)
     sozluk = None if sansursuz else sozluk_oku()
     ek = "_sansursuz" if sansursuz else ""
@@ -602,17 +617,23 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
         if sadece in (None, "shorts") and plan.get("shorts"):
             takipli = any(s.get("duzen", "kes") == "takip" for s in plan["shorts"])
             model = model_yukle() if takipli else None  # YOLO yalnız takip düzeni için
+            boyut = TASLAK_BOYUT if taslak else DIKEY
+            klasor = hedef / "taslak" if taslak else hedef
+            klasor.mkdir(exist_ok=True)
+            tkod = kodlayici("taslak")
+            vkod = tkod[:tkod.index("-c:a")] if taslak else None
             for i, s in enumerate(plan["shorts"]):
-                out = hedef / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
+                out = klasor / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
                 muzik = s.get("muzik", plan.get("muzik"))  # Short'un kendi müziği planınkini ezer
                 parcalar = s["parcalar"]
                 if s.get("fragman", True) and (f := fragman_sec(parcalar, seans)):
                     parcalar = [f, *parcalar]
                 if (muzik or {}).get("bpm"):
                     parcalar = beat_hizala(parcalar, float(muzik["bpm"]))
-                kat = _katmanlar({**plan, "muzik": muzik}, parcalar, seans, DIKEY, gecici / f"katman_short_{i}", True)
+                kat = _katmanlar({**plan, "muzik": muzik}, parcalar, seans, boyut, gecici / f"katman_short_{i}", True)
                 sonuc.append(_bolum_uret(parcalar, seans, out, True, sozluk, s.get("baslik"), model,
-                                         gecici, muzik=muzik, katmanlar=kat, duzen=s.get("duzen", "kes")))
+                                         gecici, muzik=muzik, katmanlar=kat, duzen=s.get("duzen", "kes"),
+                                         boyut=boyut, kodla=vkod, taslak=taslak))
     return sonuc
 
 
@@ -622,6 +643,8 @@ if __name__ == "__main__":
     ap.add_argument("--sansursuz", action="store_true")
     ap.add_argument("--sadece", choices=["derleme", "shorts"])
     ap.add_argument("--onizleme", action="store_true", help="yalnız derleme, 1280x720 cikti/onizleme_720p.mp4")
+    ap.add_argument("--short", action="append", dest="shorts", metavar="AD", help="yalnız bu Short (tekrarlanabilir)")
+    ap.add_argument("--taslak", action="store_true", help="Shorts 540x960 hızlı taslak, cikti/taslak/")
     a = ap.parse_args()
-    for p in uret(a.seans, a.sansursuz, a.sadece, a.onizleme):
+    for p in uret(a.seans, a.sansursuz, a.sadece, a.onizleme, a.shorts, a.taslak):
         print(p)

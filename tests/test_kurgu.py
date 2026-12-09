@@ -781,3 +781,45 @@ def test_short_videosu_tek_kez_kayipli_kodlanir(tmp_path, monkeypatch):
         kod = a[a.index("-c:v") + 1]
         return kod == "h264_nvenc" or (kod == "libx264" and "-qp" not in a)
     assert sum(map(kayipli, cagrilar)) == 1
+
+
+def _uc_short(s):
+    _kurgu(s, shorts=[{"ad": ad, "parcalar": [_p("a.mp4")]} for ad in ("a", "b", "c")])
+
+
+def test_bilinmeyen_short_adi_hata(kanal_yolu, tmp_path, monkeypatch):
+    import tools.kurgu as kurgu
+    cagri = []
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, **k: cagri.append(a))
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    s = _seans(tmp_path)
+    _uc_short(s)
+    with pytest.raises(ValueError, match="yok"):
+        uret(s, shorts=["b", "yok"])
+    assert cagri == []
+
+
+def test_yalniz_secilen_short(kanal_yolu, tmp_path, monkeypatch):
+    import tools.kurgu as kurgu
+    ciktilar = []
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, **k: ciktilar.append(a[2].name) or a[2])
+    monkeypatch.setattr(kurgu, "_katmanlar", lambda *a: [])
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    s = _seans(tmp_path)
+    _uc_short(s)
+    uret(s, shorts=["b"])  # --short tek başına yeter: derleme üretilmez
+    assert ciktilar == ["short_b.mp4"]
+
+
+def test_taslak_yolu_ve_boyutu(tmp_path):
+    s = _seans(tmp_path)
+    v = s / "kayitlar" / "a.mp4"
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=60:d=1",
+                    "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=1", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
+    _kurgu(s, shorts=[{"ad": "a", "baslik": "Uzun bir başlık deneme", "parcalar": [_p(v.name, 0, 1, altyazi=False)]}])
+    out = uret(s, shorts=["a"], taslak=True)[0]
+    b = incele(out)
+    assert out == s / "cikti" / "taslak" / "short_a.mp4"
+    assert (b.genislik, b.yukseklik) == (540, 960) and round(b.fps) == 30
+    assert not (s / "cikti" / "short_a.mp4").exists()
