@@ -318,9 +318,17 @@ def test_pencere_videoya_kirpilir():  # temas bas=1 → bas 0.0
 
 ### Task 13: Gerçek seansta hız ve kalite ölçümü
 
-- [ ] **Step 1:** `2026-12-08_gece` seansında `kem_goz` için `duzen: kes` ve ayrı bir denemede `sigdir`, `ust_yazi` ile: `akis uret <seans> --short kem_goz --taslak` ve son üretim süreleri (`sureler.json`).
-- [ ] **Step 2:** Beklenen: taslak ≤ 30 sn, son ≤ 60 sn; son çıktı `ffprobe` ile 1080×1920, 60 fps, ortalama bit hızı 15–25 Mbps. Kontrol sayfasına bakılır.
-- [ ] **Step 3:** Sonuçlar bu dosyaya (görev satırına) yazılır; hedef tutmazsa Sapmalar'a ve kullanıcıya.
+- [x] **Step 1:** `2026-12-08_gece` seansında `kem_goz` için `duzen: kes` ve ayrı bir denemede `sigdir`, `ust_yazi` ile: `akis uret <seans> --short kem_goz --taslak` ve son üretim süreleri (`sureler.json`).
+- [x] **Step 2:** Beklenen: taslak ≤ 30 sn, son ≤ 60 sn; son çıktı `ffprobe` ile 1080×1920, 60 fps, ortalama bit hızı 15–25 Mbps. Kontrol sayfasına bakılır.
+- [x] **Step 3:** Sonuçlar bu dosyaya (görev satırına) yazılır; hedef tutmazsa Sapmalar'a ve kullanıcıya.
+  - Sonuç (2026-12-09, `kem_goz`, 22 sn, Anton/hale stiliyle `ust_yazi`):
+
+    | Düzen | Taslak (duvar saati) | Son üretim (`sureler.json` kurgu_shorts) | Son çıktı |
+    |---|---|---|---|
+    | kes | 8 sn | 20,8 sn (yayın dahil 27 sn) | 1080×1920, 60 fps, video 30,1 Mbps |
+    | sigdir | 7 sn | ~18 sn (yayın dahil 24 sn) | 1080×1920, 60 fps, video 29,9 Mbps |
+
+    Hız hedefi tuttu (önce: tam üretim 89 sn). Bit hızı hedefi (15–25 Mbps) tutmadı: `-cq 18` kalite hedefi hareketli sahnede 20M'yi aşıyor, kodlayıcı `-maxrate 30M` tavanına dayanıyor. Kontrol sayfası yok (Görev 9 seçilmedi). Önceki `short_kem_goz.mp4`, kapak ve yayın taslağı `cikti/yedek_2026-12-09/`'da.
 
 ---
 
@@ -359,3 +367,4 @@ Bu plan yalnız Aşama 1'dir. Sonrası tasarım belgesindeki "Yol haritası"nda:
 - Görev 4/5: tasarımdaki buzlu cam ve "video boyunca üst yazı" kullanıcı geri bildirimiyle değişti (Kararlar'a bakın). `cam_filtresi`, `yazi_png`, `alt_kutulari` kaldırıldı; yerine `stil.ust_yazi_png`, `dengeli_sar`, `kurgu.ust_pencereleri`. Kontrast testi (`test_cam_beyaz_zeminde_kontrast`) yerine kararma/yazı testi.
 - Görev 5: `test_tetikler_ust_yazinin_altinda` yazılmadı; üst yazı artık yalnız başta/sonda göründüğü için sayaç/görsel çakışması nadir. Gerekirse Görev 7 ile birlikte bakılır.
 - Görev 5: `kurgu.json` (`2026-12-08_gece`) `kem_goz`'a deneme için `ust_yazi` eklendi.
+- Görev 13: dikey son çıktı ortalaması ~30 Mbps (hedef 20M). Neden: NVENC VBR'de `-cq 18` belirleyici, `-b:v 20M` fiilen etkisiz, tavan `-maxrate 30M`. Karar kullanıcıda: kalite önceliğiyle 30M'de kalmak ya da `-cq`'yu kaldırıp gerçek 20M ortalamaya inmek.
