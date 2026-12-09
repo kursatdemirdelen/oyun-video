@@ -1,6 +1,6 @@
 import pytest
 
-from tools.bolumler import (PARAGRAF_ZORLA, hazirla_bolumler, konusma_yogunlugu, nefes_adaylari,
+from tools.bolumler import (PARAGRAF_ZORLA, BolumHatasi, bolum_onizleme_uret, bolumleri_oku, hazirla_bolumler, konusma_yogunlugu, nefes_adaylari,
                             paragraflar_cikar)
 from tools.ortak import Kelime, json_oku, json_yaz
 
@@ -113,3 +113,68 @@ def test_yogunluk_dusukse_yedek(tmp_path, ornek_video):
     sonuc = hazirla_bolumler(s)
     assert sonuc["yedek"] == ["az.mp4"] and sonuc["paragraf"] == 0
     assert (s / "onizleme" / "adaylar.md").exists()
+
+
+def _bolumlu_seans(tmp_path, bolumler, gercek=False, ornek_video=None):
+    """Paragraflar: 1–3 a.mp4 (0–20, 21–40, 41–60), 4–5 b.mp4 (0–20, 21–40)."""
+    s = tmp_path / "s"
+    o = s / "onizleme"
+    p = [{"no": 1, "video": "a.mp4", "bas": 1.0, "son": 20.0, "satirlar": []},
+         {"no": 2, "video": "a.mp4", "bas": 21.0, "son": 40.0, "satirlar": []},
+         {"no": 3, "video": "a.mp4", "bas": 41.0, "son": 59.9, "satirlar": []},
+         {"no": 4, "video": "b.mp4", "bas": 0.0, "son": 20.0, "satirlar": []},
+         {"no": 5, "video": "b.mp4", "bas": 21.0, "son": 40.0, "satirlar": []}]
+    json_yaz(o / "paragraflar.json", p)
+    for ad, n in (("a.mp4", 120), ("b.mp4", 80)):
+        json_yaz(s / "analiz" / f"{ad[0]}.ozellik.json", _oz(n, ad))
+    json_yaz(o / "bolumler.json", bolumler)
+    return s
+
+
+def _b(no, a, b, baslik="Başlık"):
+    return {"no": no, "baslik": baslik, "ozet": "özet", "paragraflar": [a, b]}
+
+
+def test_bolum_zamanlari(tmp_path):
+    s = _bolumlu_seans(tmp_path, [_b(1, 1, 2), _b(2, 3, 3), _b(3, 4, 5)])
+    b = bolumleri_oku(s)
+    assert [(x.no, x.video) for x in b] == [(1, "a.mp4"), (2, "a.mp4"), (3, "b.mp4")]
+    assert b[0].bas == pytest.approx(0.7) and b[0].son == pytest.approx(40.3)
+    assert b[1].son == pytest.approx(60.0)  # kayıt süresine kırpılır
+    assert b[2].bas == 0.0 and b[0].paragraflar == (1, 2) and b[0].baslik == "Başlık"
+
+
+@pytest.mark.parametrize("kotu, parca", [
+    ([_b(1, 1, 99)], "99"),
+    ([_b(1, 3, 1)], "ters"),
+    ([_b(1, 1, 2), _b(2, 2, 3)], "çakış"),
+    ([_b(1, 1, 1), _b(1, 2, 2)], "no"),
+    ([_b(1, 3, 4)], "kayıt"),
+    ([_b(1, 1, 1, baslik="")], "başlık"),
+])
+def test_bolum_dogrulama_hatalari(tmp_path, kotu, parca):
+    s = _bolumlu_seans(tmp_path, kotu)
+    with pytest.raises(BolumHatasi, match=parca):
+        bolumleri_oku(s)
+
+
+def test_bolum_dosyasi_yok(tmp_path):
+    s = _bolumlu_seans(tmp_path, [])
+    (s / "onizleme" / "bolumler.json").unlink()
+    with pytest.raises(BolumHatasi, match="bolumler.json"):
+        bolumleri_oku(s)
+
+
+def test_bolum_onizleme_dosyalari(tmp_path, ornek_video):
+    s = tmp_path / "s"
+    ornek_video(sure=6, ad="a.mp4", klasor=s / "kayitlar")
+    json_yaz(s / "analiz" / "a.ozellik.json", _oz(12, "a.mp4"))
+    json_yaz(s / "onizleme" / "paragraflar.json", [
+        {"no": 1, "video": "a.mp4", "bas": 0.5, "son": 2.5, "satirlar": []},
+        {"no": 2, "video": "a.mp4", "bas": 3.0, "son": 5.5, "satirlar": []}])
+    json_yaz(s / "onizleme" / "bolumler.json", [_b(1, 1, 1, "İlk konu"), _b(2, 2, 2, "İkinci | konu")])
+    md = bolum_onizleme_uret(s).read_text(encoding="utf-8")
+    for no in ("01", "02"):
+        assert (s / "onizleme" / f"bolum_{no}.jpg").exists() and (s / "onizleme" / f"bolum_{no}.mp4").exists()
+    assert "| 1 | a | 00:00–00:03 | 0:03 | İlk konu | özet |" in md
+    assert "İkinci / konu" in md and "Toplam: 0:06" in md

@@ -103,6 +103,98 @@ def konusma_yogunlugu(kelimeler: list[Kelime], sure: float) -> float:
     return len(kelimeler) / (sure / 60) if sure > 0 else 0.0
 
 
+class BolumHatasi(ValueError):
+    pass
+
+
+@dataclass
+class Bolum:
+    no: int
+    baslik: str
+    ozet: str
+    video: str
+    bas: float
+    son: float
+    paragraflar: tuple[int, int]
+
+
+def _kayit_suresi(seans: Path, video: str) -> float:
+    oz = json_oku(Path(seans) / "analiz" / f"{Path(video).stem}.ozellik.json")
+    return len(oz["loud"]) * oz["adim"]
+
+
+def bolumleri_oku(seans: Path) -> list[Bolum]:
+    """Claude'un yazdığı `onizleme/bolumler.json`'u paragraflara göre doğrular ve zamanlara çevirir (bölüm sırası
+    dosyadaki sıra). Hatalı girdide anlaşılır BolumHatasi."""
+    o = Path(seans) / "onizleme"
+    yol = o / "bolumler.json"
+    if not yol.exists():
+        raise BolumHatasi(f"{yol} yok: önce Claude konusma.md'den bolumler.json yazmalı")
+    par = {p["no"]: p for p in json_oku(o / "paragraflar.json")}
+    out: list[Bolum] = []
+    kullanilan: dict[int, int] = {}
+    sureler: dict[str, float] = {}
+    for d in json_oku(yol):
+        no = d.get("no")
+        if not isinstance(no, int) or any(b.no == no for b in out):
+            raise BolumHatasi(f"bölüm no geçersiz ya da tekrar: {no!r}")
+        if not str(d.get("baslik", "")).strip():
+            raise BolumHatasi(f"bölüm {no}: başlık boş")
+        try:
+            a, b = (int(x) for x in d["paragraflar"])
+        except (KeyError, TypeError, ValueError):
+            raise BolumHatasi(f"bölüm {no}: 'paragraflar' [ilk, son] olmalı") from None
+        if a > b:
+            raise BolumHatasi(f"bölüm {no}: paragraf aralığı ters ({a} > {b})")
+        for x in (a, b):
+            if x not in par:
+                raise BolumHatasi(f"bölüm {no}: paragraf {x} yok (paragraflar 1–{max(par, default=0)})")
+        if par[a]["video"] != par[b]["video"]:
+            raise BolumHatasi(f"bölüm {no}: paragraflar {a}–{b} iki ayrı kayda yayılıyor; bölüm tek kayıtta olmalı")
+        for x in range(a, b + 1):
+            if x in kullanilan:
+                raise BolumHatasi(f"bölüm {no}: paragraf {x} bölüm {kullanilan[x]} ile çakışıyor")
+            kullanilan[x] = no
+        video = par[a]["video"]
+        if video not in sureler:
+            sureler[video] = _kayit_suresi(seans, video)
+        out.append(Bolum(no, str(d["baslik"]).strip(), str(d.get("ozet", "")).strip(), video,
+                         round(max(par[a]["bas"] - PAY, 0.0), 3), round(min(par[b]["son"] + PAY, sureler[video]), 3),
+                         (a, b)))
+    return out
+
+
+def _sure(sn: float) -> str:
+    s = int(round(sn))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def bolum_onizleme_uret(seans: Path) -> Path:
+    """Her bölüm için `onizleme/bolum_<no>.jpg` (5 kare) ve `.mp4` (480p, iki iz karışık); `bolumler.md` listesi."""
+    from tools.adaylar import onizleme_kare_ve_klip
+    from tools.kanal import seans_oyunu
+    from tools.ortak import incele, mikrofon_var
+    seans = Path(seans)
+    hedef = seans / "onizleme"
+    bolumler = bolumleri_oku(seans)
+    k = seans_oyunu(seans).ust_kirp
+    s = ["| No | Kayıt | Zaman | Süre | Başlık | Özet |", "|---|---|---|---|---|---|"]
+    mik: dict[str, bool] = {}
+    for b in bolumler:
+        kaynak = seans / "kayitlar" / b.video
+        if b.video not in mik:
+            mik[b.video] = mikrofon_var(incele(kaynak))
+        onizleme_kare_ve_klip(kaynak, b.bas, b.son - b.bas, hedef, f"bolum_{b.no:02d}", k, genislik=854, crf=30,
+                              iki_iz=mik[b.video])
+        baslik, ozet = (x.replace("|", "/") for x in (b.baslik, b.ozet))
+        s.append(f"| {b.no} | {kisa_ad(b.video)} | {_dk(b.bas)}–{_dk(b.son)} | {_sure(b.son - b.bas)} "
+                 f"| {baslik} | {ozet} |")
+    s += ["", f"Toplam: {_sure(sum(b.son - b.bas for b in bolumler))}"]
+    md = hedef / "bolumler.md"
+    md.write_text("\n".join(s) + "\n", encoding="utf-8")
+    return md
+
+
 def kisa_ad(video: str) -> str:
     """`… 20.17.37.02.mp4` → `02`; noktasız adda kendisi."""
     return Path(video).stem.rsplit(".", 1)[-1]
@@ -163,6 +255,12 @@ def hazirla_bolumler(seans: Path) -> dict:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] != "hazirla":
-        sys.exit("Kullanım: python -m tools.bolumler hazirla <seans>")
-    print(hazirla_bolumler(Path(sys.argv[2])))
+    if len(sys.argv) != 3 or sys.argv[1] not in ("hazirla", "onizle"):
+        sys.exit("Kullanım: python -m tools.bolumler hazirla|onizle <seans>")
+    if sys.argv[1] == "hazirla":
+        print(hazirla_bolumler(Path(sys.argv[2])))
+    else:
+        try:
+            print(bolum_onizleme_uret(Path(sys.argv[2])))
+        except BolumHatasi as e:
+            sys.exit(f"bolumler.json hatalı: {e}")
