@@ -51,9 +51,12 @@ def wav_oku(wav: Path) -> np.ndarray:
         return np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768.0
 
 
-def transkript_cikar(wav: Path, iz: int, model, dil: str = "tr") -> list[Kelime]:
+def transkript_cikar(wav: Path, iz: int, model, dil: str = "tr", terimler: list[str] | None = None) -> list[Kelime]:
+    """`terimler` (oyun profilinden) her pencereye ipucu olarak verilir (faster-whisper `hotwords`; `initial_prompt`
+    yalnız ilk pencereye etki eder, saatlik kayıtta yetmez)."""
+    ek = {"hotwords": ", ".join(terimler)} if terimler else {}
     segmentler, _ = model.transcribe(wav_oku(wav), language=dil, beam_size=5,
-                                     word_timestamps=True, vad_filter=True)
+                                     word_timestamps=True, vad_filter=True, **ek)
     kelimeler = []
     for seg in segmentler:
         for w in seg.words or []:
@@ -88,10 +91,12 @@ def transkript_et(seans: Path, model=None) -> None:
     if kendi_modelim:
         model = model_yukle()
     try:
+        from tools.kanal import seans_oyunu
+        terimler = seans_oyunu(seans).terimler
         for v in videolar(seans / "kayitlar"):
             for iz in (0, 1) if mikrofon_var(incele(v)) else (0,):
                 wav = ses_cikar(v, iz, seans / "analiz" / f"_{v.stem}.iz{iz}.wav", konusma_suzgeci=(iz == 0))
-                kel = transkript_cikar(wav, iz, model, kanal().dil)
+                kel = transkript_cikar(wav, iz, model, kanal().dil, terimler)
                 wav.unlink()
                 json_yaz(seans / "analiz" / f"{v.stem}.iz{iz}.kelimeler.json", kel)
                 srt_yaz(kel, seans / "analiz" / f"{v.stem}.iz{iz}.srt")

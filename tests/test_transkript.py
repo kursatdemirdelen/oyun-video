@@ -115,3 +115,22 @@ def test_cpu_transkript_modeli(monkeypatch, kanal_degistir):
     kanal_degistir(transkript_modeli="small")
     tr.model_yukle()
     assert cagri[1][0] == ("small",)
+
+
+def test_oyun_terimleri_ipucu(tmp_path, ornek_video, kanal_degistir):
+    kanal_degistir(oyun={"terimler": ["E92", "N54", "swap"]})
+    seans = tmp_path / "s"
+    (seans / "analiz").mkdir(parents=True)
+    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / "kayitlar")
+    model = _SahteModel()
+    transkript_et(seans, model=model)
+    assert model.cagrilar[0][1]["hotwords"] == "E92, N54, swap"
+
+
+def test_terim_yoksa_ipucu_yok(tmp_path, ornek_video):
+    seans = tmp_path / "s"
+    (seans / "analiz").mkdir(parents=True)
+    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / "kayitlar")
+    model = _SahteModel()
+    transkript_et(seans, model=model)
+    assert model.cagrilar[0][1].get("hotwords") is None

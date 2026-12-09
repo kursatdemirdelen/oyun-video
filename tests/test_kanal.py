@@ -116,3 +116,12 @@ def test_transkript_modeli(tmp_path):
     assert kanal_oku(_yaz(tmp_path / "b", _asgari(transkript_modeli="small"))).transkript_modeli == "small"
     with pytest.raises(KanalHatasi, match="transkript_modeli"):
         kanal_oku(_yaz(tmp_path / "c", _asgari(transkript_modeli="")))
+
+
+def test_oyun_terimleri(tmp_path):
+    k = kanal_oku(_yaz(tmp_path / "k", _asgari()))
+    assert k.oyunlar["g"].terimler == []
+    k = kanal_oku(_yaz(tmp_path / "k2", _asgari(oyunlar={"g": {"ad": "G", "terimler": ["E92", "N54"]}})))
+    assert k.oyunlar["g"].terimler == ["E92", "N54"]
+    with pytest.raises(KanalHatasi, match="terimler"):
+        kanal_oku(_yaz(tmp_path / "k3", _asgari(oyunlar={"g": {"ad": "G", "terimler": "E92"}})))
