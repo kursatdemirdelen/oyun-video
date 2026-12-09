@@ -56,7 +56,7 @@
 **Interfaces:**
 - Produces: `kodlayici(tur)` için `tur ∈ {"genis","dikey","hafif","taslak"}`; `ARA_VIDEO: list[str]` (kurgu.py); `_bolum_uret(..., kodla: list[str] | None)` her zaman son geçişte videoyu `kodla or _video_kodla(dikey)` ile tek kez kodlar.
 
-- [ ] **Step 1: Failing testler**
+- [x] **Step 1: Failing testler**
 
 ```python
 def test_dikey_kodlayici_20_mbps(monkeypatch):
@@ -82,14 +82,14 @@ def test_short_videosu_tek_kez_kayipli_kodlanir(...):
     # Beklenen: kayıplı video kodlayıcı (h264_nvenc ya da -crf'li libx264) içeren _ff çağrısı tam 1 tane.
 ```
 
-- [ ] **Step 2:** Çalıştır → FAIL (`"16M" != "20M"`, `taslak` bilinmiyor).
-- [ ] **Step 3: Uygula.**
+- [x] **Step 2:** Çalıştır → FAIL (`"16M" != "20M"`, `taslak` bilinmiyor).
+- [x] **Step 3: Uygula.**
   - `KODLA_DIKEY`: NVENC `-preset p7 -tune hq -multipass fullres -rc vbr -cq 18 -b:v 20M -maxrate 30M -bufsize 40M`; ses 320k (dikeye özel; genis değişmez).
   - x264 yedeği: tur başına ayar sözlüğü; dikey `-preset slow -crf 16 -maxrate 30M -bufsize 40M`.
   - `KODLA_TASLAK`: x264 `-preset ultrafast -crf 28 -r 30`, AAC 128k (NVENC olsa da x264; küçük çözünürlükte yeterince hızlı ve deterministik).
   - `ARA_VIDEO = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p"]`; `parca_uret` ve `mim_uret` dikeyde ara kodlamayı bununla yapar; `_bolum_uret` katman/müzik olmasa bile son geçişte videoyu `kodla or _video_kodla(dikey)` ile kodlar (bugünkü `-c:v copy` yolu dikeyde kalkar; yatay derleme davranışı değişmez).
-- [ ] **Step 4:** İlgili testler + `pytest tests/test_kurgu.py -q` → PASS.
-- [ ] **Step 5:** Commit: `Shorts kodlaması: kayıpsız ara parça, 20 Mbps son çıktı, taslak kodlayıcısı`.
+- [x] **Step 4:** İlgili testler + `pytest tests/test_kurgu.py -q` → PASS.
+- [x] **Step 5:** Commit: `Shorts kodlaması: kayıpsız ara parça, 20 Mbps son çıktı, taslak kodlayıcısı`. → f43acb5.
 
 ### Task 3: Dikey düzenler: `kes` ve `sigdir`
 
@@ -223,7 +223,7 @@ def test_short_muziksiz(monkeypatch, ...):        # plan müzikli, Short'ta "muz
 - Produces: `kurgu.uret(seans, sansursuz=False, sadece=None, onizleme=False, shorts: list[str] | None = None, taslak: bool = False) -> list[Path]`; `TASLAK_BOYUT = (540, 960)`; taslak çıktısı `cikti/taslak/short_<ad>.mp4`; taslakta ses tek geçişli `loudnorm` (ölçümsüz). `akis.uret(seans, sadece=None, sansursuz=False, shorts=None, taslak=False)`: taslakta Resolve/kapak/yayın yok; `shorts` verilince yalnız o Shorts'un kapağı, `yayin_taslak.md` her zaman tam plandan.
 - Consumes: Görev 2 `kodlayici("taslak")`, Görev 3 `parca_uret(boyut=...)`.
 
-- [ ] **Step 1: Failing testler**
+- [x] **Step 1: Failing testler**
 
 ```python
 def test_bilinmeyen_short_adi_hata(tmp_path, ...):     # shorts=["yok"] → ValueError("yok"); cikti/ boş kalır
@@ -233,8 +233,8 @@ def test_akis_short_secenegi(monkeypatch):             # argparse: --short a --s
 def test_akis_taslakta_kapak_yok(monkeypatch, ...):    # taslak → _yayin çağrılmaz
 ```
 
-- [ ] **Step 2–4:** FAIL → uygula (`--short` `action="append"`; `--short` verilince `sadece` kendiliğinden `shorts`) → PASS + `pytest -q`.
-- [ ] **Step 5:** Commit: `Tek Short ve taslak üretimi: --short, --taslak`.
+- [x] **Step 2–4:** FAIL → uygula (`--short` `action="append"`; `--short` verilince `sadece` kendiliğinden `shorts`) → PASS + `pytest -q`.
+- [x] **Step 5:** Commit: `Tek Short ve taslak üretimi: --short, --taslak`. → 39777e7; pytest 279 geçti. Gerçek ölçüm: kem_goz (23 sn) taslağı 8 sn (önce tam üretim 89 sn).
 
 ### Task 9: Kontrol sayfası
 
@@ -344,6 +344,7 @@ Bu plan yalnız Aşama 1'dir. Sonrası tasarım belgesindeki "Yol haritası"nda:
 
 - Kullanıcı (2026-12-09, Görev 1 sırasında): planın hepsi yapılmayacak; kalan görevler kullanıcıya tek tek seçtirilir, yorumu alınır. Seçilmeyen görevler planda kalır, "atlandı" diye işaretlenir.
 - Görev 3: `sigdir_alt_bosluk` H yerine `boyut` (W, H) alır (görüntü yüksekliği genişliğe bağlı). Eski iki takip testi (`test_takip_kesimi_kayar`, `test_dikey_uzaklasma_bulanik_dolgu`) varsayılan artık `kes` olduğu için `"duzen": "takip"` ile güncellendi. Ölçeklemede `flags=lanczos` (kalite).
+- Görev 2+8 (kullanıcı: token tasarrufu): görev içinde yalnız ilgili testler, tam takım grup sonunda bir kez; task-done betiği atlandı. argparse testi `--help` çıktısıyla yapıldı. Taslakta takip düzeni de 540x960e ölçeklenir; başlık puntosu genişliğe göre ölçeklenir; mim_uret boyut alır.
 - Görev başlıkları yürütme betiği için "### Task N:" biçimine çevrildi (içerik aynı).
 
 - Spec "bugünkü `kodlayici("dikey")` 8,6 Mbps" diyor; gerçekte dikey NVENC 16M VBR (8,6M `hafif`'in). Hedef (20M) değişmedi.
