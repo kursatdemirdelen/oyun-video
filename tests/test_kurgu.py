@@ -872,3 +872,25 @@ def test_ust_yazi_cok_uzun_hata(kanal_yolu, tmp_path):
     plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")], "ust_yazi": uzun}]}
     with pytest.raises(ValueError, match="ust_yazi"):
         plan_dogrula(plan, s)
+
+
+def test_short_adlari_benzersiz(kanal_yolu, tmp_path):
+    s = _seans(tmp_path)
+    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")]},
+                                                     {"ad": "a", "parcalar": [_p("a.mp4")]}]}
+    with pytest.raises(ValueError, match="ad"):
+        plan_dogrula(plan, s)
+
+
+def test_sure_uyarilari(tmp_path):
+    from tools.kurgu import plan_uyarilari
+
+    def uyari(*sureler, yavas=False):
+        return plan_uyarilari({"shorts": [{"ad": "a", "parcalar": [_p("a.mp4", 0, x, yavas=yavas) for x in sureler]}]},
+                              tmp_path)
+    assert any("ölü bölge" in u for u in uyari(20, 15))
+    assert uyari(45.5) == [] and uyari(55) == [] and uyari(15) == []
+    assert any("60 sn" in u for u in uyari(65))
+    assert any("5 sn" in u for u in uyari(4))
+    assert any("ölü bölge" in u for u in uyari(18, yavas=True))  # ağır çekim süreyi ikiye katlar

@@ -43,6 +43,7 @@ GENIS, DIKEY, ONIZLEME = (2560, 1440), (1080, 1920), (1280, 720)
 TASLAK_BOYUT = (540, 960)  # Short taslağı: hızlı kontrol, cikti/taslak/
 UST_YAZI_PUNTO, UST_YAZI_MAKS_SATIR, UST_YAZI_GENISLIK = 104, 3, 0.86  # 1080 genişlikte; satır genişliği oranı
 UST_YAZI_Y, GORUNUR_UST = 180, 150  # kes/takip: yazının üst kenarı; Shorts ızgarasında görünen bandın başı
+SHORT_EN_KISA, SHORT_EN_UZUN, OLU_BOLGE = 5.0, 60.0, (30.0, 45.0)  # sn; ölü bölge: claude-youtube derlemesi
 UST_BAS_SN, UST_SON_SN, UST_GECIS = 3.0, 2.0, 0.3  # üst yazı başta/sonda görünür (döngüde başa bağlanır)
 # Ara parçalar: .mov + PCM ses (örnek düzeyinde tam süre). AAC birleştirmede tek sefer kodlanır;
 # parça başına AAC çerçeve yuvarlaması concat'te videoda boşluk açıyordu.
@@ -108,12 +109,39 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
     for muzik in [plan.get("muzik"), *(s.get("muzik") for s in plan.get("shorts", []))]:
         if muzik and not (kanal().muzik / muzik["dosya"]).exists():
             raise FileNotFoundError(f"Müzik yok: {kanal().muzik / muzik['dosya']}")
+    adlar = [s["ad"] for s in plan.get("shorts", [])]
+    if tekrar := sorted({a for a in adlar if adlar.count(a) > 1}):
+        raise ValueError(f"Short adı tekrar ediyor: {', '.join(tekrar)} (her Short'un ad'ı benzersiz olmalı)")
     for s in plan.get("shorts", []):
         if s.get("ust_yazi") and ust_yazi_satir_sayisi(s["ust_yazi"], UST_YAZI_PUNTO,
                                                        DIKEY[0] * UST_YAZI_GENISLIK) > UST_YAZI_MAKS_SATIR:
             raise ValueError(f"ust_yazi {UST_YAZI_MAKS_SATIR} satıra sığmıyor (short {s['ad']}); kısalt")
         if s.get("duzen", "kes") not in DUZENLER:
             raise ValueError(f"Geçersiz duzen: {s['duzen']!r} (short {s['ad']}; geçerli: {', '.join(DUZENLER)})")
+
+
+def short_suresi(short: dict) -> float:
+    """Short'un çıkış süresi: parçalar (ağır çekim ×2) + varsa mimler."""
+    sure = sum(float(p["sure"]) * (2 if p.get("yavas") else 1) for p in short["parcalar"])
+    for p in short["parcalar"]:
+        if p.get("mim") and (kanal().mimler / p["mim"]).exists():
+            sure += _mim_suresi(kanal().mimler / p["mim"])
+    return sure
+
+
+def plan_uyarilari(plan: dict, seans: Path) -> list[str]:
+    """Üretimi durdurmayan uyarılar: Short süresi (30–45 sn ölü bölge, 60 sn üstü, 5 sn altı)."""
+    uyarilar = []
+    for s in plan.get("shorts", []):
+        sure = short_suresi(s)
+        if sure < SHORT_EN_KISA:
+            uyarilar.append(f"Short {s['ad']}: {sure:.1f} sn, {SHORT_EN_KISA:.0f} sn'den kısa; izleyici ne olduğunu anlamadan biter")
+        elif sure > SHORT_EN_UZUN:
+            uyarilar.append(f"Short {s['ad']}: {sure:.1f} sn, {SHORT_EN_UZUN:.0f} sn'yi aşıyor; tamamlanma oranı düşer")
+        elif OLU_BOLGE[0] < sure <= OLU_BOLGE[1]:
+            uyarilar.append(f"Short {s['ad']}: {sure:.1f} sn, {OLU_BOLGE[0]:.0f}–{OLU_BOLGE[1]:.0f} sn ölü bölge; "
+                            f"{OLU_BOLGE[0]:.0f} sn altına kısalt ya da {OLU_BOLGE[1]:.0f} sn üstüne uzat")
+    return uyarilar
 
 
 def _duzelt(kelimeler: list[Kelime], duzeltmeler: list[dict]) -> list[Kelime]:
@@ -636,6 +664,8 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
             raise ValueError(f"Planda olmayan Short: {', '.join(yok)} (planda: {', '.join(adlar) or 'yok'})")
         plan = {**plan, "shorts": [s for s in plan["shorts"] if s["ad"] in shorts]}
     plan_dogrula(plan, seans)
+    for u in plan_uyarilari(plan, seans):
+        print(f"UYARI: {u}", flush=True)
     sozluk = None if sansursuz else sozluk_oku()
     ek = "_sansursuz" if sansursuz else ""
     ad = _dosya_adi(plan["baslik"])
