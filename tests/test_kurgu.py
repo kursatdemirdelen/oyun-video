@@ -919,3 +919,26 @@ def test_uzun_muzik_kismasi_ffmpeg_kurulur():
     r = subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "anullsrc=d=1",
                         "-af", f"volume='{ifade}':eval=frame", "-f", "null", "-"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-300:]
+
+
+def test_kisma_tam_susturur():
+    from tools.kurgu import _kisma_ifadesi
+    assert _kisma_ifadesi([(1.0, 2.0)], 1.0).startswith("1-1.0*")
+    assert _kisma_ifadesi([(1.0, 2.0)]).startswith("1-0.6*")  # eski planlar aynı
+
+
+def test_susma_araliklari_bolum_parcalari():
+    from tools.kurgu import _susma_araliklari
+    p = [{"video": "a", "bas": 0, "sure": 60, "bolum": 1}, {"video": "a", "bas": 70, "sure": 3},
+         {"video": "a", "bas": 80, "sure": 30, "bolum": 2}]
+    assert _susma_araliklari(p) == [(0.0, 60.0), (63.0, 93.0)]
+
+
+def test_muzik_araliklari_secimi(monkeypatch):
+    import tools.kurgu as kurgu
+    monkeypatch.setattr(kurgu, "_konusma_zamani", lambda s, p: [(5.0, 6.0)])
+    bolumlu = [{"video": "a", "bas": 0, "sure": 10, "bolum": 1}]
+    duz = [{"video": "a", "bas": 0, "sure": 10}]
+    assert kurgu.muzik_araliklari({"konusmada": "sus"}, Path("."), bolumlu) == ([(0.0, 10.0)], 1.0)
+    assert kurgu.muzik_araliklari({"konusmada": "sus"}, Path("."), duz) == ([(5.0, 6.0)], kurgu.MUZIK_KISMA)
+    assert kurgu.muzik_araliklari({}, Path("."), bolumlu) == ([(5.0, 6.0)], kurgu.MUZIK_KISMA)

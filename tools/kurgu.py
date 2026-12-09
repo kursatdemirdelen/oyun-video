@@ -440,13 +440,34 @@ def ses_normalle(girdi: Path, cikti: Path, dikey: bool = False, hizli: bool = Fa
     return Path(cikti)
 
 
-def _kisma_ifadesi(konusma: list[tuple[float, float]]) -> str:
-    """Konuşma aralıklarında müziği yumuşakça kısan volume ifadesi (t'ye bağlı)."""
+def _kisma_ifadesi(konusma: list[tuple[float, float]], kisma: float = MUZIK_KISMA) -> str:
+    """Konuşma aralıklarında müziği yumuşakça `kisma` oranında kısan volume ifadesi (t'ye bağlı); 1.0 susturur."""
     r = MUZIK_GECIS_SN
     if not konusma:
         return "1"
     trap = [f"clip(min((t-{a - r:.3f})/{r},({b + r:.3f}-t)/{r}),0,1)" for a, b in konusma]
-    return f"1-{MUZIK_KISMA}*{ifade_max(trap)}"
+    return f"1-{kisma}*{ifade_max(trap)}"
+
+
+def _susma_araliklari(parcalar: list[dict]) -> list[tuple[float, float]]:
+    """Birleşik zaman çizgisinde `"bolum"` alanlı (konuşma bölümü) parçaların tam aralıkları."""
+    t0, out = 0.0, []
+    for p in parcalar:
+        sure = round(float(p["sure"]) * (2 if p.get("yavas") else 1) * 60) / 60
+        if p.get("bolum") is not None:
+            out.append((round(t0, 3), round(t0 + sure, 3)))
+        t0 += sure
+        if p.get("mim"):
+            t0 += _mim_suresi(kanal().mimler / p["mim"])
+    return out
+
+
+def muzik_araliklari(muzik: dict, seans: Path, parcalar: list[dict]) -> tuple[list[tuple[float, float]], float]:
+    """Müziğin kısılacağı aralıklar ve kısma oranı. `muzik.konusmada == "sus"` ve bölüm parçaları varsa müzik
+    bölümlerin tamamında susar (yalnız nefes ve giriş/bitişte duyulur); yoksa konuşulan yerlerde kısılır."""
+    if muzik.get("konusmada") == "sus" and any(p.get("bolum") is not None for p in parcalar):
+        return _susma_araliklari(parcalar), 1.0
+    return _konusma_zamani(seans, parcalar), MUZIK_KISMA
 
 
 def _dolu_baslangic(dosya: Path, adim: float) -> float:
@@ -494,14 +515,15 @@ def muzik_dongu(dosya: Path, sure: float, bpm: float | None, hedef: Path) -> Pat
     return hedef
 
 
-def _muzik_zinciri(giris: str, sure: float, kazanc_db: float, konusma: list[tuple[float, float]], cikis: str) -> str:
+def _muzik_zinciri(giris: str, sure: float, kazanc_db: float, konusma: list[tuple[float, float]], cikis: str,
+                   kisma: float = MUZIK_KISMA) -> str:
     return (f"{giris}volume={kazanc_db:.2f}dB,afade=t=in:st=0:d={MUZIK_GIRIS_SN},"
             f"afade=t=out:st={max(sure - MUZIK_CIKIS_SN, 0):.3f}:d={MUZIK_CIKIS_SN},"
-            f"volume='{_kisma_ifadesi(konusma)}':eval=frame{cikis}")
+            f"volume='{_kisma_ifadesi(konusma, kisma)}':eval=frame{cikis}")
 
 
 def muzik_wav_uret(muzik: dict, konusma: list[tuple[float, float]], sure: float, ref_db: float,
-                   hedef: Path) -> Path:
+                   hedef: Path, kisma: float = MUZIK_KISMA) -> Path:
     """Yalnız müzik izi (Resolve A2, önizleme karışımı): döngülü, `ref_db`'nin `alti_db` altında, giriş/çıkış
     fade'li, konuşma aralıklarında kısık; uzunluğu `sure`."""
     dosya = kanal().muzik / muzik["dosya"]
@@ -509,7 +531,7 @@ def muzik_wav_uret(muzik: dict, konusma: list[tuple[float, float]], sure: float,
     hedef.parent.mkdir(parents=True, exist_ok=True)
     dongu = muzik_dongu(dosya, sure, muzik.get("bpm"), hedef.with_name(hedef.stem + ".dongu.wav"))
     kazanc = min(max(ref_db + muzik.get("alti_db", MUZIK_ALTI_DB) - _ort_ses_db(dosya), -40), 6)
-    _ff(["-i", dongu, "-filter_complex", _muzik_zinciri("[0:a]", sure, kazanc, konusma, "[m]"),
+    _ff(["-i", dongu, "-filter_complex", _muzik_zinciri("[0:a]", sure, kazanc, konusma, "[m]", kisma),
          "-map", "[m]", "-t", f"{sure:.4f}", *ARA_SES, hedef])
     dongu.unlink()
     return hedef
@@ -578,9 +600,10 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
     sure = incele(birlesik).sure
     girdi, f, ses = ["-i", birlesik], [], "0:a"
     if muzik:
-        konusma = [(a + gsn, b + gsn) for a, b in _konusma_zamani(seans, parcalar)]
+        aralik, kisma = muzik_araliklari(muzik, seans, parcalar)
+        konusma = [(a + gsn, b + gsn) for a, b in aralik]
         mw = muzik_wav_uret(muzik, konusma, sure, _ort_ses_db(birlesik, gsn, sure - gsn - bsn),  # kayıt kısmı
-                            gecici / "muzik.wav")
+                            gecici / "muzik.wav", kisma)
         girdi += ["-i", mw]
         f.append("[0:a][1:a]amix=inputs=2:duration=first:normalize=0[am]")
         ses = "[am]"

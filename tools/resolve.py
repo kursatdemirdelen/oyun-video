@@ -224,7 +224,7 @@ def paket_uret(seans: Path, sansursuz: bool = False, kirp: float | None = None) 
     muzik.wav, gorsel/*.png, altyazi.srt, OKU.md. Zamanlama önizlemeyle birebir (aynı beat_hizala ve katmanlar).
     Var olan paket `resolve_eski_<zaman>/` olarak kenara alınır."""
     import tools.kurgu as kurgu
-    from tools.kurgu import (GENIS, _katmanlar, _konusma_zamani, _video_kodla, muzik_wav_uret,
+    from tools.kurgu import (GENIS, _katmanlar, _video_kodla, muzik_araliklari, muzik_wav_uret,
                              plan_dogrula, ses_parca_uret)
     from tools.marka_video import bitis_uret, giris_uret
     seans = Path(seans).resolve()
@@ -266,8 +266,9 @@ def paket_uret(seans: Path, sansursuz: bool = False, kirp: float | None = None) 
     sure = sum(_kare(p["sure"]) for p in cizelge) / FPS
     mz = None
     if muzik:
-        konusma = [(a + gsn, b + gsn) for a, b in _konusma_zamani(seans, parcalar)]
-        mz = {"dosya": muzik_wav_uret(muzik, konusma, sure, ref, hedef / "muzik.wav"), "sure": sure}
+        aralik, kisma = muzik_araliklari(muzik, seans, parcalar)
+        konusma = [(a + gsn, b + gsn) for a, b in aralik]
+        mz = {"dosya": muzik_wav_uret(muzik, konusma, sure, ref, hedef / "muzik.wav", kisma), "sure": sure}
     videolar = {p["video"]: incele(p["video"]).sure for p in cizelge}
     fcpxml_yaz(hedef / "zaman_cizelgesi.fcpxml", cizelge, videolar, katmanlar, mz, ad=plan["baslik"], kirp=kirp)
     altyazi_srt(cizelge, seans, sozluk, hedef / "altyazi.srt")
