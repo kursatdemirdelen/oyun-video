@@ -284,7 +284,9 @@ def taslak_yaz(seans: Path) -> Path:
         if k := (sh.get("muzik", plan.get("muzik")) or {}).get("kunye"):  # videoda yok, açıklamaya girer
             s.append(f"- Açıklamaya: {k}")
         s.append("")
-    kapaklar = sorted(p.name for p in (seans / "cikti").glob("kapak*.jpg")) if (seans / "cikti").is_dir() else []
+    adlar = (["kapak.jpg"] if plan.get("derleme") else []) + [
+        f"kapak_short_{kurgu._dosya_adi(sh['ad'])}.jpg" for sh in plan.get("shorts", [])]
+    kapaklar = [a for a in adlar if (seans / "cikti" / a).exists()]  # yalnız plandakiler; eski kapaklar girmez
     from tools.kanal import seans_oyunu
     o = seans_oyunu(seans)
     s += ["## Sabit", "", f"- Oyun: {o.ad}", f"- Müzik künyesi: {kunye or '(müzik yok)'}",
