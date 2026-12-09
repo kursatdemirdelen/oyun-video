@@ -361,6 +361,49 @@ def test_sifir_sureli_kelimeler_atilir(tmp_path):
     assert [k.metin for k in kurgu._kelimeler(s, "v", 1)] == ["Sana", "Seni"]
 
 
+def test_short_kendi_muzigini_kullanir(kanal_yolu, tmp_path, monkeypatch):
+    """Short'taki "muzik" planınkini ezer (null → müziksiz); yoksa planınki kullanılır. Künye de aynı müzikten."""
+    import tools.kurgu as kurgu
+    monkeypatch.setattr(kurgu, "model_yukle", lambda: None)
+    monkeypatch.setattr(kurgu, "fragman_sec", lambda *a: None)
+    kunyeler, muzikler = [], []
+    monkeypatch.setattr(kurgu, "_katmanlar", lambda plan, *a: kunyeler.append(plan.get("muzik")) or [])
+    monkeypatch.setattr(kurgu, "_bolum_uret", lambda *a, muzik=None, **k: muzikler.append(muzik) or a[2])
+    s = _seans(tmp_path)
+    ana, ozel = {"dosya": "ana.mp3"}, {"dosya": "ozel.mp3", "kunye": "Müzik: Özel"}
+    json_yaz(s / "kurgu.json", {"baslik": "M", "derleme": [], "muzik": ana, "shorts": [
+        {"ad": "a", "parcalar": [_p("a.mp4")], "muzik": ozel},
+        {"ad": "b", "parcalar": [_p("a.mp4")]},
+        {"ad": "c", "parcalar": [_p("a.mp4")], "muzik": None}]})
+    monkeypatch.setattr(kurgu, "plan_dogrula", lambda *a: None)
+    uret(s, sadece="shorts")
+    assert muzikler == [ozel, ana, None] and kunyeler == [ozel, ana, None]
+
+
+def test_uzun_baslik_satirlara_bolunur():
+    """Dikey başlık sabit puntoda; sığmayan başlık kelime sınırından satırlara bölünür, kısa başlık tek satır."""
+    from PIL import ImageFont
+
+    from tools.kurgu import baslik_sar
+    from tools.ortak import FONT
+    uzun = "Bir insan bu kadar kem gözlü olamaz"
+    m = baslik_sar(uzun, 92, 972)
+    f = ImageFont.truetype(FONT, 92)
+    assert "\n" in m and all(f.getlength(s) <= 972 for s in m.split("\n"))
+    assert m.replace("\n", " ") == uzun
+    assert baslik_sar("Dağda tandem", 92, 972) == "Dağda tandem"
+
+
+def test_short_muzik_dosyasi_yok(kanal_yolu, tmp_path):
+    kanal_yolu(muzik=tmp_path / "muzik")
+    s = _seans(tmp_path)
+    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")],
+                                                      "muzik": {"dosya": "yok.mp3"}}]}
+    with pytest.raises(FileNotFoundError, match="Müzik"):
+        plan_dogrula(plan, s)
+
+
 @pytest.mark.gpu
 def test_shorts_muzikli(kanal_yolu, tmp_path, ornek_video, monkeypatch):
     import tools.kurgu as kurgu

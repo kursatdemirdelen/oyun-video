@@ -62,6 +62,19 @@ def _ff(args: list, cwd: Path | None = None) -> None:
         raise RuntimeError(f"ffmpeg hata verdi:\n{r.stderr[-3000:]}")
 
 
+def baslik_sar(metin: str, boy: int, genislik: float) -> str:
+    """Başlığı FONT'la `boy` puntoda `genislik` pikseli aşmayacak satırlara böler (kelime sınırından)."""
+    from PIL import ImageFont
+    f = ImageFont.truetype(FONT, boy)
+    satirlar: list[str] = []
+    for k in metin.split():
+        if satirlar and f.getlength(f"{satirlar[-1]} {k}") <= genislik:
+            satirlar[-1] += f" {k}"
+        else:
+            satirlar.append(k)
+    return "\n".join(satirlar)
+
+
 def _dosya_adi(s: str) -> str:
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", s).strip(" .") or "video"
 
@@ -85,9 +98,9 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
                 raise FileNotFoundError(f"Video yok: {video}")
             if p.get("mim") and not (kanal().mimler / p["mim"]).exists():
                 raise FileNotFoundError(f"Mim yok: {kanal().mimler / p['mim']}")
-    muzik = plan.get("muzik")
-    if muzik and not (kanal().muzik / muzik["dosya"]).exists():
-        raise FileNotFoundError(f"Müzik yok: {kanal().muzik / muzik['dosya']}")
+    for muzik in [plan.get("muzik"), *(s.get("muzik") for s in plan.get("shorts", []))]:
+        if muzik and not (kanal().muzik / muzik["dosya"]).exists():
+            raise FileNotFoundError(f"Müzik yok: {kanal().muzik / muzik['dosya']}")
 
 
 def _duzelt(kelimeler: list[Kelime], duzeltmeler: list[dict]) -> list[Kelime]:
@@ -216,9 +229,11 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         f.append(f"{son}setpts=2*PTS,fps=60[yv]")
         son = "[yv]"
     if baslik:
-        (gecici / f"{ad}.baslik.txt").write_text(baslik, encoding="utf-8")
         boy = 92 if dikey else round(120 * W / GENIS[0])
+        (gecici / f"{ad}.baslik.txt").write_text(baslik_sar(baslik, boy, W * 0.9), encoding="utf-8",
+                                                     newline="\n")  # \r\n drawtext'te boş satır olur
         f.append(f"{son}drawtext=fontfile=font.ttf:textfile={ad}.baslik.txt:expansion=none:fontsize={boy}:"
+                 f"text_align=C:line_spacing={boy // 6}:"
                  f"fontcolor=white:borderw=8:bordercolor=black:x=(w-tw)/2:y=h*0.1:"
                  f"enable='lt(t,{BASLIK_SN})'[bs]")
         son = "[bs]"
@@ -572,13 +587,13 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
             model = model_yukle()
             for i, s in enumerate(plan["shorts"]):
                 out = hedef / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
-                muzik = plan.get("muzik")
+                muzik = s.get("muzik", plan.get("muzik"))  # Short'un kendi müziği planınkini ezer
                 parcalar = s["parcalar"]
                 if s.get("fragman", True) and (f := fragman_sec(parcalar, seans)):
                     parcalar = [f, *parcalar]
                 if (muzik or {}).get("bpm"):
                     parcalar = beat_hizala(parcalar, float(muzik["bpm"]))
-                kat = _katmanlar(plan, parcalar, seans, DIKEY, gecici / f"katman_short_{i}", True)
+                kat = _katmanlar({**plan, "muzik": muzik}, parcalar, seans, DIKEY, gecici / f"katman_short_{i}", True)
                 sonuc.append(_bolum_uret(parcalar, seans, out, True, sozluk, s.get("baslik"), model,
                                          gecici, muzik=muzik, katmanlar=kat))
     return sonuc
