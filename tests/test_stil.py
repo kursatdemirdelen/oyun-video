@@ -8,7 +8,7 @@ import pytest
 
 from tools.ortak import FF, FONT, Kelime
 
-INTER = Path("C:/Users/KURSAT/Videos/KursatDD/fontlar/Inter[opsz,wght].ttf")
+INTER = next((Path.home() / "Videos").glob("*/fontlar/Inter[[]opsz,wght[]].ttf"), Path("yok.ttf"))  # makinedeki kanal fontu
 YAZI = {"font": "Inter[opsz,wght].ttf", "ust": [600, 32], "alt": [500, 20]}
 
 
