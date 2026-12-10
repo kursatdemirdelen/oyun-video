@@ -8,11 +8,12 @@ import pytest
 
 from tools.kurgu import plan_dogrula, uret
 from tools.ortak import FF, Kelime, incele, json_yaz
+from tools import yollar as Y
 
 
 def _seans(tmp_path, ad="seans"):
     s = tmp_path / ad
-    for alt in ("kayitlar", "analiz", "onizleme", "cikti"):
+    for alt in (Y.KAYIT, Y.ARAC, Y.SECIM):
         (s / alt).mkdir(parents=True)
     return s
 
@@ -39,7 +40,7 @@ def _kare_sayisi(yol):
 
 def test_yavas_siniri(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=2, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=2, ad="a.mp4", klasor=s / Y.KAYIT)
     plan = {"baslik": "x", "derleme": [_p("a.mp4", yavas=True)] * 3, "shorts": []}
     with pytest.raises(ValueError, match="Ağır çekim sınırı"):
         plan_dogrula(plan, s)
@@ -54,7 +55,7 @@ def test_eksik_dosya(tmp_path):
 @pytest.mark.gpu
 def test_genis_cikti(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=5, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=5, ad="a.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, derleme=[_p("a.mp4", 0, 2), _p("a.mp4", 3, 2)])
     cikti = uret(s, sadece="derleme")
     b = incele(cikti[0])
@@ -66,10 +67,10 @@ def test_genis_cikti(tmp_path, ornek_video):
 @pytest.mark.gpu
 def test_dikey_cikti(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=4, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=4, ad="a.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, shorts=[{"ad": "deneme", "parcalar": [_p("a.mp4", 0.5, 2)]}])
     cikti = uret(s, sadece="shorts")
-    assert cikti[0].name == "short_deneme.mp4"
+    assert cikti[0] == Y.short(s, "deneme") / "deneme.mp4"
     b = incele(cikti[0])
     assert (b.genislik, b.yukseklik) == (1080, 1920) and abs(b.sure - 2) < 0.1
 
@@ -77,7 +78,7 @@ def test_dikey_cikti(tmp_path, ornek_video):
 @pytest.mark.gpu
 def test_hafif_surum_boyut(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=7, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=7, ad="a.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, derleme=[_p("a.mp4", 0, 6)])
     hafif = [p for p in uret(s, sadece="derleme") if p.name.endswith("_1080p.mp4")][0]
     b = incele(hafif)
@@ -88,8 +89,8 @@ def test_hafif_surum_boyut(tmp_path, ornek_video):
 @pytest.mark.gpu
 def test_bosluk_turkce_yol(tmp_path, ornek_video):
     s = _seans(tmp_path, "şehir gecesi")
-    v = ornek_video(sure=4, ad="CarX Drift 02.15.mp4", klasor=s / "kayitlar")
-    json_yaz(s / "analiz" / f"{v.stem}.iz0.kelimeler.json",
+    v = ornek_video(sure=4, ad="CarX Drift 02.15.mp4", klasor=s / Y.KAYIT)
+    json_yaz(s / Y.ARAC / f"{v.stem}.iz0.kelimeler.json",
              [Kelime("dikkat", 0.5, 0.9, 0), Kelime("şuraya", 1.0, 1.4, 0)])
     _kurgu(s, derleme=[_p(v.name, 0, 3)], shorts=[{"ad": "ş", "parcalar": [_p(v.name, 0, 3)]}],
            baslik="Şehir 'gecesi'")
@@ -100,8 +101,8 @@ def test_bosluk_turkce_yol(tmp_path, ornek_video):
 @pytest.mark.gpu
 def test_karisik_fps(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=3, fps=60, ad="a.mp4", klasor=s / "kayitlar")
-    ornek_video(sure=3, fps=59.94, ad="b.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=3, fps=60, ad="a.mp4", klasor=s / Y.KAYIT)
+    ornek_video(sure=3, fps=59.94, ad="b.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, derleme=[_p("a.mp4", 0, 2.5), _p("b.mp4", 0, 2.5)])
     out = uret(s, sadece="derleme")[0]
     assert abs(incele(out).fps - 60) < 0.01
@@ -113,8 +114,8 @@ def test_karisik_fps(tmp_path, ornek_video):
 @pytest.mark.gpu
 def test_mikrofonsuz_kurgu(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=3, iz=1, ad="a.mp4", klasor=s / "kayitlar")
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [Kelime("selam", 0.5, 0.9, 0)])
+    ornek_video(sure=3, iz=1, ad="a.mp4", klasor=s / Y.KAYIT)
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("selam", 0.5, 0.9, 0)])
     _kurgu(s, derleme=[_p("a.mp4", 0, 2)], shorts=[{"ad": "m", "parcalar": [_p("a.mp4", 0, 2)]}])
     assert len(uret(s)) == 3
 
@@ -122,8 +123,8 @@ def test_mikrofonsuz_kurgu(tmp_path, ornek_video):
 @pytest.mark.gpu
 def test_bip_uygulanir(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=5, iz=1, ad="a.mp4", klasor=s / "kayitlar")
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [Kelime("siktir", 2.0, 2.5, 0)])
+    ornek_video(sure=5, iz=1, ad="a.mp4", klasor=s / Y.KAYIT)
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("siktir", 2.0, 2.5, 0)])
     _kurgu(s, derleme=[_p("a.mp4", 0, 4, altyazi=False)])
     out = uret(s, sadece="derleme")[0]
     x = _ses(out)
@@ -140,7 +141,7 @@ def test_bip_uygulanir(tmp_path, ornek_video):
 @pytest.mark.gpu
 def test_yavas_suresi_iki_kat(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=3, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=3, ad="a.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, derleme=[_p("a.mp4", 0, 1, yavas=True)])
     assert abs(incele(uret(s, sadece="derleme")[0]).sure - 2) < 0.1
 
@@ -154,7 +155,7 @@ def test_mim_gorsel_eklenir(kanal_yolu, tmp_path, ornek_video, monkeypatch):
                     str(mimler / "şaşkın.png")], check=True)
     kanal_yolu(mimler=mimler)
     s = _seans(tmp_path)
-    ornek_video(sure=3, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=3, ad="a.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, derleme=[_p("a.mp4", 0, 2, mim="şaşkın.png")])
     assert abs(incele(uret(s, sadece="derleme")[0]).sure - 3.5) < 0.1
 
@@ -169,7 +170,7 @@ def _kare_rengi(yol, t):
 def test_takip_kesimi_kayar(tmp_path, monkeypatch):
     import tools.kurgu as kurgu
     s = _seans(tmp_path)
-    v = s / "kayitlar" / "iki renk.mp4"
+    v = s / Y.KAYIT / "iki renk.mp4"
     subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=1280x1440:r=60:d=2",
                     "-f", "lavfi", "-i", "color=c=blue:s=1280x1440:r=60:d=2",
                     "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=2",
@@ -191,9 +192,9 @@ def test_takip_kesimi_kayar(tmp_path, monkeypatch):
 def test_altyazi_iz_secimi(tmp_path, ornek_video, monkeypatch):
     import tools.kurgu as kurgu
     s = _seans(tmp_path)
-    ornek_video(sure=4, iz=2, ad="a.mp4", klasor=s / "kayitlar")
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [Kelime("dost", 0.5, 0.9, 0)])
-    json_yaz(s / "analiz" / "a.iz1.kelimeler.json", [Kelime("ben", 0.6, 1.0, 1)])
+    ornek_video(sure=4, iz=2, ad="a.mp4", klasor=s / Y.KAYIT)
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("dost", 0.5, 0.9, 0)])
+    json_yaz(s / Y.ARAC / "a.iz1.kelimeler.json", [Kelime("ben", 0.6, 1.0, 1)])
     gorulen, orijinal = [], kurgu.ass_yaz
 
     def kaydet(kel, *a, **k):
@@ -209,7 +210,7 @@ def test_altyazi_iz_secimi(tmp_path, ornek_video, monkeypatch):
 @pytest.mark.gpu
 def test_goreli_seans_yolu(tmp_path, ornek_video, monkeypatch):
     s = _seans(tmp_path)
-    ornek_video(sure=3, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=3, ad="a.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, derleme=[_p("a.mp4", 0, 2, altyazi=False)])
     monkeypatch.chdir(tmp_path)
     cikti = uret(Path("seans"), sadece="derleme")
@@ -227,7 +228,7 @@ def _piksel(yol, t, x, y):
 def test_dikey_uzaklasma_bulanik_dolgu(tmp_path, monkeypatch):
     import tools.kurgu as kurgu
     s = _seans(tmp_path)
-    v = s / "kayitlar" / "kirmizi.mp4"
+    v = s / Y.KAYIT / "kirmizi.mp4"
     subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=2560x1440:r=60:d=2",
                     "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=2", "-map", "0:v", "-map", "1:a",
                     "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)],
@@ -243,7 +244,7 @@ def test_dikey_uzaklasma_bulanik_dolgu(tmp_path, monkeypatch):
 @pytest.mark.gpu
 def test_derleme_giris_cikis_kararmasi(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=6, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=6, ad="a.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, derleme=[_p("a.mp4", 0, 3, altyazi=False), _p("a.mp4", 1, 3, altyazi=False)],
            shorts=[])
     out = uret(s, sadece="derleme")[0]
@@ -257,7 +258,7 @@ def test_muzik_dosyasi_yok(kanal_yolu, tmp_path, monkeypatch):
     import tools.kurgu as kurgu
     kanal_yolu(muzik=tmp_path / "muzik")
     s = _seans(tmp_path)
-    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    (s / Y.KAYIT / "a.mp4").write_bytes(b"x")
     plan = {"baslik": "x", "derleme": [_p("a.mp4")], "shorts": [], "muzik": {"dosya": "yok.mp3"}}
     with pytest.raises(FileNotFoundError, match="Müzik"):
         plan_dogrula(plan, s)
@@ -272,8 +273,8 @@ def test_muzik_karisir_ve_konusmada_kisilir(kanal_yolu, tmp_path, ornek_video, m
                     "-c:a", "pcm_s16le", str(muz / "şarkı ö.wav")], check=True)  # 6 sn: döngüye girmeli
     kanal_yolu(muzik=muz)
     s = _seans(tmp_path)
-    ornek_video(sure=6, ad="a.mp4", klasor=s / "kayitlar")
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [Kelime("selam", 1.5, 2.5, 0)])
+    ornek_video(sure=6, ad="a.mp4", klasor=s / Y.KAYIT)
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("selam", 1.5, 2.5, 0)])
     json_yaz(s / "kurgu.json", {"baslik": "Müzikli", "shorts": [],
                                 "derleme": [_p("a.mp4", 0, 5, altyazi=False), _p("a.mp4", 0, 5, altyazi=False)],
                                 "muzik": {"dosya": "şarkı ö.wav", "alti_db": 0,
@@ -307,7 +308,7 @@ def test_beat_hizalama_kesimler_vurusa_oturur():
 
 def test_muzik_null_plan_calisir(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=3, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=3, ad="a.mp4", klasor=s / Y.KAYIT)
     json_yaz(s / "kurgu.json", {"baslik": "Test Bölüm #1", "derleme": [_p("a.mp4", 0, 1)], "shorts": [],
                                 "muzik": None})
     assert uret(s, sadece="derleme")
@@ -316,12 +317,12 @@ def test_muzik_null_plan_calisir(tmp_path, ornek_video):
 def test_altyazi_duzeltmesi_uygulanir(tmp_path):
     import tools.kurgu as kurgu
     s = _seans(tmp_path)
-    (s / "analiz").mkdir(exist_ok=True)
+    (s / Y.ARAC).mkdir(exist_ok=True)
     kel = [Kelime("eski", 10.0, 10.5, 1), Kelime("binlerle", 10.5, 11.0, 1), Kelime("akacağız", 11.0, 12.0, 1),
            Kelime("tamam", 20.0, 20.4, 1), Kelime("eski", 30.0, 30.5, 0)]
-    json_yaz(s / "analiz" / "v.iz1.kelimeler.json", kel[:4])
-    json_yaz(s / "analiz" / "v.iz0.kelimeler.json", [kel[4]])
-    json_yaz(s / "duzeltme.json", [{"iz": 1, "bas": 9.9, "son": 12.1, "metin": "Şimdi S2000'lerle akacağız"}])
+    json_yaz(s / Y.ARAC / "v.iz1.kelimeler.json", kel[:4])
+    json_yaz(s / Y.ARAC / "v.iz0.kelimeler.json", [kel[4]])
+    json_yaz(Y.arac(s) / "duzeltme.json", [{"iz": 1, "bas": 9.9, "son": 12.1, "metin": "Şimdi S2000'lerle akacağız"}])
     yeni = kurgu._kelimeler(s, "v", 1)
     assert [k.metin for k in yeni] == ["Şimdi", "S2000'lerle", "akacağız", "tamam"]
     assert yeni[0].bas == pytest.approx(10.0) and yeni[2].son == pytest.approx(12.0) and all(k.iz == 1 for k in yeni)
@@ -332,7 +333,7 @@ def test_altyazi_duzeltmesi_uygulanir(tmp_path):
 def test_ek_onceki_kelimeye_baglanir(tmp_path):
     import tools.kurgu as kurgu
     s = _seans(tmp_path)
-    json_yaz(s / "analiz" / "v.iz1.kelimeler.json",
+    json_yaz(s / Y.ARAC / "v.iz1.kelimeler.json",
              [Kelime("'baştaki", 0.5, 0.8, 1), Kelime("GLi", 1.0, 1.3, 1), Kelime("'lerle", 1.3, 1.7, 1),
               Kelime("E46", 2.0, 2.2, 1), Kelime("’yı", 2.2, 2.5, 1)])
     yeni = kurgu._kelimeler(s, "v", 1)
@@ -355,7 +356,7 @@ def test_sifir_sureli_kelimeler_atilir(tmp_path):
     """Whisper'ın uydurduğu tekrarlar sıfır süreli kelimeler olarak gelir ("Kardeşim benim… Kardeşim benim…")."""
     import tools.kurgu as kurgu
     s = _seans(tmp_path)
-    json_yaz(s / "analiz" / "v.iz1.kelimeler.json",
+    json_yaz(s / Y.ARAC / "v.iz1.kelimeler.json",
              [Kelime("Sana", 1.0, 1.4, 1), Kelime("bir", 1.4, 1.4, 1), Kelime("çarpayım", 1.4, 1.4, 1),
               Kelime("Seni", 1.4, 1.6, 1), Kelime("M", 2.0, 2.0, 1)])
     assert [k.metin for k in kurgu._kelimeler(s, "v", 1)] == ["Sana", "Seni"]
@@ -398,7 +399,7 @@ def test_uzun_baslik_satirlara_bolunur():
 def test_short_muzik_dosyasi_yok(kanal_yolu, tmp_path):
     kanal_yolu(muzik=tmp_path / "muzik")
     s = _seans(tmp_path)
-    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    (s / Y.KAYIT / "a.mp4").write_bytes(b"x")
     plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")],
                                                       "muzik": {"dosya": "yok.mp3"}}]}
     with pytest.raises(FileNotFoundError, match="Müzik"):
@@ -417,7 +418,7 @@ def test_shorts_muzikli(kanal_yolu, tmp_path, ornek_video, monkeypatch):
     monkeypatch.setattr(kurgu, "model_yukle", lambda: None)
     monkeypatch.setattr(kurgu, "takip_et", lambda *a: {"merkez": [0.5] * 600, "dolgu": [], "genislik": [KESIM_ORAN] * 600})
     s = _seans(tmp_path)
-    ornek_video(sure=6, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=6, ad="a.mp4", klasor=s / Y.KAYIT)
     json_yaz(s / "kurgu.json", {"baslik": "M", "derleme": [], "muzik": {"dosya": "m.wav", "alti_db": 0, "bpm": 120,
                                                                       "kunye": "Müzik: Deneme"},
                                 "shorts": [{"ad": "m", "baslik": "Başlık", "parcalar": [
@@ -446,7 +447,7 @@ def _sinus(yol, sure, f=1000):
 def test_ses_parca_tutamacli(tmp_path, ornek_video):
     from tools.kurgu import ses_parca_uret
     s = _seans(tmp_path)
-    ornek_video(sure=12, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=12, ad="a.mp4", klasor=s / Y.KAYIT)
     r = ses_parca_uret(_p("a.mp4", 5, 3), s, tmp_path / "p.wav", None)
     assert r["ses"] == tmp_path / "p.wav" and r["ses_bas"] == pytest.approx(2.0)
     assert _wav_suresi(r["ses"]) == pytest.approx(7.0, abs=0.01) == r["ses_sure"]
@@ -455,7 +456,7 @@ def test_ses_parca_tutamacli(tmp_path, ornek_video):
 def test_ses_parca_kayit_basinda_ve_sonunda(tmp_path, ornek_video):
     from tools.kurgu import ses_parca_uret
     s = _seans(tmp_path)
-    ornek_video(sure=8, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=8, ad="a.mp4", klasor=s / Y.KAYIT)
     r = ses_parca_uret(_p("a.mp4", 1, 3), s, tmp_path / "b.wav", None)
     assert r["ses_bas"] == pytest.approx(1.0) and _wav_suresi(r["ses"]) == pytest.approx(6.0, abs=0.01)
     r = ses_parca_uret(_p("a.mp4", 5, 2.5), s, tmp_path / "c.wav", None)  # kayıt 8 sn: sağ tutamaç kısalır
@@ -466,8 +467,8 @@ def test_ses_parca_bip_konumu(tmp_path, ornek_video):
     from tools.kurgu import ses_parca_uret
     from tools.sansur import sozluk_oku
     s = _seans(tmp_path)
-    ornek_video(sure=12, iz=1, ad="a.mp4", klasor=s / "kayitlar")
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [Kelime("siktir", 6.0, 6.5, 0)])
+    ornek_video(sure=12, iz=1, ad="a.mp4", klasor=s / Y.KAYIT)
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("siktir", 6.0, 6.5, 0)])
     r = ses_parca_uret(_p("a.mp4", 5, 3), s, tmp_path / "p.wav", sozluk_oku())
     x = _ses(r["ses"])
     parca = x[int(3.1 * 16000):int(3.4 * 16000)]  # WAV 3.0 sn'den başlar: kelime 6.0 − 3.0
@@ -544,8 +545,8 @@ def _katmanli_seans(tmp_path, monkeypatch, derleme, kelime_bas, sure=1.0, sure_v
     Image.new("RGBA", (400, 200), (0, 255, 0, 255)).save(mimler / "yesil.png")
     monkeypatch.setattr(Kanal, "mimler", property(lambda self: mimler))
     s = _seans(tmp_path)
-    _gri_video(s / "kayitlar" / "a.mp4", sure_video)
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [Kelime("kartoncu", kelime_bas, kelime_bas + 0.3, 0)])
+    _gri_video(s / Y.KAYIT / "a.mp4", sure_video)
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("kartoncu", kelime_bas, kelime_bas + 0.3, 0)])
     json_yaz(s / "kurgu.json", {"baslik": "Katman", "shorts": [], "derleme": derleme, **ek,
                                 "tetikler": [{"ad": "k", "tur": "gorsel", "kaliplar": ["kartoncu"], "izler": [0],
                                               "gorsel": "yesil.png", "sure": sure, "iz": 3}]})
@@ -570,7 +571,7 @@ def test_farkli_izdeki_katmanlar_karismaz(tmp_path, monkeypatch):
     from PIL import Image
     s = _katmanli_seans(tmp_path, monkeypatch, [_p("a.mp4", 0, 4, altyazi=False)], 0.8)
     Image.new("RGBA", (400, 200), (255, 0, 0, 255)).save(tmp_path / "mimler" / "kirmizi.png")
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [Kelime("kartoncu", 0.8, 1.1, 0), Kelime("e46", 2.2, 2.5, 0)])
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("kartoncu", 0.8, 1.1, 0), Kelime("e46", 2.2, 2.5, 0)])
     plan = json.loads((s / "kurgu.json").read_text("utf-8"))
     plan["tetikler"].append({"ad": "e", "tur": "gorsel", "kaliplar": ["e46"], "izler": [0], "gorsel": "kirmizi.png",
                              "sure": 1.0, "iz": 2})  # zamanca sonra ama izce altta
@@ -670,7 +671,7 @@ def test_mikrofon_ugultusu_suzulur(tmp_path):
                     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-f", "lavfi",
                     "-i", "aevalsrc='0.3*sin(2*PI*40*t)':s=48000:d=4", "-map", "0:v", "-map", "1:a",
                     "-map", "2:a", "-t", "4", "-c:v", "libx264", "-preset", "ultrafast",
-                    "-pix_fmt", "yuv420p", "-c:a", "aac", str(s / "kayitlar" / "u.mp4")], check=True)
+                    "-pix_fmt", "yuv420p", "-c:a", "aac", str(s / Y.KAYIT / "u.mp4")], check=True)
     r = ses_parca_uret(_p("u.mp4", 1, 2), s, tmp_path / "u.wav", None, tutamac=0)
     rms = float(np.sqrt(np.mean(_ses(r["ses"]) ** 2))) / 32768
     assert rms < 0.3 / np.sqrt(2) * MIK_SEVIYE * 0.3  # 40 Hz uğultu ≥10 dB bastırılır
@@ -683,10 +684,10 @@ def test_short_basina_fragman_eklenir(tmp_path, ornek_video, monkeypatch):
     monkeypatch.setattr(kurgu, "model_yukle", lambda: None)
     monkeypatch.setattr(kurgu, "takip_et", lambda *a: {"merkez": [0.5] * 900, "dolgu": [], "genislik": [KESIM_ORAN] * 900})
     s = _seans(tmp_path)
-    ornek_video(sure=8, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=8, ad="a.mp4", klasor=s / Y.KAYIT)
     loud = [-30.0] * 16
     loud[13] = -3.0  # 6.5–7 sn
-    json_yaz(s / "analiz" / "a.ozellik.json", {"video": "a.mp4", "adim": 0.5, "loud": loud, "hi": [0] * 16,
+    json_yaz(s / Y.ARAC / "a.ozellik.json", {"video": "a.mp4", "adim": 0.5, "loud": loud, "hi": [0] * 16,
                                                "motion": [5.0] * 16, "mik_loud": None})
     json_yaz(s / "kurgu.json", {"baslik": "F", "derleme": [], "shorts": [
         {"ad": "f", "fragman": True, "parcalar": [_p("a.mp4", 1, 5.5, altyazi=False)]},
@@ -699,7 +700,7 @@ def test_short_basina_fragman_eklenir(tmp_path, ornek_video, monkeypatch):
 @pytest.mark.gpu
 def test_derleme_giris_ve_bitis_eklenir(tmp_path, ornek_video):
     s = _seans(tmp_path)
-    ornek_video(sure=6, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=6, ad="a.mp4", klasor=s / Y.KAYIT)
     json_yaz(s / "kurgu.json", {"baslik": "GB", "baslik_karti": False, "giris": True, "bitis": True, "shorts": [],
                                 "derleme": [_p("a.mp4", 0, 3, altyazi=False)]})
     out = uret(s, sadece="derleme")[0]
@@ -714,7 +715,7 @@ def test_ust_kirp_profilden(tmp_path, ornek_video, monkeypatch, kanal_degistir):
     gercek = kurgu._ff
     monkeypatch.setattr(kurgu, "_ff", lambda args, **kw: komutlar.append(" ".join(map(str, args))) or gercek(args, **kw))
     s = _seans(tmp_path)
-    ornek_video(sure=2, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=2, ad="a.mp4", klasor=s / Y.KAYIT)
     kanal_degistir(oyun={"ust_kirp": 0})
     kurgu.parca_uret(_p("a.mp4", 0, 1, altyazi=False), s, tmp_path / "o0.mov", False, None, None, None, tmp_path)
     kanal_degistir(oyun={"ust_kirp": 44})
@@ -727,7 +728,7 @@ def test_cpu_ile_kisa_kurgu(tmp_path, ornek_video, monkeypatch):
     from tools import kurgu, ortak
     monkeypatch.setattr(ortak, "nvenc_var", lambda: False)
     s = _seans(tmp_path)
-    ornek_video(sure=4, ad="a.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=4, ad="a.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, derleme=[_p("a.mp4", 0.5, 3.0, altyazi=False)])
     cikti = [y for y in kurgu.uret(s, sadece="derleme") if y.suffix == ".mp4"]
     assert cikti and all(abs(incele(y).sure - 3.0) < 0.15 for y in cikti)
@@ -757,7 +758,7 @@ def test_takipsiz_duzende_model_yuklenmez(kanal_yolu, tmp_path, monkeypatch):
 
 def test_planda_gecersiz_duzen(kanal_yolu, tmp_path):
     s = _seans(tmp_path)
-    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    (s / Y.KAYIT / "a.mp4").write_bytes(b"x")
     plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")], "duzen": "yan"}]}
     with pytest.raises(ValueError, match="duzen"):
         plan_dogrula(plan, s)
@@ -767,7 +768,7 @@ def test_short_videosu_tek_kez_kayipli_kodlanir(tmp_path, monkeypatch):
     """Ara parçalar kayıpsız (x264 qp 0); video yalnız son geçişte kayıplı kodlanır (müzikli ve müziksiz)."""
     import tools.kurgu as kurgu
     s = _seans(tmp_path)
-    v = s / "kayitlar" / "a.mp4"
+    v = s / Y.KAYIT / "a.mp4"
     subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=60:d=1",
                     "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=1", "-map", "0:v", "-map", "1:a",
                     "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
@@ -809,21 +810,21 @@ def test_yalniz_secilen_short(kanal_yolu, tmp_path, monkeypatch):
     s = _seans(tmp_path)
     _uc_short(s)
     uret(s, shorts=["b"])  # --short tek başına yeter: derleme üretilmez
-    assert ciktilar == ["short_b.mp4"]
+    assert ciktilar == ["b.mp4"]
 
 
 def test_taslak_yolu_ve_boyutu(tmp_path):
     s = _seans(tmp_path)
-    v = s / "kayitlar" / "a.mp4"
+    v = s / Y.KAYIT / "a.mp4"
     subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=60:d=1",
                     "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=1", "-map", "0:v", "-map", "1:a",
                     "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
     _kurgu(s, shorts=[{"ad": "a", "baslik": "Uzun bir başlık deneme", "parcalar": [_p(v.name, 0, 1, altyazi=False)]}])
     out = uret(s, shorts=["a"], taslak=True)[0]
     b = incele(out)
-    assert out == s / "cikti" / "taslak" / "short_a.mp4"
+    assert out == Y.taslak(s) / "short_a.mp4"
     assert (b.genislik, b.yukseklik) == (540, 960) and round(b.fps) == 30
-    assert not (s / "cikti" / "short_a.mp4").exists()
+    assert not (Y.yukle(s) / Y.SHORTS).exists()
 
 
 def test_short_fragman_varsayilan_kapali(kanal_yolu, tmp_path, monkeypatch):
@@ -845,7 +846,7 @@ def test_ust_yazi_basta_ve_sonda(tmp_path, monkeypatch):
     başlık kartı çizilmez."""
     import tools.kurgu as kurgu
     s = _seans(tmp_path)
-    v = s / "kayitlar" / "a.mp4"
+    v = s / Y.KAYIT / "a.mp4"
     subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=gray:s=1280x720:r=60:d=6",
                     "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:d=6", "-map", "0:v", "-map", "1:a",
                     "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
@@ -867,7 +868,7 @@ def _kare_rengi_bolge(video, t, y0, y1):
 
 def test_ust_yazi_cok_uzun_hata(kanal_yolu, tmp_path):
     s = _seans(tmp_path)
-    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    (s / Y.KAYIT / "a.mp4").write_bytes(b"x")
     uzun = "Bu yazı o kadar uzun ki üç satıra kesinlikle sığmaz çünkü içinde bir sürü gereksiz kelime var işte"
     plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")], "ust_yazi": uzun}]}
     with pytest.raises(ValueError, match="ust_yazi"):
@@ -876,7 +877,7 @@ def test_ust_yazi_cok_uzun_hata(kanal_yolu, tmp_path):
 
 def test_short_adlari_benzersiz(kanal_yolu, tmp_path):
     s = _seans(tmp_path)
-    (s / "kayitlar" / "a.mp4").write_bytes(b"x")
+    (s / Y.KAYIT / "a.mp4").write_bytes(b"x")
     plan = {"baslik": "x", "derleme": [], "shorts": [{"ad": "a", "parcalar": [_p("a.mp4")]},
                                                      {"ad": "a", "parcalar": [_p("a.mp4")]}]}
     with pytest.raises(ValueError, match="ad"):

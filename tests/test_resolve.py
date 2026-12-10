@@ -5,6 +5,7 @@ import pytest
 from PIL import Image
 
 from tools.resolve import dosya_url, fcpxml_yaz, zaman
+from tools import yollar as Y
 
 
 def _png(yol: Path, boyut=(2560, 1440)) -> Path:
@@ -154,7 +155,7 @@ def test_kirp_transform(tmp_path):
 
 def _seans(tmp_path):
     s = tmp_path / "seans"
-    for alt in ("kayitlar", "analiz", "cikti"):
+    for alt in (Y.KAYIT, Y.ARAC, Y.SECIM):
         (s / alt).mkdir(parents=True)
     return s
 
@@ -172,10 +173,10 @@ def test_altyazi_srt_cizelge_zamani_ve_maske(tmp_path):
     from tools.ortak import Kelime, json_yaz
     from tools.resolve import altyazi_srt
     s = _seans(tmp_path)
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json",
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json",
              [Kelime("merhaba", 1.0, 1.4, 0), Kelime("disarida", 5.0, 5.3, 0), Kelime("siktir", 11.0, 11.3, 0),
               Kelime("gizli", 20.2, 20.5, 0)])
-    json_yaz(s / "analiz" / "a.iz1.kelimeler.json", [Kelime("selam", 11.4, 11.7, 1)])
+    json_yaz(s / Y.ARAC / "a.iz1.kelimeler.json", [Kelime("selam", 11.4, 11.7, 1)])
     parcalar = [_p("a.mp4", 0.5, 2.0), _p("a.mp4", 10.5, 2.0), _p("a.mp4", 20.0, 1.0, altyazi=False)]
     out = altyazi_srt(parcalar, s, ["siktir"], tmp_path / "a.srt")
     assert _srt(out) == [("00:00:00,500 --> 00:00:00,900", "merhaba"),
@@ -186,8 +187,8 @@ def test_altyazi_srt_tek_iz(tmp_path):
     from tools.ortak import Kelime, json_yaz
     from tools.resolve import altyazi_srt
     s = _seans(tmp_path)
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [Kelime("oyun", 1.0, 1.2, 0)])
-    json_yaz(s / "analiz" / "a.iz1.kelimeler.json", [Kelime("mikrofon", 1.3, 1.6, 1)])
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("oyun", 1.0, 1.2, 0)])
+    json_yaz(s / Y.ARAC / "a.iz1.kelimeler.json", [Kelime("mikrofon", 1.3, 1.6, 1)])
     out = altyazi_srt([_p("a.mp4", 0.0, 2.0, altyazi=1)], s, None, tmp_path / "a.srt")
     assert [m for _, m in _srt(out)] == ["mikrofon"]
 
@@ -200,7 +201,7 @@ def paket_seans(tmp_path, ornek_video, monkeypatch, kanal_yolu):
     import tools.kurgu as kurgu
     from tools.ortak import FF, Kelime, json_yaz
     s = _seans(tmp_path)
-    ornek_video(sure=12, ad="a b.mp4", klasor=s / "kayitlar")
+    ornek_video(sure=12, ad="a b.mp4", klasor=s / Y.KAYIT)
     mimler, muzik = tmp_path / "mimler", tmp_path / "muzik"
     mimler.mkdir()
     muzik.mkdir()
@@ -208,7 +209,7 @@ def paket_seans(tmp_path, ornek_video, monkeypatch, kanal_yolu):
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=500:sample_rate=48000:d=3",
                     "-c:a", "pcm_s16le", str(muzik / "m.wav")], check=True)
     kanal_yolu(mimler=mimler, muzik=muzik)
-    json_yaz(s / "analiz" / "a b.iz0.kelimeler.json", [Kelime("kartoncu", 2.0, 2.4, 0)])
+    json_yaz(s / Y.ARAC / "a b.iz0.kelimeler.json", [Kelime("kartoncu", 2.0, 2.4, 0)])
     json_yaz(s / "kurgu.json", {
         "baslik": "Paket", "shorts": [], "baslik_karti": False,
         "derleme": [_p("a b.mp4", 1.0, 3.0, hizala=False), _p("a b.mp4", 6.0, 1.8)],
@@ -229,7 +230,7 @@ def test_paket_dosyalari_ve_referanslar(paket_seans):
 
     from tools.resolve import paket_uret
     out = paket_uret(paket_seans)
-    assert out == paket_seans / "resolve"
+    assert out == Y.resolve(paket_seans)
     for ad in ("zaman_cizelgesi.fcpxml", "muzik.wav", "altyazi.srt", "OKU.md", "ses/p000.wav", "ses/p001.wav"):
         assert (out / ad).is_file(), ad
     kok = ET.parse(out / "zaman_cizelgesi.fcpxml").getroot()
@@ -247,13 +248,13 @@ def test_paket_dosyalari_ve_referanslar(paket_seans):
 
 def test_paket_var_olani_ezmez(paket_seans):
     from tools.resolve import paket_uret
-    eski = paket_seans / "resolve"
+    eski = Y.resolve(paket_seans)
     eski.mkdir()
     (eski / "elle.txt").write_text("kullanıcının dosyası", encoding="utf-8")
     paket_uret(paket_seans)
-    kenar = list(paket_seans.glob("resolve_eski_*"))
+    kenar = list((Y.arac(paket_seans) / "yedek").glob("resolve_eski_*"))
     assert len(kenar) == 1 and (kenar[0] / "elle.txt").read_text("utf-8") == "kullanıcının dosyası"
-    assert (paket_seans / "resolve" / "zaman_cizelgesi.fcpxml").is_file()
+    assert (Y.resolve(paket_seans) / "zaman_cizelgesi.fcpxml").is_file()
 
 
 def test_paket_agir_cekim_reddedilir(paket_seans):
@@ -266,7 +267,7 @@ def test_paket_agir_cekim_reddedilir(paket_seans):
     json_yaz(paket_seans / "kurgu.json", plan)
     with pytest.raises(ValueError, match="ağır çekim"):
         paket_uret(paket_seans)
-    assert not (paket_seans / "resolve").exists()
+    assert not (Y.resolve(paket_seans)).exists()
 
 
 @pytest.mark.gpu

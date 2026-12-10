@@ -1,7 +1,8 @@
 """Kurgu planından (seans/kurgu.json) geniş derleme, 1080p hafif sürüm ve takipli dikey Shorts üretir.
 
 Kullanım: python -m tools.kurgu <seans> [--sansursuz] [--sadece derleme|shorts]
-Çıktı: cikti/<baslik>.mp4, cikti/<baslik>_1080p.mp4, cikti/short_<ad>.mp4 (sansürsüzde _sansursuz eki)
+Çıktı: 3 - Yükle/Uzun video/<baslik>.mp4 (+ _1080p), 3 - Yükle/Shorts/<ad>/<ad>.mp4 (sansürsüzde _sansursuz eki);
+taslak Shorts ve önizleme 2 - Seçim/ altında (düzen: tools/yollar.py)
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools import yollar as Y
 from tools.altyazi import ass_yaz
 from tools.stil import stil_aktif, stil_fontu, ust_yazi_png, ust_yazi_satir_sayisi
 from tools.kirpma import fragman_sec, olu_kirp
@@ -103,7 +105,7 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
         for p in parcalar:
             if p["sure"] <= 0:
                 raise ValueError(f"Parça süresi pozitif olmalı: {p}")
-            video = seans / "kayitlar" / p["video"]
+            video = Y.kayitlar(seans) / p["video"]
             if not video.exists():
                 raise FileNotFoundError(f"Video yok: {video}")
             if p.get("mim") and not (kanal().mimler / p["mim"]).exists():
@@ -185,9 +187,9 @@ def _temizle(kelimeler: list[Kelime]) -> list[Kelime]:
 
 
 def _kelimeler(seans: Path, stem: str, iz: int) -> list[Kelime]:
-    p = seans / "analiz" / f"{stem}.iz{iz}.kelimeler.json"
+    p = Y.arac(seans) / f"{stem}.iz{iz}.kelimeler.json"
     kel = [Kelime(**d) for d in json_oku(p)] if p.exists() else []
-    duz = seans / "duzeltme.json"  # elle altyazı düzeltmeleri: [{"iz", "bas", "son", "metin", "video"?}]
+    duz = Y.arac(seans) / "duzeltme.json"  # elle altyazı düzeltmeleri: [{"iz", "bas", "son", "metin", "video"?}]
     if kel and duz.exists():
         kel = _duzelt(kel, [d for d in json_oku(duz) if d["iz"] == iz and d.get("video", stem) == stem])
     return _temizle(kel)
@@ -226,7 +228,7 @@ def ses_parca_uret(parca: dict, seans: Path, hedef: Path, sozluk: list[str] | No
     if parca.get("yavas"):
         raise ValueError(f"Ağır çekimli parçanın ayrı sesi üretilmez: {parca}")
     seans = Path(seans)
-    kaynak = seans / "kayitlar" / parca["video"]
+    kaynak = Y.kayitlar(seans) / parca["video"]
     bilgi = incele(kaynak)
     bas, sure = float(parca["bas"]), float(parca["sure"])
     a0 = max(bas - tutamac, 0.0)
@@ -248,7 +250,7 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
     """Tek parçayı 60 fps'e, hedef çözünürlüğe (`boyut`; yoksa DIKEY/GENIS), alt yazı/bip/ses karışımıyla kodlar.
     Dikeyde `duzen`: kes/sigdir ffmpeg filtresiyle, takip YOLO takibi + numpy kadrajıyla."""
     seans, gecici = Path(seans), Path(gecici)
-    kaynak = seans / "kayitlar" / parca["video"]
+    kaynak = Y.kayitlar(seans) / parca["video"]
     bilgi = incele(kaynak)
     bas, sure, yavas = float(parca["bas"]), float(parca["sure"]), bool(parca.get("yavas"))
     ad = Path(hedef).stem
@@ -414,7 +416,7 @@ def _konusma_zamani(seans: Path, parcalar: list[dict]) -> list[tuple[float, floa
     """Birleşik videonun zaman çizgisinde konuşulan aralıklar (müziği kısmak için), yakınlar birleşik."""
     t0, aralik = 0.0, []
     for p in parcalar:
-        kaynak = Path(seans) / "kayitlar" / p["video"]
+        kaynak = Y.kayitlar(Path(seans)) / p["video"]
         kel = _kelimeler(seans, kaynak.stem, 0) + (_kelimeler(seans, kaynak.stem, 1)
                                                    if mikrofon_var(incele(kaynak)) else [])
         aralik += [(t0 + a, t0 + b) for a, b in _goreli(kel, float(p["bas"]), float(p["sure"]))]
@@ -737,7 +739,7 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
     sozluk = None if sansursuz else sozluk_oku()
     ek = "_sansursuz" if sansursuz else ""
     ad = _dosya_adi(plan["baslik"])
-    hedef = seans / "cikti"
+    hedef = Y.secim(seans)  # önizleme ve taslaklar; son çıktılar Y.yukle altında
     hedef.mkdir(parents=True, exist_ok=True)
     sonuc: list[Path] = []
     with tempfile.TemporaryDirectory(prefix="carx_kurgu_") as g:
@@ -761,22 +763,28 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                                          None, gecici, KARARMA_DERLEME, plan.get("muzik"), kat, boyut, vkod,
                                          giris=giris, bitis=bitis))
             else:
-                genis = _bolum_uret(parcalar, seans, hedef / f"{ad}{ek}.mp4", False, sozluk,
+                uzun = Y.uzun(seans)
+                uzun.mkdir(parents=True, exist_ok=True)
+                genis = _bolum_uret(parcalar, seans, uzun / f"{ad}{ek}.mp4", False, sozluk,
                                     baslik, None, gecici, KARARMA_DERLEME, plan.get("muzik"), kat,
                                     giris=giris, bitis=bitis)
-                hafif = hedef / f"{ad}{ek}_1080p.mp4"
+                hafif = uzun / f"{ad}{ek}_1080p.mp4"
                 _ff(["-i", genis, "-vf", "scale=1920:1080", *kodlayici("hafif"), hafif])
                 sonuc += [genis, hafif]
         if sadece in (None, "shorts") and plan.get("shorts"):
             takipli = any(s.get("duzen", "kes") == "takip" for s in plan["shorts"])
             model = model_yukle() if takipli else None  # YOLO yalnız takip düzeni için
             boyut = TASLAK_BOYUT if taslak else DIKEY
-            klasor = hedef / "taslak" if taslak else hedef
-            klasor.mkdir(exist_ok=True)
+            if taslak:
+                Y.taslak(seans).mkdir(parents=True, exist_ok=True)
             tkod = kodlayici("taslak")
             vkod = tkod[:tkod.index("-c:a")] if taslak else None
             for i, s in enumerate(plan["shorts"]):
-                out = klasor / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
+                if taslak:
+                    out = Y.taslak(seans) / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
+                else:
+                    out = Y.short(seans, s["ad"]) / f"{_dosya_adi(s['ad'])}{ek}.mp4"
+                    out.parent.mkdir(parents=True, exist_ok=True)
                 muzik = s.get("muzik", plan.get("muzik"))  # Short'un kendi müziği planınkini ezer
                 parcalar = s["parcalar"]
                 if s.get("fragman", False) and (f := fragman_sec(parcalar, seans)):  # kanca ilk karede olaydır

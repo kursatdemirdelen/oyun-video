@@ -3,6 +3,7 @@ import pytest
 from tools.adaylar import (adaylari_bul, drift_adaylari, konusma_adaylari, menu_filtresi,
                            onizleme_uret, temas_adaylari)
 from tools.ortak import Aday, Kelime, json_oku, json_yaz
+from tools import yollar as Y
 
 
 def _oz(n=60, mik=True, video="v.mp4"):
@@ -56,20 +57,20 @@ def test_mikrofonsuz_konusma():
 
 def test_adaylar_md_bicimi(tmp_path, ornek_video):
     seans = tmp_path / "seans"
-    v = ornek_video(sure=12, iz=2, ad="CarX ş.mp4", klasor=seans / "kayitlar")
-    json_yaz(seans / "analiz" / f"{v.stem}.ozellik.json", _oz(n=24, video=v.name))
-    json_yaz(seans / "analiz" / f"{v.stem}.arac.json", {"adim": 1.0, "guven": [0.9] * 12})
-    json_yaz(seans / "analiz" / f"{v.stem}.iz0.kelimeler.json", _kelimeler(1, 8, 0))
-    json_yaz(seans / "analiz" / f"{v.stem}.iz1.kelimeler.json", _kelimeler(2, 7, 1))
+    v = ornek_video(sure=12, iz=2, ad="CarX ş.mp4", klasor=seans / Y.KAYIT)
+    json_yaz(seans / Y.ARAC / f"{v.stem}.ozellik.json", _oz(n=24, video=v.name))
+    json_yaz(seans / Y.ARAC / f"{v.stem}.arac.json", {"adim": 1.0, "guven": [0.9] * 12})
+    json_yaz(seans / Y.ARAC / f"{v.stem}.iz0.kelimeler.json", _kelimeler(1, 8, 0))
+    json_yaz(seans / Y.ARAC / f"{v.stem}.iz1.kelimeler.json", _kelimeler(2, 7, 1))
     adaylar = adaylari_bul(seans)
     assert any(a.tur == "konusma" for a in adaylar)
-    assert json_oku(seans / "onizleme" / "adaylar.json")
+    assert json_oku(seans / Y.SECIM / "adaylar.json")
     konusma = [a for a in adaylar if a.tur == "konusma"][:1]
     md = onizleme_uret(seans, konusma)
     metin = md.read_text(encoding="utf-8")
     assert "| 1 | konuşma |" in metin and "söz" in metin
-    assert (seans / "onizleme" / "01_konusma.mp4").exists()
-    assert (seans / "onizleme" / "01_konusma.jpg").exists()
+    assert (seans / Y.SECIM / "01_konusma.mp4").exists()
+    assert (seans / Y.SECIM / "01_konusma.jpg").exists()
 
 
 def test_aday_adlari(kanal_degistir):

@@ -5,6 +5,7 @@ import pytest
 from tools import tetik
 from tools.ortak import Kelime, json_yaz
 from tools.tetik import eslesen, katmanlar_kur
+from tools import yollar as Y
 
 VIDEO = "kayit.mp4"
 SAYAC = {"ad": "e46", "tur": "sayac", "kaliplar": ["e46", "e 46"], "izler": [0], "gorsel": "e46.jpg",
@@ -19,9 +20,9 @@ def _k(metin, bas, iz=0):
 
 def _seans(tmp_path, iz0=(), iz1=()):
     s = tmp_path / "seans"
-    (s / "analiz").mkdir(parents=True)
+    (s / Y.ARAC).mkdir(parents=True)
     for iz, kel in ((0, iz0), (1, iz1)):
-        json_yaz(s / "analiz" / f"kayit.iz{iz}.kelimeler.json", list(kel))
+        json_yaz(s / Y.ARAC / f"kayit.iz{iz}.kelimeler.json", list(kel))
     return s
 
 

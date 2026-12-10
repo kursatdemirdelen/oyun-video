@@ -23,6 +23,7 @@ import subprocess
 from functools import lru_cache
 from pathlib import Path
 
+from tools import yollar as Y
 from tools.ortak import FF, Kelime
 
 TURLER = ("ses", "zoom", "gorsel", "tekrar")
@@ -138,7 +139,7 @@ def ses_bilgisi(e: dict) -> dict:
 def efektleri_dogrula(efektler: list, seans: Path) -> None:
     """Efekt listesini doğrular; hatada alanı söyleyen EfektHatasi."""
     from tools.kanal import kanal
-    kayitlar = {p.name for p in (Path(seans) / "kayitlar").glob("*")}
+    kayitlar = {p.name for p in (Y.kayitlar(Path(seans))).glob("*")}
     if not isinstance(efektler, list):
         raise EfektHatasi("'efektler' liste olmalı")
     for i, e in enumerate(efektler):
@@ -256,7 +257,7 @@ def tekrar_bul(kelimeler: list[Kelime], en_az: int = TEKRAR_EN_AZ, aralik: float
 
 def _kayit_kelimeleri(seans: Path, video: str) -> list[Kelime]:
     from tools.ortak import json_oku
-    a = Path(seans) / "analiz"
+    a = Y.arac(Path(seans))
     kel: list[Kelime] = []
     for iz in (0, 1):
         p = a / f"{Path(video).stem}.iz{iz}.kelimeler.json"
@@ -635,6 +636,6 @@ if __name__ == "__main__":
     if len(sys.argv) < 3 or sys.argv[1] != "tekrarlar":
         sys.exit("Kullanım: python -m tools.efekt tekrarlar <seans>")
     s = Path(sys.argv[2])
-    for v in videolar(s / "kayitlar"):
+    for v in videolar(Y.kayitlar(s)):
         for d in tekrar_bul(_kayit_kelimeleri(s, v.name)):
             print(f"{v.name} | {_dk(d['anlar'][0])} | {d['kelime']} ×{len(d['anlar'])} | zaman={d['anlar'][0]}")

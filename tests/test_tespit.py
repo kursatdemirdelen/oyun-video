@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from tools.tespit import dolgu_araliklari, merkez_yolu, oyuncu_izi_sec
+from tools import yollar as Y
 
 W, H = 960, 507
 
@@ -142,10 +143,10 @@ def test_hareket_takibi_model_yuklemez(tmp_path, ornek_video, kanal_degistir, mo
     kanal_degistir(oyun={"takip": "hareket"})
     monkeypatch.setattr(tespit, "model_yukle", lambda: (_ for _ in ()).throw(AssertionError("model yüklendi")))
     s = tmp_path / "s"
-    (s / "analiz").mkdir(parents=True)
-    ornek_video(sure=1, ad="a.mp4", klasor=s / "kayitlar")
+    (s / Y.ARAC).mkdir(parents=True)
+    ornek_video(sure=1, ad="a.mp4", klasor=s / Y.KAYIT)
     tespit.tespit_et(s)
-    assert not list((s / "analiz").glob("*.arac.json"))
+    assert not list((s / Y.ARAC).glob("*.arac.json"))
 
 
 def test_hareket_dikey_merkez_kadraj(tmp_path):

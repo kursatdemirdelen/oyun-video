@@ -16,6 +16,7 @@ from urllib.parse import quote
 import numpy as np
 from PIL import Image
 
+from tools import yollar as Y
 from tools.ortak import Kelime, incele, json_oku
 from tools.sansur import sansurlenecek, sozluk_oku, yildizla
 from tools.transkript import srt_yaz
@@ -219,7 +220,7 @@ OKU = """# {baslik}: DaVinci Resolve paketi
 - Kayıt kopyalanmadı; orijinal dosyadan okunur. Kayıt taşınırsa Media Pool'da **Relink**.
 - Önizlemedeki açılış (0.5 sn) ve kapanış (0.8 sn) kararması burada yok; istersen başa/sona **Dip to Color** ekle.
 - Yakınlaşma (zoom) efektleri pakete girmez: önizlemede görülen yerlere Inspector › Zoom ile anahtar kare ekle.
-- Paketi yeniden üretmek mevcut klasörü silmez, `resolve_eski_<zaman>` olarak kenara alır.
+- Paketi yeniden üretmek mevcut klasörü silmez, `.arac/yedek/resolve_eski_<zaman>` olarak kenara alır.
 
 ## Render
 
@@ -230,7 +231,7 @@ OKU = """# {baslik}: DaVinci Resolve paketi
 def paket_uret(seans: Path, sansursuz: bool = False, kirp: float | None = None) -> Path:
     """`kurgu.json` derlemesinden `<seans>/resolve/` paketini üretir: zaman_cizelgesi.fcpxml, ses/pNNN.wav,
     muzik.wav, gorsel/*.png, altyazi.srt, OKU.md. Zamanlama önizlemeyle birebir (aynı beat_hizala ve katmanlar).
-    Var olan paket `resolve_eski_<zaman>/` olarak kenara alınır."""
+    Var olan paket `.arac/yedek/resolve_eski_<zaman>/` olarak kenara alınır."""
     import tools.kurgu as kurgu
     from tools import efekt
     from tools.kurgu import (GENIS, _katmanlar, _video_kodla, muzik_araliklari, muzik_wav_uret,
@@ -254,13 +255,15 @@ def paket_uret(seans: Path, sansursuz: bool = False, kirp: float | None = None) 
     muzik = plan.get("muzik")
     sozluk = None if sansursuz else sozluk_oku()
 
-    hedef = seans / "resolve"
+    hedef = Y.resolve(seans)
     if hedef.exists():
-        hedef.rename(seans / f"resolve_eski_{datetime.now():%Y%m%d_%H%M%S}")
+        eski = Y.arac(seans) / "yedek" / f"resolve_eski_{datetime.now():%Y%m%d_%H%M%S}"
+        eski.parent.mkdir(parents=True, exist_ok=True)
+        hedef.rename(eski)
     cizelge = []
     for i, p in enumerate(parcalar):
         ses = ses_parca_uret(p, seans, hedef / "ses" / f"p{i:03d}.wav", sozluk)
-        cizelge.append({**p, **ses, "video": seans / "kayitlar" / p["video"]})
+        cizelge.append({**p, **ses, "video": Y.kayitlar(seans) / p["video"]})
     ref = _ort_db([(p["ses"], p["ses_bas"], p["sure"]) for p in cizelge]) if muzik else None
     gsn = 0.0  # kanal girişi/bitişi: derlemeyle aynı klipler, kayıt kırpması uygulanmaz
     if plan.get("giris", kurgu.MARKA_VARSAYILAN):

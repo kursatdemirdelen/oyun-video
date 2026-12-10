@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools import yollar as Y
 from tools.ortak import FF, Aday, Kelime, json_oku, json_yaz, videolar
 
 TURLER = ("drift", "temas", "konusma", "sinematik")
@@ -137,10 +138,10 @@ def adaylari_bul(seans: Path, sadece: set[str] | None = None) -> list[Aday]:
     """Kayıtların aday listesi; `sadece` verilirse yalnız bu adlı kayıtlar (konuşma bölümlerinin yedeği)."""
     seans = Path(seans)
     tum: list[Aday] = []
-    for v in videolar(seans / "kayitlar"):
+    for v in videolar(Y.kayitlar(seans)):
         if sadece is not None and v.name not in sadece:
             continue
-        a = seans / "analiz"
+        a = Y.arac(seans)
         oz = json_oku(a / f"{v.stem}.ozellik.json")
         arac_yol = a / f"{v.stem}.arac.json"
         arac = json_oku(arac_yol)["guven"] if arac_yol.exists() else []
@@ -153,7 +154,7 @@ def adaylari_bul(seans: Path, sadece: set[str] | None = None) -> list[Aday]:
                    + sinematik_adaylari(oz, arac))
         tum += menu_filtresi(adaylar, arac)
     tum.sort(key=lambda x: (TURLER.index(x.tur), -x.puan))
-    json_yaz(seans / "onizleme" / "adaylar.json", tum)
+    json_yaz(Y.secim(seans) / "adaylar.json", tum)
     return tum
 
 
@@ -173,13 +174,13 @@ def onizleme_kare_ve_klip(kaynak: Path, bas: float, sure: float, hedef: Path, ad
 
 def onizleme_uret(seans: Path, adaylar: list[Aday]) -> Path:
     seans = Path(seans)
-    hedef = seans / "onizleme"
+    hedef = Y.secim(seans)
     hedef.mkdir(parents=True, exist_ok=True)
     from tools.kanal import seans_oyunu
     k = seans_oyunu(seans).ust_kirp
     satirlar = ["| No | Tür | Kaynak | Saniye | Süre | Metin |", "|---|---|---|---|---|---|"]
     for no, a in enumerate(adaylar, 1):
-        onizleme_kare_ve_klip(seans / "kayitlar" / a.video, a.bas, a.sure, hedef, f"{no:02d}_{a.tur}", k)
+        onizleme_kare_ve_klip(Y.kayitlar(seans) / a.video, a.bas, a.sure, hedef, f"{no:02d}_{a.tur}", k)
         metin = a.metin.replace("|", "/")
         satirlar.append(f"| {no} | {tur_adi(a.tur, seans)} | {a.video} | {a.bas:.1f} | {a.sure:g} | {metin} |")
     md = hedef / "adaylar.md"

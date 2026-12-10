@@ -2,6 +2,7 @@ import pytest
 
 from tools import akis
 from tools.ortak import json_oku
+from tools import yollar as Y
 
 
 @pytest.fixture
@@ -10,7 +11,7 @@ def sahte(monkeypatch, tmp_path):
 
     def seans_olustur(ad, kaynak, steam=None, kok=None, **_):
         s = tmp_path / "seanslar" / f"2026-12-09_{ad}"
-        (s / "kayitlar").mkdir(parents=True)
+        (s / Y.KAYIT).mkdir(parents=True)
         cagri.append(("seans", ad))
         return s
 
@@ -25,14 +26,14 @@ def sahte(monkeypatch, tmp_path):
 def test_hazirla_yeni_seans_adimlari_sirayla_ve_sureleri_yazar(sahte, tmp_path):
     s = akis.hazirla("e36", kaynak=tmp_path / "nvidia")
     assert [c[0] for c in sahte] == ["seans", "transkript", "analiz", "tespit", "adaylar"]
-    sureler = json_oku(s / "sureler.json")
+    sureler = json_oku(Y.arac(s) / "sureler.json")
     assert [d["adim"] for d in sureler] == ["seans", "transkript", "analiz", "tespit", "adaylar"]
     assert all(d["sn"] >= 0 for d in sureler)
 
 
 def test_hazirla_var_olan_seansta_tasima_atlanir(sahte, tmp_path):
     s = tmp_path / "seanslar" / "2026-12-01_eski"
-    (s / "kayitlar").mkdir(parents=True)
+    (s / Y.KAYIT).mkdir(parents=True)
     akis.hazirla(str(s))
     assert [c[0] for c in sahte] == ["transkript", "analiz", "tespit", "adaylar"]
 
@@ -43,10 +44,10 @@ def test_hazirla_hata_veren_adimda_durur_bitenleri_kaydeder(sahte, monkeypatch, 
 
     monkeypatch.setattr(akis, "HAZIRLA", [("transkript", lambda s: None), ("tespit", bozuk), ("adaylar", lambda s: None)])
     s = tmp_path / "seanslar" / "x"
-    (s / "kayitlar").mkdir(parents=True)
+    (s / Y.KAYIT).mkdir(parents=True)
     with pytest.raises(RuntimeError, match="tespit"):
         akis.hazirla(str(s))
-    assert [d["adim"] for d in json_oku(s / "sureler.json")] == ["transkript"]
+    assert [d["adim"] for d in json_oku(Y.arac(s) / "sureler.json")] == ["transkript"]
 
 
 def test_uret_derleme_shorts_ve_resolve(monkeypatch, tmp_path):
@@ -84,7 +85,7 @@ def test_hazirla_oyun_klasoru_yoksa_hata(sahte):
 
 def _yeni(tmp_path, ad):
     s = tmp_path / "seanslar" / f"2026-12-09_{ad}"
-    (s / "kayitlar").mkdir(parents=True)
+    (s / Y.KAYIT).mkdir(parents=True)
     return s
 
 

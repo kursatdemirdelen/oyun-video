@@ -3,6 +3,7 @@ import json
 import pytest
 
 from tools.kanal import KanalHatasi, kanal, kanal_oku, seans_oyunu
+from tools import yollar as Y
 
 
 def _yaz(klasor, veri):
@@ -99,8 +100,8 @@ def test_seans_oyunu_dosyadan(tmp_path, monkeypatch):
     monkeypatch.setenv("OYUN_VIDEO_KANAL", str(klasor))
     kanal.cache_clear()
     s = tmp_path / "s"
-    s.mkdir()
-    (s / "seans.json").write_text('{"oyun": "h"}', encoding="utf-8")
+    Y.arac(s).mkdir(parents=True)
+    (Y.arac(s) / "seans.json").write_text('{"oyun": "h"}', encoding="utf-8")
     assert seans_oyunu(s).ad == "H"
 
 

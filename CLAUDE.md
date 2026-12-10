@@ -16,7 +16,7 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
 - **Rutin seans işinde** (hazırla, altyazı uygula, yeniden üret) soru sorma; sonucu bildir. Kurguya hangi anların
   gireceği, başlık ve müzik kullanıcının kararıdır.
 - **Token:** görselleri gereksiz okuma (her görsel ~1.5k token); uzun komut çıktısını dosyaya yaz, kuyruğunu oku.
-  Videoyu Claude izlemez: kullanıcı `onizleme/adaylar.md` ve önizleme videolarından seçer.
+  Videoyu Claude izlemez: kullanıcı `2 - Seçim/adaylar.md` ve önizleme videolarından seçer.
 - **Uzun işler** (transkript, render) arka planda çalışır; bitişte haber gelir, araya yoklama yok.
 - **İndirme:** model ya da başka bir dosya indirmeden önce adını ve boyutunu söyleyip kullanıcıdan onay al.
 - **YouTube'a yükleme ve kanal ayarları** kullanıcının işidir.
@@ -26,15 +26,16 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
 - `tools/kanal.py`: kanal klasörü (`yerel.json` ya da `OYUN_VIDEO_KANAL`) ve `kanal.json` okuma, doğrulama;
   `kanal()`, `oyun(ad)`, `seans_oyunu(seans)`. Modüller ayarı çağrı anında buradan okur.
 - `tools/akis.py`: tek komutluk akış. `hazirla` (seans → transkript → analiz → tespit → adaylar) ve `uret`
-  (derleme + Shorts + Resolve paketi + yayın paketi). Adım süreleri seansın `sureler.json`'una yazılır.
+  (derleme + Shorts + Resolve paketi + yayın paketi). Adım süreleri seansın `.arac/sureler.json`'una yazılır.
 - `tools/kirpma.py` (durgun kenar kırpma, Shorts fragmanı), `tools/marka_video.py` (kanal girişi/bitişi),
-  `tools/yayin.py` (video/Short kapakları, `yayin_taslak.md`). Derleme zamanlaması tek yerde:
+  `tools/yayin.py` (video/Short kapakları, `3 - Yükle/yayın metinleri.md`). Derleme zamanlaması tek yerde:
   `kurgu.derleme_parcalari`.
 - `tools/altyazi_duzelt.py`: Shorts altyazısını düzenlenebilir metne döker (`disa`) ve düzeltmeleri
-  `duzeltme.json`'a işler (`ice`).
+  `.arac/duzeltme.json`'a işler (`ice`).
 - `tools/ortak.py`: `kodlayici(tur)`, `nvenc_var()`, `cuda_var()`; NVIDIA yoksa CPU yolu.
-- Kanal klasörü (repo dışında): `kanal.json`, `seanslar/<tarih>_<ad>/` (kayitlar, ekran, analiz, onizleme, cikti,
-  resolve; `kurgu.json` kurgu planıdır, örnek `docs/kurgu-ornegi.json`), `muzik/`, `mimler/`, `sozluk/sansur.txt`,
+- Kanal klasörü (repo dışında): `kanal.json`, `seanslar/<tarih>_<ad>/` (`1 - Kayıtlar`, `2 - Seçim`, `3 - Yükle`,
+  `4 - Resolve`, gizli `.arac/`; düzen `tools/yollar.py`, eski seans `python -m tools.yollar tasi <seans>`;
+  `kurgu.json` kurgu planıdır, örnek `docs/kurgu-ornegi.json`), `muzik/`, `mimler/`, `sozluk/sansur.txt`,
   `gorseller/`.
 - `ornek/kanal/`: yeni kanal için şablon (`kanal-kur` kopyalar).
 

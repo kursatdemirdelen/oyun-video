@@ -1,17 +1,18 @@
 import pytest
 
 from tools.ortak import json_yaz
+from tools import yollar as Y
 
 
 def _seans(tmp_path, motion, kelimeler=(), loud=None, stem="v"):
     """motion/loud: 0.5 sn'lik pencereler. kelimeler: [(iz, bas, son)]"""
     s = tmp_path / "s"
-    (s / "analiz").mkdir(parents=True)
-    json_yaz(s / "analiz" / f"{stem}.ozellik.json",
+    (s / Y.ARAC).mkdir(parents=True)
+    json_yaz(s / Y.ARAC / f"{stem}.ozellik.json",
              {"video": f"{stem}.mp4", "adim": 0.5, "loud": loud or [-40.0] * len(motion), "hi": [0.0] * len(motion),
               "motion": motion, "mik_loud": None})
     for iz in (0, 1):
-        json_yaz(s / "analiz" / f"{stem}.iz{iz}.kelimeler.json",
+        json_yaz(s / Y.ARAC / f"{stem}.iz{iz}.kelimeler.json",
                  [{"metin": "söz", "bas": b, "son": e, "iz": i} for i, b, e in kelimeler if i == iz])
     return s
 
@@ -49,7 +50,7 @@ def test_konusma_once_0_3_sn_pay_kalir(tmp_path):
 def test_ozellik_yoksa_ve_kapaliyken_degismez(tmp_path):
     from tools.kirpma import olu_kirp
     s = tmp_path / "bos"
-    (s / "analiz").mkdir(parents=True)
+    (s / Y.ARAC).mkdir(parents=True)
     assert olu_kirp([_p(2.0, 16.0)], s) == [_p(2.0, 16.0)]
 
 
@@ -84,5 +85,5 @@ def test_fragman_parca_icinde_kalir(tmp_path):
 def test_fragman_veri_yoksa_none(tmp_path):
     from tools.kirpma import fragman_sec
     s = tmp_path / "bos"
-    (s / "analiz").mkdir(parents=True)
+    (s / Y.ARAC).mkdir(parents=True)
     assert fragman_sec([_p(0.0, 6.0)], s) is None

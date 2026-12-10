@@ -2,6 +2,7 @@ import numpy as np
 
 from tools.analiz import analiz_et, hareket, ses_ozellikleri
 from tools.ortak import json_oku
+from tools import yollar as Y
 
 
 def test_ses_sicramasi(ornek_video):
@@ -20,12 +21,12 @@ def test_hareket_ayrimi(ornek_video, sabit_video):
 
 def test_mikrofonsuz_kayit(tmp_path, ornek_video):
     seans = tmp_path / "seans"
-    (seans / "analiz").mkdir(parents=True)
-    ornek_video(sure=2, iz=1, ad="tek iz.mp4", klasor=seans / "kayitlar")
-    ornek_video(sure=2, iz=2, ad="iki iz.mp4", klasor=seans / "kayitlar")
+    (seans / Y.ARAC).mkdir(parents=True)
+    ornek_video(sure=2, iz=1, ad="tek iz.mp4", klasor=seans / Y.KAYIT)
+    ornek_video(sure=2, iz=2, ad="iki iz.mp4", klasor=seans / Y.KAYIT)
     analiz_et(seans)
-    tek = json_oku(seans / "analiz" / "tek iz.ozellik.json")
-    iki = json_oku(seans / "analiz" / "iki iz.ozellik.json")
+    tek = json_oku(seans / Y.ARAC / "tek iz.ozellik.json")
+    iki = json_oku(seans / Y.ARAC / "iki iz.ozellik.json")
     assert tek["mik_loud"] is None
     assert len(iki["mik_loud"]) == len(iki["loud"])
     assert tek["video"] == "tek iz.mp4"
