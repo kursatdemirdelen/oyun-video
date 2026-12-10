@@ -65,8 +65,10 @@ Bir örnek sohbet:
 | 💬 **Altyazı** | Kelime kelime vurgulanan altyazı, küfürlere otomatik bip |
 | 🔊 **Ses** | Mikrofon uğultusu temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
 | ✨ **Katmanlar** | Belirli kelimeler söylenince ekrana gelen görseller ve sayaçlar |
+| 🤡 **Komik editler** | Ses efekti ve mim sesleri, yakınlaşma, pop/kay/sars girişli görseller, tekrar edilen kelimeye büyüyen yazı, drift aralarında aksiyon müziği |
+| 🗣️ **Konuşma bölümleri** | Sohbetli uzun kayıtlar konulara bölünür; seçtiğin bölümlerden uzun video, aralarda kısa nefes anları, YouTube bölüm listesi |
 | 🖼️ **Yayın paketi** | Video ve Short kapakları, bölüm zamanlı açıklama taslağı, etiketler |
-| 🎞️ **Resolve paketi** | FCPXML zaman çizelgesi, parça sesleri, müzik, `.srt` altyazı, katman görselleri |
+| 🎞️ **Resolve paketi** | FCPXML zaman çizelgesi, parça sesleri, müzik, ses efektleri, `.srt` altyazı, katman görselleri |
 | 🎨 **Kanal görselleri** | Kanal kapağı, logo, profil resmi, filigran |
 
 Yarış ve araç oyunlarında araç takibi, karakterli oyunlarda kişi takibi, ikisi de yoksa hareket analizi kullanılır.
@@ -135,8 +137,10 @@ Claude Code'da şunları demen yeterli:
 <summary>⌨️ Komut satırından</summary>
 
 ```powershell
-.venv\Scripts\python -m tools.akis hazirla <ad> [--oyun <oyun>]   # kayıt → seans → aday önizlemeleri
+.venv\Scripts\python -m tools.akis hazirla <ad> [--oyun <oyun>]   # kayıt → seans → konuşma paragrafları / aday önizlemeleri
 # onizleme/adaylar.md'den anları seç, kurgu.json yaz (örnek: docs/kurgu-ornegi.json)
+.venv\Scripts\python -m tools.bolumler onizle <seans>             # bolumler.json'dan bölüm önizlemeleri
+.venv\Scripts\python -m tools.bolumler derleme <seans> 3 1 5      # seçilen bölümlerden uzun video planı
 .venv\Scripts\python -m tools.altyazi_duzelt disa <seans>          # altyazıyı düzenlenebilir metne dök
 .venv\Scripts\python -m tools.altyazi_duzelt ice <seans>           # düzeltmeleri işle
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad> --taslak  # tek Short, 540x960 hızlı taslak

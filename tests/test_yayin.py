@@ -139,3 +139,63 @@ def test_taslak_kapaklari_plandakiler(tmp_path, ornek_video):
         (s / "cikti" / ad).write_bytes(b"x")
     satir = next(x for x in taslak_yaz(s).read_text("utf-8").splitlines() if x.startswith("- Kapaklar:"))
     assert satir == "- Kapaklar: kapak_short_yeni.jpg"
+
+
+def _bolumlu(tmp_path, ornek_video, sureler, giris=True):
+    """sureler: bölüm süreleri; ilk ikisi arasında 3 sn nefes."""
+    parcalar, t, par, bol = [], 0.0, [], []
+    for i, sure in enumerate(sureler, 1):
+        if i == 2:
+            parcalar.append(_p(t, 3, altyazi=False))
+            t += 3
+        parcalar.append(_p(t, sure, altyazi=False, bolum=i))
+        par.append({"no": i, "video": "a.mp4", "bas": t + 0.3, "son": t + sure - 0.3, "satirlar": []})
+        bol.append({"no": i, "baslik": "ABC"[i - 1], "ozet": "", "paragraflar": [i, i]})
+        t += sure
+    s = _seans(tmp_path, ornek_video, {"giris": giris, "bitis": True, "olu_kirp": False, "derleme": parcalar})
+    json_yaz(s / "onizleme" / "paragraflar.json", par)
+    json_yaz(s / "onizleme" / "bolumler.json", bol)
+    json_yaz(s / "analiz" / "a.ozellik.json", {"video": "a.mp4", "adim": 0.5, "loud": [0.0] * 1000})
+    return s
+
+
+def test_youtube_bolumleri(tmp_path, ornek_video):
+    from tools.ortak import json_oku
+    from tools.yayin import taslak_yaz, youtube_bolumleri
+    s = _bolumlu(tmp_path, ornek_video, [60, 30, 45])
+    plan = json_oku(s / "kurgu.json")
+    assert youtube_bolumleri(plan, s) == ["00:00 A", "01:05 B", "01:35 C"]  # giriş ilk bölüme katılır
+    metin = taslak_yaz(s).read_text("utf-8")
+    assert "## YouTube bölümleri" in metin and "01:35 C" in metin
+
+
+def test_youtube_bolumleri_girissiz(tmp_path, ornek_video):
+    from tools.ortak import json_oku
+    from tools.yayin import youtube_bolumleri
+    s = _bolumlu(tmp_path, ornek_video, [60, 30, 45], giris=False)
+    assert youtube_bolumleri(json_oku(s / "kurgu.json"), s) == ["00:00 A", "01:03 B", "01:33 C"]
+
+
+@pytest.mark.parametrize("sureler", [[60, 30], [60, 8, 45]])
+def test_youtube_bolumleri_kurallar(tmp_path, ornek_video, sureler):
+    from tools.ortak import json_oku
+    from tools.yayin import taslak_yaz, youtube_bolumleri
+    s = _bolumlu(tmp_path, ornek_video, sureler)
+    assert youtube_bolumleri(json_oku(s / "kurgu.json"), s) == []
+    assert "## YouTube bölümleri" not in taslak_yaz(s).read_text("utf-8")
+
+
+def test_youtube_bolumleri_bolumsuz_plan(tmp_path, ornek_video):
+    from tools.yayin import youtube_bolumleri
+    s = _seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)]})
+    assert youtube_bolumleri({"derleme": [_p(0, 3)]}, s) == []
+
+
+def test_kapak_karesi_elle(tmp_path, ornek_video, monkeypatch):
+    import tools.yayin as yayin
+    kaynaklar = []
+    monkeypatch.setattr(yayin, "_arac_kutusu", lambda im, model, *a: (900, 600, 1700, 1100))
+    monkeypatch.setattr(yayin, "en_iyi", lambda a: kaynaklar.extend(x.kaynak for x in a) or a[0])
+    s = _seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)], "shorts": [], "kapak_kare": {"video": "a.mp4", "zaman": 4.0}})
+    yayin.kapak_uret(s, model=object())
+    assert kaynaklar and all(4.0 <= float(k.split("@")[1]) <= 4.5 for k in kaynaklar)

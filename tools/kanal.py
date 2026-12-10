@@ -34,6 +34,7 @@ class Oyun:
     aday_adlari: dict[str, str] = field(default_factory=dict)
     etiketler: list[str] = field(default_factory=list)
     hashtag: list[str] = field(default_factory=list)
+    terimler: list[str] = field(default_factory=list)  # transkripte ipucu (araç/parça adları vb.)
 
 
 @dataclass(frozen=True)
@@ -96,9 +97,13 @@ def _oyun(ad: str, v: dict) -> Oyun:
     steam = v.get("steam")
     if steam is not None and not (isinstance(steam, dict) and steam.get("kullanici") and steam.get("oyun")):
         raise KanalHatasi(f"kanal.json: 'oyunlar.{ad}.steam' {{\"kullanici\", \"oyun\"}} içermeli ya da null olmalı")
+    terimler = v.get("terimler", [])
+    if not (isinstance(terimler, list) and all(isinstance(t, str) and t.strip() for t in terimler)):
+        raise KanalHatasi(f"kanal.json: 'oyunlar.{ad}.terimler' boş olmayan metinlerden oluşan bir liste olmalı")
     return Oyun(ad=v["ad"], klasor=Path(v["klasor"]) if v.get("klasor") else None, steam=steam, takip=takip,
                 ust_kirp=int(v.get("ust_kirp", 0)), aday_adlari=dict(v.get("aday_adlari", {})),
-                etiketler=list(v.get("etiketler", [])), hashtag=list(v.get("hashtag", [])))
+                etiketler=list(v.get("etiketler", [])), hashtag=list(v.get("hashtag", [])),
+                terimler=[t.strip() for t in terimler])
 
 
 def kanal_oku(klasor: Path) -> Kanal:

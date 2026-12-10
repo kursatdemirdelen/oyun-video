@@ -18,10 +18,41 @@ Kanal kurulmamışsa (`KanalHatasi: Kanal kurulmamış`) önce `kanal-kur` skill
 ```
 
 `--oyun` yalnız kanalda birden çok oyun varsa ve kullanıcı varsayılan dışındakini oynadıysa (`kanal.json`'daki
-`oyunlar` anahtarı). Kayıtları seansa taşır; transkript, analiz, tespit ve aday önizlemelerini üretir.
-Yarıda kalırsa seans klasörüyle tekrar: `hazirla <seans klasörü>` (taşıma atlanır).
-Bitince kullanıcıya yalnız şunu söyle: kaç aday çıktı, `onizleme/adaylar.md` ve önizleme videolarından
-seçim yapması. Videoları/görselleri sen açma.
+`oyunlar` anahtarı). Kayıtları seansa taşır; transkript, analiz, tespit ve konuşma paragraflarını üretir.
+Yarıda kalırsa seans klasörüyle tekrar: `hazirla <seans klasörü>` (taşıma atlanır). Yalnız paragraf adımı:
+`.venv\Scripts\python -m tools.bolumler hazirla <seans>`.
+
+Sohbetli kayıtlar `onizleme/konusma.md`'ye (paragraflar) düşer; az konuşulan kayıtlar (< 20 kelime/dk) eski aday
+listesine (`onizleme/adaylar.md` + önizleme videoları). Oyun profilindeki `terimler` (araç, parça adları) Whisper'a
+ipucu olarak gider.
+
+## 1b. Konuşma bölümleri (sohbetli kayıtlar)
+
+`konusma.md`'yi oku; konu değişince paragrafları bölümlere ayır (genelde 1–3 dk). Konu dışı/istenmeyen laf ayrı
+bölüm olsun ki kullanıcı atabilsin (bölüm içinden kesim yok). `onizleme/bolumler.json` yaz:
+`[{"no": 1, "baslik": "Spoiler ve tampon", "ozet": "tek satır", "paragraflar": [3, 7]}]` (aralık kapsayıcı, tek
+kayıtta, çakışmasız; paragraf atlanabilir). Sonra:
+
+```powershell
+.venv\Scripts\python -m tools.bolumler onizle <seans>    # bolum_NN.jpg/.mp4 + bolumler.md; hata varsa düzelt
+```
+
+Kullanıcıya `onizleme/bolumler.md`'yi sun (toplam süreyi söyle, süre sınırı koyma); özetleri okur, yalnız
+kararsız kaldıklarını izler. Seçtiği bölümlerden uzun video (sıra kullanıcının; nefes parçaları ve bölüm içi 2 sn+
+sessizlik kısaltması otomatik):
+
+```powershell
+.venv\Scripts\python -m tools.bolumler derleme <seans> 3 1 5 [--sessiz-kalsin]
+```
+
+`kurgu.json`'da `derleme` yazılır, altyazı yok, `olu_kirp: false`; başlık, Short'lar, müzik korunur. Müziği seçerken
+sor: konuşmada kısılsın (varsayılan) mı, tamamen sussun mu (`"muzik": {..., "konusmada": "sus"}`; yalnız nefes ve
+giriş/bitişte duyulur; sakin müzik için). Yayın taslağına YouTube bölümleri bölüm başlıklarından otomatik girer.
+Üretimden sonra `.venv\Scripts\python -m tools.bolumler kesimler <seans>` → `cikti/kesimler.jpg` (her kesimin
+önce/sonra karesi; sıçrama kontrolü).
+
+Short'lar da bölümlerden: bölümün paragraflarından 10–30 sn'lik tek olaylı anı kelime zamanlarıyla seç
+(`analiz/*.kelimeler.json`), 2. adımdaki biçimle.
 
 ## 2. Short planı (kullanıcının seçimiyle)
 
@@ -36,6 +67,31 @@ Kullanıcı Short yapılacak adayları söyler. Her biri için öner, kullanıc�
 
 `onizleme/adaylar.json`'dan zamanları alıp `kurgu.json` yaz (biçim: `docs/kurgu-ornegi.json`; varsa önceki
 seansların `kurgu.json`'u). Short adları benzersiz olmalı.
+
+## 2b. Komik editler (efektler)
+
+Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sevilen/sevilmeyen editler). Öneri akışı:
+
+1. Short'a ve derlemeye giren anların kelimelerini (`analiz/*.kelimeler.json`) tara: yanlış söyleyiş, benzetme,
+   abartı, şaşırma, küfür, ani olay. Tekrar edilen kelimeler: `.venv\Scripts\python -m tools.efekt tekrarlar <seans>`.
+2. `onizleme/edit_listesi.md` yaz: an (kayıt · zaman), edit türü, görsel (konum, giriş, süre), ses (katalog adı),
+   nerede (D derleme, S Shorts). Görsel ve sesi kullanıcı sağlar (`mimler/`, `efektler/katalog.json`); eksikleri sor.
+3. Kullanıcı onaylayınca `kurgu.json`'a üst düzey `efektler` listesi (biçim: `docs/kurgu-ornegi.json`):
+   - `zaman` kaydın kendi saniyesidir; efekt, o an hangi parçaya düşerse orada (derleme ve Shorts) uygulanır.
+     `yalniz: "derleme" | "shorts"` sınırlar.
+   - `ses`: katalog adı; `bas`/`sure`/`seviye` katalogu ezer. Mim ve kısa müzik çalarken fon müziği, konuşmalı
+     mimde konuşma kısılır. `kapat: true`: ses küfrü kapatır (bip çalmaz, ses kelimeden 0,05 sn önce başlar).
+   - `zoom`: `sure` (0,8), `oran` (1,25). Altyazı büyümez.
+   - `gorsel`: `mimler/` dosyası; `konum` sag_alt, sol_alt, sag_ust, sol_ust, ust_orta, alt_orta, tam (tam: arka
+     plan kararır); `giris` pop, kay, sars, yok; `sure` (2). Dikeyde altyazı bandının üstünde durur.
+   - `tekrar`: `kelime`; her söyleyişte büyüyen, renk değiştiren yazı (öncekiler kalır).
+   - Parçaya özel müzik: parçada `"muzik": {"dosya", "bas"?, "seviye"?}` (kanal `muzik/`): o parça boyunca fon
+     susar. Drift aralarında aksiyon müziği için.
+4. Sıklık: Shorts'ta 30 sn'de 2–4 efekt, derlemede dakikada 1–2; aynı ses art arda olmaz (`uret` uyarır).
+5. Taslakta (`--short <ad> --taslak`) efekt anlarından kare çıkarıp kontrol et.
+
+Resolve paketinde ses efektleri ayrı iz (A3), görseller sabit kare (V3); zoom ve giriş canlandırmaları pakete
+girmez (OKU.md).
 
 ## 3. Altyazı düzeltme
 

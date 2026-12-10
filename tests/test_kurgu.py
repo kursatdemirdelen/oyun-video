@@ -664,7 +664,7 @@ def test_ses_normalle_hedef_lufs_ve_video_kopya(tmp_path):
 
 
 def test_mikrofon_ugultusu_suzulur(tmp_path):
-    from tools.kurgu import MIK_ARKA, ses_parca_uret
+    from tools.kurgu import MIK_SEVIYE, ses_parca_uret
     s = _seans(tmp_path)
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=320x240:r=30:d=4",
                     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-f", "lavfi",
@@ -673,7 +673,7 @@ def test_mikrofon_ugultusu_suzulur(tmp_path):
                     "-pix_fmt", "yuv420p", "-c:a", "aac", str(s / "kayitlar" / "u.mp4")], check=True)
     r = ses_parca_uret(_p("u.mp4", 1, 2), s, tmp_path / "u.wav", None, tutamac=0)
     rms = float(np.sqrt(np.mean(_ses(r["ses"]) ** 2))) / 32768
-    assert rms < 0.3 / np.sqrt(2) * MIK_ARKA * 0.3  # 40 Hz uğultu ≥10 dB bastırılır
+    assert rms < 0.3 / np.sqrt(2) * MIK_SEVIYE * 0.3  # 40 Hz uğultu ≥10 dB bastırılır
 
 
 @pytest.mark.gpu
@@ -902,3 +902,60 @@ def test_mikrofon_tizleri_kismaz():
     f, _ = _ses_filtresi(0, {0: [], 1: []}, 0.0, 5.0, True, None)
     mik = next(p for p in f if p.startswith("[0:a:1]"))
     assert "afftdn" not in mik and "highpass=f=80" in mik
+
+
+def test_mikrofon_sabit_seviyede():
+    """Mikrofon kelime kelime açılıp kısılmaz (uzun parçada ffmpeg ifade sınırını aşıyordu); sabit seviyede karışır."""
+    from tools.kurgu import MIK_SEVIYE, _ses_filtresi
+    kel = [Kelime("a", i * 0.4, i * 0.4 + 0.3, 1) for i in range(300)]
+    f, _ = _ses_filtresi(0, {0: [], 1: kel}, 0.0, 120.0, True, None)
+    mik = next(p for p in f if p.startswith("[0:a:1]"))
+    assert "between" not in mik and f"volume={MIK_SEVIYE}" in mik
+
+
+def test_uzun_muzik_kismasi_ffmpeg_kurulur():
+    from tools.kurgu import _kisma_ifadesi
+    ifade = _kisma_ifadesi([(i * 2.0, i * 2.0 + 1.0) for i in range(300)])
+    r = subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "anullsrc=d=1",
+                        "-af", f"volume='{ifade}':eval=frame", "-f", "null", "-"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-300:]
+
+
+def test_kisma_tam_susturur():
+    from tools.kurgu import _kisma_ifadesi
+    assert _kisma_ifadesi([(1.0, 2.0)], 1.0).startswith("1-1.0*")
+    assert _kisma_ifadesi([(1.0, 2.0)]).startswith("1-0.6*")  # eski planlar aynı
+
+
+def test_susma_araliklari_bolum_parcalari():
+    from tools.kurgu import _susma_araliklari
+    p = [{"video": "a", "bas": 0, "sure": 60, "bolum": 1}, {"video": "a", "bas": 70, "sure": 3},
+         {"video": "a", "bas": 80, "sure": 30, "bolum": 2}]
+    assert _susma_araliklari(p) == [(0.0, 60.0), (63.0, 93.0)]
+
+
+def test_muzik_araliklari_secimi(monkeypatch):
+    import tools.kurgu as kurgu
+    monkeypatch.setattr(kurgu, "_konusma_zamani", lambda s, p: [(5.0, 6.0)])
+    bolumlu = [{"video": "a", "bas": 0, "sure": 10, "bolum": 1}]
+    duz = [{"video": "a", "bas": 0, "sure": 10}]
+    assert kurgu.muzik_araliklari({"konusmada": "sus"}, Path("."), bolumlu) == ([(0.0, 10.0)], 1.0)
+    assert kurgu.muzik_araliklari({"konusmada": "sus"}, Path("."), duz) == ([(5.0, 6.0)], kurgu.MUZIK_KISMA)
+    assert kurgu.muzik_araliklari({}, Path("."), bolumlu) == ([(5.0, 6.0)], kurgu.MUZIK_KISMA)
+
+
+def test_uzun_muzik_kismasi_komut_satirina_sigar(kanal_klasoru, tmp_path):
+    """Uzun sohbet derlemesinde yüzlerce konuşma aralığı: filtre Windows komut satırı sınırını (32K) aşmamalı."""
+    from tools.kurgu import muzik_wav_uret
+    subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:sample_rate=48000:d=3",
+                    str(kanal_klasoru / "muzik" / "m.wav")], check=True)
+    konusma = [(i * 0.004, i * 0.004 + 0.002) for i in range(700)]
+    yol = muzik_wav_uret({"dosya": "m.wav"}, konusma, 3.0, -20.0, tmp_path / "muzik.wav")
+    assert yol.exists()
+
+
+def test_susma_araliklari_bitisikleri_birlestirir():
+    from tools.kurgu import _susma_araliklari
+    p = [{"video": "a", "bas": 0, "sure": 10, "bolum": 1}, {"video": "a", "bas": 12, "sure": 5, "bolum": 1},
+         {"video": "a", "bas": 20, "sure": 3}, {"video": "a", "bas": 30, "sure": 4, "bolum": 2}]
+    assert _susma_araliklari(p) == [(0.0, 15.0), (18.0, 22.0)]

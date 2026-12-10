@@ -21,13 +21,15 @@ from tools.stil import stil_aktif, stil_fontu, ust_yazi_png, ust_yazi_satir_sayi
 from tools.kirpma import fragman_sec, olu_kirp
 from tools.marka_video import bitis_uret, giris_uret
 from tools.katman import KUNYE_DIKEY_UST, yazi_png
-from tools.dikey import DUZENLER, SIGDIR_MERKEZ_ORAN, dikey_filtre, dikey_ham_uret, sigdir_alt_bosluk
+from tools.dikey import (BANTLI, DUZENLER, SIGDIR_MERKEZ_ORAN, bant_yuksekligi, dikey_filtre, dikey_ham_uret,
+                         sigdir_alt_bosluk)
 from tools.kanal import TAKIP_SINIFLARI, kanal, seans_oyunu
 from tools.ortak import (FF, FONT, Kelime, incele, kodlayici,
                          json_oku, mikrofon_var)
-from tools.sansur import bip_filtresi, sansurlenecek, sozluk_oku
+from tools.sansur import bip_filtresi, ifade_max, sansurlenecek, sozluk_oku
 from tools.tespit import model_yukle, takip_et
 from tools.tetik import katmanlar_kur
+from tools import efekt as ef
 
 GORSEL_UZANTI = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 MIM_GORSEL_SN = 1.5
@@ -38,7 +40,7 @@ MUZIK_GIRIS_SN, MUZIK_CIKIS_SN = 1.5, 2.5
 MUZIK_KISMA, MUZIK_GECIS_SN = 0.6, 0.35  # konuşmada müzik seviyesi ×(1−0.6); yumuşak geçiş süresi
 KUNYE_ARALIK = (3.2, 9.2)  # müzik künyesi: ilk parçada başlıktan sonra görünür (saniye)
 KARARMA_DERLEME = (0.5, 0.8)  # derlemede açılış kararmadan gelir, kapanış kararır (saniye)
-MIK_KONUSMA, MIK_ARKA = 1.585, 0.708  # +4 dB / −3 dB
+MIK_SEVIYE = 1.585  # +4 dB, sabit (kelime kelime aç/kıs uzun parçada ffmpeg ifade sınırını aşıyordu)
 GENIS, DIKEY, ONIZLEME = (2560, 1440), (1080, 1920), (1280, 720)
 TASLAK_BOYUT = (540, 960)  # Short taslağı: hızlı kontrol, cikti/taslak/
 UST_YAZI_PUNTO, UST_YAZI_MAKS_SATIR, UST_YAZI_GENISLIK = 104, 3, 0.86  # 1080 genişlikte; satır genişliği oranı
@@ -106,6 +108,10 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
                 raise FileNotFoundError(f"Video yok: {video}")
             if p.get("mim") and not (kanal().mimler / p["mim"]).exists():
                 raise FileNotFoundError(f"Mim yok: {kanal().mimler / p['mim']}")
+            if p.get("muzik"):
+                m = p["muzik"]["dosya"] if isinstance(p["muzik"], dict) else p["muzik"]
+                if not (kanal().muzik / m).exists():
+                    raise FileNotFoundError(f"Parça müziği yok: {kanal().muzik / m}")
     for muzik in [plan.get("muzik"), *(s.get("muzik") for s in plan.get("shorts", []))]:
         if muzik and not (kanal().muzik / muzik["dosya"]).exists():
             raise FileNotFoundError(f"Müzik yok: {kanal().muzik / muzik['dosya']}")
@@ -118,6 +124,8 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
             raise ValueError(f"ust_yazi {UST_YAZI_MAKS_SATIR} satıra sığmıyor (short {s['ad']}); kısalt")
         if s.get("duzen", "kes") not in DUZENLER:
             raise ValueError(f"Geçersiz duzen: {s['duzen']!r} (short {s['ad']}; geçerli: {', '.join(DUZENLER)})")
+    if plan.get("efektler"):
+        ef.efektleri_dogrula(plan["efektler"], seans)
 
 
 def short_suresi(short: dict) -> float:
@@ -141,6 +149,8 @@ def plan_uyarilari(plan: dict, seans: Path) -> list[str]:
         elif OLU_BOLGE[0] < sure <= OLU_BOLGE[1]:
             uyarilar.append(f"Short {s['ad']}: {sure:.1f} sn, {OLU_BOLGE[0]:.0f}–{OLU_BOLGE[1]:.0f} sn ölü bölge; "
                             f"{OLU_BOLGE[0]:.0f} sn altına kısalt ya da {OLU_BOLGE[1]:.0f} sn üstüne uzat")
+    for hedef in ("derleme", "shorts"):
+        uyarilar += [f"efekt ({hedef}): {u}" for u in ef.efekt_uyarilari(plan.get("efektler") or [], hedef)]
     return uyarilar
 
 
@@ -188,26 +198,23 @@ def _goreli(kelimeler: list[Kelime], bas: float, sure: float) -> list[tuple[floa
             for k in kelimeler if k.son > bas and k.bas < bas + sure]
 
 
-def _kosul(araliklar: list[tuple[float, float]]) -> str:
-    return "+".join(f"between(t,{a:g},{b:g})" for a, b in araliklar)
-
-
 MIK_TEMIZLE = "highpass=f=80"  # yalnız uğultu; afftdn (nf=-25) 1 kHz üstünü ~12 dB kısıp sesi boğuyordu
 
 
 def _ses_filtresi(ai: int, kel: dict[int, list[Kelime]], bas: float, sure: float, mik: bool,
-                  sozluk: list[str] | None) -> tuple[list[str], str]:
+                  sozluk: list[str] | None, kapat: list[tuple[float, float]] = ()) -> tuple[list[str], str]:
     """Sistem+Discord (iz0) ve mikrofon (iz1) karışımı: mikrofon konuşurken öne çıkar, küfürler bip'lenir.
     Zamanlar girdinin başına (kaynakta `bas`) göredir. Döner: (filtre parçaları, çıkış etiketi)."""
     stereo = "aresample=48000,aformat=channel_layouts=stereo"
     bip = {iz: ([] if sozluk is None else _goreli(sansurlenecek(kel[iz], sozluk), bas, sure)) for iz in (0, 1)}
-    f = [f"[{ai}:a:0]{stereo}[a0r]", bip_filtresi(bip[0], "[a0r]", "[a0]")]
+    kap = [(a - bas, b - bas) for a, b in kapat]  # ses efektinin kapattığı küfür: susar, bip çalmaz
+
+    def bipsiz(liste):
+        return [x for x in liste if any(x[0] < kb and x[1] > ka for ka, kb in kap)]
+    f = [f"[{ai}:a:0]{stereo}[a0r]", bip_filtresi(bip[0], "[a0r]", "[a0]", bipsiz(bip[0]))]
     if not mik:
         return f, "[a0]"
-    konusma = _kosul(_goreli(kel[1], bas, sure))
-    hacim = (f"volume=volume='if({konusma},{MIK_KONUSMA},{MIK_ARKA})':eval=frame" if konusma
-             else f"volume={MIK_ARKA}")
-    f += [f"[{ai}:a:1]{stereo},{MIK_TEMIZLE},{hacim}[a1r]", bip_filtresi(bip[1], "[a1r]", "[a1]"),
+    f += [f"[{ai}:a:1]{stereo},{MIK_TEMIZLE},volume={MIK_SEVIYE}[a1r]", bip_filtresi(bip[1], "[a1r]", "[a1]", bipsiz(bip[1])),
           "[a0][a1]amix=inputs=2:duration=first:normalize=0[am]"]
     return f, "[am]"
 
@@ -225,7 +232,8 @@ def ses_parca_uret(parca: dict, seans: Path, hedef: Path, sozluk: list[str] | No
     a0 = max(bas - tutamac, 0.0)
     uzunluk = round((min(bas + sure + tutamac, bilgi.sure) - a0) * 48000) / 48000
     kel = {iz: _kelimeler(seans, kaynak.stem, iz) for iz in (0, 1)}
-    f, ses = _ses_filtresi(0, kel, a0, uzunluk, mikrofon_var(bilgi), sozluk)
+    kapat = ef.kapat_araliklari(parca.get("efekt") or [], kel[0] + kel[1], bas)
+    f, ses = _ses_filtresi(0, kel, a0, uzunluk, mikrofon_var(bilgi), sozluk, kapat)
     hedef = Path(hedef)
     hedef.parent.mkdir(parents=True, exist_ok=True)
     _ff(["-ss", f"{a0:.4f}", "-t", f"{uzunluk:.4f}", "-i", kaynak, "-filter_complex", ";".join(f) + f";{ses}aresample=async=1:first_pts=0,apad[ao]",  # AAC ön dolgusu: baş sessizlikle
@@ -259,13 +267,19 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         f = [f"[0:v]scale={W}:{H},setsar=1[s]"]
     elif dikey:
         f = [dikey_filtre(duzen, oyun.ust_kirp, (W, H))]
-        if duzen == "sigdir":  # altyazı görüntünün üstünde kalsın (ASS ölçüsü her zaman 1080x1920)
-            alt_bosluk = sigdir_alt_bosluk((bilgi.genislik, bilgi.yukseklik), oyun.ust_kirp, DIKEY)
+        if duzen in BANTLI:  # altyazı görüntünün altındaki bantta (ASS ölçüsü her zaman 1080x1920)
+            alt_bosluk = sigdir_alt_bosluk((bilgi.genislik, bilgi.yukseklik), oyun.ust_kirp, DIKEY, duzen)
     else:
         k = oyun.ust_kirp
         f = [f"[0:v]fps=60,crop=iw:ih-{2 * k}:0:{k},scale={W}:{H},setsar=1[s]"]
     ai = 1 if takipli else 0
     son = "[s]"
+    efektler = parca.get("efekt") or []
+    if efektler:  # yakınlaşma altyazıdan önce: yazı büyümez (zaman girdi hızında)
+        kat = 2 if yavas else 1
+        zf, son = ef.zoom_filtresi([{**e, "t": e["t"] / kat} for e in efektler], sure, son, (W, H))
+        if zf:
+            f.append(zf)
     alt = parca.get("altyazi", True)  # True = iki iz, 0/1 = yalnız o iz, False/None = yok
     if alt is not False and alt is not None:
         izler = (0, 1) if alt is True else (int(alt),)
@@ -283,10 +297,21 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         f.append(f"{son}setpts=2*PTS,fps=60[yv]")
         son = "[yv]"
     cikis_sure = round(sure * (2 if yavas else 1) * 60) / 60
+    if efektler:  # zamanlı görseller ve tekrar yazıları (altyazının üstünde, üst yazının altında)
+        bant = None
+        if dikey and duzen in BANTLI:  # görseller görüntü bandının içinde (1920 ölçüsüne oran)
+            h = bant_yuksekligi(duzen, (bilgi.genislik, bilgi.yukseklik), oyun.ust_kirp, DIKEY[0])
+            m = DIKEY[1] * SIGDIR_MERKEZ_ORAN
+            bant = ((m - h / 2) / DIKEY[1] + 0.01, (m + h / 2) / DIKEY[1] - 0.01)
+        kat_ogeler = ef.katman_ogeleri(efektler, cikis_sure, (W, H), dikey, gecici, ad, bant)
+        if kat_ogeler:
+            kg, kf, son = ef.katman_filtresi(kat_ogeler, son, girdi.count("-i"), (W, H), cikis_sure)
+            girdi += kg
+            f += kf
     if dikey and (ust_yazi or baslik):  # üst yazı başta/sonda; başlık kartı aynı stilde, yalnız başta
         bant = None
-        if duzen == "sigdir":  # görüntünün üstündeki siyah bant (1080 ölçüsünde)
-            h = DIKEY[0] * (bilgi.yukseklik - 2 * oyun.ust_kirp) / bilgi.genislik
+        if duzen in BANTLI:  # görüntünün üstündeki siyah bant (1080 ölçüsünde)
+            h = bant_yuksekligi(duzen, (bilgi.genislik, bilgi.yukseklik), oyun.ust_kirp, DIKEY[0])
             bant = DIKEY[1] * SIGDIR_MERKEZ_ORAN - h / 2
         pencere = ust_pencereleri(cikis_sure, *ust_anlar) if ust_yazi else [(0.0, min(BASLIK_SN, cikis_sure))]
         son = _ust_yazi_ekle(ust_yazi or baslik, girdi, f, son, gecici, ad, (W, H), bant, cikis_sure, pencere)
@@ -307,11 +332,21 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         son = "[fc]"
     f.append(f"{son}format=yuv420p[v]")
 
-    sf, ses = _ses_filtresi(ai, kel, bas, sure, mik, sozluk)
+    kapat = ef.kapat_araliklari(efektler, kel[0] + kel[1], bas, 2 if yavas else 1)
+    sf, ses = _ses_filtresi(ai, kel, bas, sure, mik, sozluk, kapat)
     f += sf
-    kar =(f"afade=t=in:st=0:d={giris_kararma}," if giris_kararma else "") + (
+    kar = (f"afade=t=in:st=0:d={giris_kararma}," if giris_kararma else "") + (
         f"afade=t=out:st={cikis_sure - cikis_kararma:.4f}:d={cikis_kararma}," if cikis_kararma else "")
-    f.append(f"{ses}{'asetrate=24000,aresample=48000,' if yavas else ''}{kar}apad[ao]")
+    yv = 'asetrate=24000,aresample=48000,' if yavas else ''
+    sesler = ef.ses_efektleri(efektler, cikis_sure)
+    if sesler:  # efekt sesleri normal hızda, konuşma ağır çekimde olsa da
+        f.append(f"{ses}{yv}anull[ak]")
+        eg, efl = ef.ses_filtresi(sesler, "[ak]", girdi.count("-i"), "[ae]")
+        girdi += eg
+        f += efl
+        f.append(f"[ae]{kar}apad[ao]")
+    else:
+        f.append(f"{ses}{yv}{kar}apad[ao]")
 
     _ff([*girdi, "-filter_complex", ";".join(f),
          "-map", "[v]", "-map", "[ao]", "-t", f"{cikis_sure:.4f}",
@@ -447,16 +482,44 @@ def ses_normalle(girdi: Path, cikti: Path, dikey: bool = False, hizli: bool = Fa
     return Path(cikti)
 
 
-def _kisma_ifadesi(konusma: list[tuple[float, float]]) -> str:
-    """Konuşma aralıklarında müziği yumuşakça kısan volume ifadesi (t'ye bağlı)."""
+def _kisma_ifadesi(konusma: list[tuple[float, float]], kisma: float = MUZIK_KISMA,
+                   ek: list[tuple[float, float, float]] = ()) -> str:
+    """Konuşma aralıklarında müziği yumuşakça `kisma` oranında kısan volume ifadesi (t'ye bağlı); 1.0 susturur.
+    `ek`: (a, b, oran) — ses efekti çalarken fon müziğinin kısılması (tools.efekt.fon_araliklari)."""
     r = MUZIK_GECIS_SN
-    if not konusma:
+    if not konusma and not ek:
         return "1"
     trap = [f"clip(min((t-{a - r:.3f})/{r},({b + r:.3f}-t)/{r}),0,1)" for a, b in konusma]
-    en = trap[0]
-    for x in trap[1:]:
-        en = f"max({en},{x})"
-    return f"1-{MUZIK_KISMA}*{en}"
+    if not ek:
+        return f"1-{kisma}*{ifade_max(trap)}"
+    g = ef.FON_GECIS
+    terim = [f"{kisma}*{x}" for x in trap] + [f"{o}*clip(min((t-{a - g:.3f})/{g},({b + g:.3f}-t)/{g}),0,1)"
+                                              for a, b, o in ek]
+    return f"1-{ifade_max(terim)}"
+
+
+def _susma_araliklari(parcalar: list[dict]) -> list[tuple[float, float]]:
+    """Birleşik zaman çizgisinde `"bolum"` alanlı (konuşma bölümü) parçaların tam aralıkları."""
+    t0, out = 0.0, []
+    for p in parcalar:
+        sure = round(float(p["sure"]) * (2 if p.get("yavas") else 1) * 60) / 60
+        if p.get("bolum") is not None:
+            if out and abs(out[-1][1] - round(t0, 3)) < 1e-6:  # kısaltılmış bölümün bitişik parçaları tek aralık
+                out[-1] = (out[-1][0], round(t0 + sure, 3))
+            else:
+                out.append((round(t0, 3), round(t0 + sure, 3)))
+        t0 += sure
+        if p.get("mim"):
+            t0 += _mim_suresi(kanal().mimler / p["mim"])
+    return out
+
+
+def muzik_araliklari(muzik: dict, seans: Path, parcalar: list[dict]) -> tuple[list[tuple[float, float]], float]:
+    """Müziğin kısılacağı aralıklar ve kısma oranı. `muzik.konusmada == "sus"` ve bölüm parçaları varsa müzik
+    bölümlerin tamamında susar (yalnız nefes ve giriş/bitişte duyulur); yoksa konuşulan yerlerde kısılır."""
+    if muzik.get("konusmada") == "sus" and any(p.get("bolum") is not None for p in parcalar):
+        return _susma_araliklari(parcalar), 1.0
+    return _konusma_zamani(seans, parcalar), MUZIK_KISMA
 
 
 def _dolu_baslangic(dosya: Path, adim: float) -> float:
@@ -504,14 +567,15 @@ def muzik_dongu(dosya: Path, sure: float, bpm: float | None, hedef: Path) -> Pat
     return hedef
 
 
-def _muzik_zinciri(giris: str, sure: float, kazanc_db: float, konusma: list[tuple[float, float]], cikis: str) -> str:
+def _muzik_zinciri(giris: str, sure: float, kazanc_db: float, konusma: list[tuple[float, float]], cikis: str,
+                   kisma: float = MUZIK_KISMA, ek: list[tuple[float, float, float]] = ()) -> str:
     return (f"{giris}volume={kazanc_db:.2f}dB,afade=t=in:st=0:d={MUZIK_GIRIS_SN},"
             f"afade=t=out:st={max(sure - MUZIK_CIKIS_SN, 0):.3f}:d={MUZIK_CIKIS_SN},"
-            f"volume='{_kisma_ifadesi(konusma)}':eval=frame{cikis}")
+            f"volume='{_kisma_ifadesi(konusma, kisma, ek)}':eval=frame{cikis}")
 
 
 def muzik_wav_uret(muzik: dict, konusma: list[tuple[float, float]], sure: float, ref_db: float,
-                   hedef: Path) -> Path:
+                   hedef: Path, kisma: float = MUZIK_KISMA, ek: list[tuple[float, float, float]] = ()) -> Path:
     """Yalnız müzik izi (Resolve A2, önizleme karışımı): döngülü, `ref_db`'nin `alti_db` altında, giriş/çıkış
     fade'li, konuşma aralıklarında kısık; uzunluğu `sure`."""
     dosya = kanal().muzik / muzik["dosya"]
@@ -519,9 +583,11 @@ def muzik_wav_uret(muzik: dict, konusma: list[tuple[float, float]], sure: float,
     hedef.parent.mkdir(parents=True, exist_ok=True)
     dongu = muzik_dongu(dosya, sure, muzik.get("bpm"), hedef.with_name(hedef.stem + ".dongu.wav"))
     kazanc = min(max(ref_db + muzik.get("alti_db", MUZIK_ALTI_DB) - _ort_ses_db(dosya), -40), 6)
-    _ff(["-i", dongu, "-filter_complex", _muzik_zinciri("[0:a]", sure, kazanc, konusma, "[m]"),
-         "-map", "[m]", "-t", f"{sure:.4f}", *ARA_SES, hedef])
+    betik = hedef.with_name(hedef.stem + ".filtre.txt")  # uzun sohbette ifade Windows komut satırı sınırını aşar
+    betik.write_text(_muzik_zinciri("[0:a]", sure, kazanc, konusma, "[m]", kisma, ek), encoding="utf-8")
+    _ff(["-i", dongu, "-/filter_complex", betik, "-map", "[m]", "-t", f"{sure:.4f}", *ARA_SES, hedef])
     dongu.unlink()
+    betik.unlink()
     return hedef
 
 
@@ -588,9 +654,11 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
     sure = incele(birlesik).sure
     girdi, f, ses = ["-i", birlesik], [], "0:a"
     if muzik:
-        konusma = [(a + gsn, b + gsn) for a, b in _konusma_zamani(seans, parcalar)]
+        aralik, kisma = muzik_araliklari(muzik, seans, parcalar)
+        konusma = [(a + gsn, b + gsn) for a, b in aralik]
+        fon = [(a + gsn, b + gsn, o) for a, b, o in ef.fon_araliklari(parcalar)]
         mw = muzik_wav_uret(muzik, konusma, sure, _ort_ses_db(birlesik, gsn, sure - gsn - bsn),  # kayıt kısmı
-                            gecici / "muzik.wav")
+                            gecici / "muzik.wav", kisma, fon)
         girdi += ["-i", mw]
         f.append("[0:a][1:a]amix=inputs=2:duration=first:normalize=0[am]")
         ses = "[am]"
@@ -642,7 +710,7 @@ def derleme_parcalari(plan: dict, seans: Path) -> list[dict]:
         parcalar = olu_kirp(parcalar, seans)
     if (plan.get("muzik") or {}).get("bpm"):
         parcalar = beat_hizala(parcalar, float(plan["muzik"]["bpm"]))
-    return parcalar
+    return ef.dagit(parcalar, plan.get("efektler"), "derleme", seans)
 
 
 def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizleme: bool = False,
@@ -715,6 +783,7 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                     parcalar = [f, *parcalar]
                 if (muzik or {}).get("bpm"):
                     parcalar = beat_hizala(parcalar, float(muzik["bpm"]))
+                parcalar = ef.dagit(parcalar, plan.get("efektler"), "shorts", seans)
                 kunyesiz = {k: v for k, v in muzik.items() if k != "kunye"} if muzik else None  # künye açıklamada
                 kat = _katmanlar({**plan, "muzik": kunyesiz}, parcalar, seans, boyut, gecici / f"katman_short_{i}", True)
                 baslik = None if s.get("ust_yazi") else s.get("baslik")  # üst yazı varken başlık kartı yok

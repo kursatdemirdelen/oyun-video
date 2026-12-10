@@ -133,10 +133,13 @@ def menu_filtresi(adaylar: list[Aday], arac: list[float], esik: float = 0.3) -> 
     return out
 
 
-def adaylari_bul(seans: Path) -> list[Aday]:
+def adaylari_bul(seans: Path, sadece: set[str] | None = None) -> list[Aday]:
+    """Kayıtların aday listesi; `sadece` verilirse yalnız bu adlı kayıtlar (konuşma bölümlerinin yedeği)."""
     seans = Path(seans)
     tum: list[Aday] = []
     for v in videolar(seans / "kayitlar"):
+        if sadece is not None and v.name not in sadece:
+            continue
         a = seans / "analiz"
         oz = json_oku(a / f"{v.stem}.ozellik.json")
         arac_yol = a / f"{v.stem}.arac.json"
@@ -154,6 +157,20 @@ def adaylari_bul(seans: Path) -> list[Aday]:
     return tum
 
 
+def onizleme_kare_ve_klip(kaynak: Path, bas: float, sure: float, hedef: Path, ad: str, ust_kirp: int,
+                          genislik: int = 640, crf: int = 28, iki_iz: bool = False) -> None:
+    """`hedef/<ad>.jpg` (5 karelik şerit) ve `hedef/<ad>.mp4` (küçük önizleme klibi). iki_iz: iz 0 ve 1 karışık."""
+    kirp = f"crop=iw:ih-{2 * ust_kirp}:0:{ust_kirp}"
+    giris = [FF, "-v", "error", "-y", "-ss", str(bas), "-t", str(sure), "-i", str(kaynak)]
+    subprocess.run([*giris, "-vf", f"{kirp},fps={5 / sure},scale=384:-2,tile=5x1:padding=2",
+                    "-frames:v", "1", str(hedef / f"{ad}.jpg")], check=True)
+    ses = (["-filter_complex", "[0:a:0][0:a:1]amix=inputs=2:duration=first:normalize=0[a]", "-map", "[a]"]
+           if iki_iz else ["-map", "0:a:0"])
+    subprocess.run([*giris, "-map", "0:v", *ses, "-vf", f"{kirp},scale={genislik}:-2",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
+                    "-c:a", "aac", "-b:a", "96k", str(hedef / f"{ad}.mp4")], check=True)
+
+
 def onizleme_uret(seans: Path, adaylar: list[Aday]) -> Path:
     seans = Path(seans)
     hedef = seans / "onizleme"
@@ -162,16 +179,7 @@ def onizleme_uret(seans: Path, adaylar: list[Aday]) -> Path:
     k = seans_oyunu(seans).ust_kirp
     satirlar = ["| No | Tür | Kaynak | Saniye | Süre | Metin |", "|---|---|---|---|---|---|"]
     for no, a in enumerate(adaylar, 1):
-        kaynak = seans / "kayitlar" / a.video
-        ad = f"{no:02d}_{a.tur}"
-        kirp = f"crop=iw:ih-{2 * k}:0:{k}"
-        subprocess.run([FF, "-v", "error", "-y", "-ss", str(a.bas), "-t", str(a.sure), "-i", str(kaynak),
-                        "-vf", f"{kirp},fps={5 / a.sure},scale=384:-2,tile=5x1:padding=2",
-                        "-frames:v", "1", str(hedef / f"{ad}.jpg")], check=True)
-        subprocess.run([FF, "-v", "error", "-y", "-ss", str(a.bas), "-t", str(a.sure), "-i", str(kaynak),
-                        "-map", "0:v", "-map", "0:a:0", "-vf", f"{kirp},scale=640:-2",
-                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
-                        "-c:a", "aac", "-b:a", "96k", str(hedef / f"{ad}.mp4")], check=True)
+        onizleme_kare_ve_klip(seans / "kayitlar" / a.video, a.bas, a.sure, hedef, f"{no:02d}_{a.tur}", k)
         metin = a.metin.replace("|", "/")
         satirlar.append(f"| {no} | {tur_adi(a.tur, seans)} | {a.video} | {a.bas:.1f} | {a.sure:g} | {metin} |")
     md = hedef / "adaylar.md"

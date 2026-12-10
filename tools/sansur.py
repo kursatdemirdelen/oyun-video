@@ -33,12 +33,35 @@ def yildizla(metin: str) -> str:
     return metin.strip()[:1] + "***"
 
 
-def bip_filtresi(araliklar: list[tuple[float, float]], giris: str, cikis: str) -> str:
-    """Aralıklarda giriş sesini susturur ve 1 kHz bip karıştırır (filter_complex parçası)."""
-    if not araliklar:
+def ifade_toplam(terimler: list[str], grup: int = 40) -> str:
+    """ffmpeg ifadesinde terimlerin toplamı; ~90 terimden uzun düz zinciri ffmpeg kuramadığı için en çok `grup`'luk
+    parantezli kümelerle (gerekirse iç içe)."""
+    while len(terimler) > grup:
+        terimler = ["(" + "+".join(terimler[i:i + grup]) + ")" for i in range(0, len(terimler), grup)]
+    return "+".join(terimler)
+
+
+def ifade_max(terimler: list[str]) -> str:
+    """Terimlerin en büyüğü, dengeli ikili max() ağacıyla (iç içe derinlik log2 n)."""
+    while len(terimler) > 1:
+        terimler = [f"max({terimler[i]},{terimler[i + 1]})" if i + 1 < len(terimler) else terimler[i]
+                    for i in range(0, len(terimler), 2)]
+    return terimler[0]
+
+
+def bip_filtresi(araliklar: list[tuple[float, float]], giris: str, cikis: str,
+                 bipsiz: list[tuple[float, float]] = ()) -> str:
+    """Aralıklarda giriş sesini susturur ve 1 kHz bip karıştırır (filter_complex parçası). `bipsiz`: yalnız susturulan
+    aralıklar (küfrü bir ses efekti kapatıyor)."""
+    bipli = [a for a in araliklar if a not in bipsiz]
+    tum = list(araliklar) + [a for a in bipsiz if a not in araliklar]
+    if not tum:
         return f"{giris}anull{cikis}"
-    kosul = "+".join(f"between(t,{a:g},{b:g})" for a, b in araliklar)
+    kosul = ifade_toplam([f"between(t,{a:g},{b:g})" for a, b in tum])
     etiket = cikis.strip("[]")
+    if not bipli:
+        return f"{giris}volume=enable='{kosul}':volume=0{cikis}"
+    bkosul = ifade_toplam([f"between(t,{a:g},{b:g})" for a, b in bipli])
     return (f"{giris}volume=enable='{kosul}':volume=0[{etiket}_m];"
-            f"aevalsrc='0.25*sin(2*PI*1000*t)*({kosul})':s=48000:c=stereo[{etiket}_b];"
+            f"aevalsrc='0.25*sin(2*PI*1000*t)*({bkosul})':s=48000:c=stereo[{etiket}_b];"
             f"[{etiket}_m][{etiket}_b]amix=inputs=2:duration=first:normalize=0{cikis}")

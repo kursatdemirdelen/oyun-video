@@ -42,7 +42,7 @@ def dosya_url(yol: Path) -> str:
 
 def fcpxml_yaz(hedef: Path, parcalar: list[dict], videolar: dict, gorseller: list[dict],
                muzik: dict | None, ad: str, boyut: tuple[int, int] = (2560, 1440), fps: int = FPS,
-               kirp: float | None = None) -> Path:
+               kirp: float | None = None, efekt_ses: dict | None = None) -> Path:
     """parcalar: {"video", "bas", "sure", "ses"?, "ses_bas"?, "ses_sure"?} (zaman çizelgesi sırasında);
     videolar: {kayıt yolu: süre sn}; gorseller: {"dosya", "zaman" (çizelgede sn), "sure", "iz": 2..4};
     muzik: {"dosya", "sure"} ya da None. `kirp` (px): kayıt klipleri üst/alttan o kadar kırpılıp dikeyde
@@ -136,6 +136,12 @@ def fcpxml_yaz(hedef: Path, parcalar: list[dict], videolar: dict, gorseller: lis
                       offset=_z(bas, fps), start="0s", duration=_z(min(_kare(muzik["sure"], fps), toplam), fps),
                       name="muzik")
 
+    if efekt_ses:  # ses efektleri tek iz: {"dosya", "sure"}
+        _, _, bas, _ = yerlesim[0]
+        ET.SubElement(klipler[0], "asset-clip", ref=ses_asset(efekt_ses["dosya"], efekt_ses["sure"]), lane="-3",
+                      offset=_z(bas, fps), start="0s",
+                      duration=_z(min(_kare(efekt_ses["sure"], fps), toplam), fps), name="efektler")
+
     ET.indent(kok, space=" ")
     hedef = Path(hedef)
     hedef.parent.mkdir(parents=True, exist_ok=True)
@@ -202,15 +208,17 @@ OKU = """# {baslik}: DaVinci Resolve paketi
 |----|--------|
 | V1 | Kayıt parçaları (yalnız görüntü; üst/alt {kirp} px kırpılmış: Inspector › Transform › Zoom Y) |
 | V2 | Sayaç kartları (×1, ×2…) |
-| V3 | Corolla (GLi) / üzgün araba |
+| V3 | Tetik görselleri ve efekt görselleri/tekrar yazıları (sabit kare; pop/kay/sars girişi burada yok) |
 | V4 | Müzik künyesi |
 | A1 | Parça sesi: oyun + Discord + mikrofon, bip'li. Her WAV'da parçanın iki yanında 2 sn pay var: kesimi uzatabilirsin. |
-| A2 | Müzik (döngülü, konuşmalarda kısık, başı/sonu fade'li) |
+| A2 | Müzik (döngülü, konuşmalarda kısık, başı/sonu fade'li; kısa müzik efekti çalarken susar) |
+| A3 | Ses efektleri (`efektler.wav`, tek iz; kurgudaki konuşma kısması burada yok) |
 
 ## Notlar
 
 - Kayıt kopyalanmadı; orijinal dosyadan okunur. Kayıt taşınırsa Media Pool'da **Relink**.
 - Önizlemedeki açılış (0.5 sn) ve kapanış (0.8 sn) kararması burada yok; istersen başa/sona **Dip to Color** ekle.
+- Yakınlaşma (zoom) efektleri pakete girmez: önizlemede görülen yerlere Inspector › Zoom ile anahtar kare ekle.
 - Paketi yeniden üretmek mevcut klasörü silmez, `resolve_eski_<zaman>` olarak kenara alır.
 
 ## Render
@@ -224,7 +232,8 @@ def paket_uret(seans: Path, sansursuz: bool = False, kirp: float | None = None) 
     muzik.wav, gorsel/*.png, altyazi.srt, OKU.md. Zamanlama önizlemeyle birebir (aynı beat_hizala ve katmanlar).
     Var olan paket `resolve_eski_<zaman>/` olarak kenara alınır."""
     import tools.kurgu as kurgu
-    from tools.kurgu import (GENIS, _katmanlar, _konusma_zamani, _video_kodla, muzik_wav_uret,
+    from tools import efekt
+    from tools.kurgu import (GENIS, _katmanlar, _video_kodla, muzik_araliklari, muzik_wav_uret,
                              plan_dogrula, ses_parca_uret)
     from tools.marka_video import bitis_uret, giris_uret
     seans = Path(seans).resolve()
@@ -263,13 +272,19 @@ def paket_uret(seans: Path, sansursuz: bool = False, kirp: float | None = None) 
         cizelge.append({"video": b, "bas": 0.0, "sure": _kare(incele(b).sure) / FPS, "altyazi": False, "marka": True})
     katmanlar = [{**k, "zaman": k["zaman"] + gsn}
                  for k in _katmanlar(plan, parcalar, seans, GENIS, hedef / "gorsel", False)]
+    katmanlar += efekt.resolve_gorselleri(parcalar, GENIS, gsn, hedef / "gorsel" / "efekt")
     sure = sum(_kare(p["sure"]) for p in cizelge) / FPS
+    ew = efekt.efekt_wav_uret(parcalar, sure, gsn, hedef / "efektler.wav")
+    es = {"dosya": ew, "sure": sure} if ew else None
     mz = None
     if muzik:
-        konusma = [(a + gsn, b + gsn) for a, b in _konusma_zamani(seans, parcalar)]
-        mz = {"dosya": muzik_wav_uret(muzik, konusma, sure, ref, hedef / "muzik.wav"), "sure": sure}
+        aralik, kisma = muzik_araliklari(muzik, seans, parcalar)
+        konusma = [(a + gsn, b + gsn) for a, b in aralik]
+        fon = [(a + gsn, b + gsn, o) for a, b, o in efekt.fon_araliklari(parcalar)]
+        mz = {"dosya": muzik_wav_uret(muzik, konusma, sure, ref, hedef / "muzik.wav", kisma, fon), "sure": sure}
     videolar = {p["video"]: incele(p["video"]).sure for p in cizelge}
-    fcpxml_yaz(hedef / "zaman_cizelgesi.fcpxml", cizelge, videolar, katmanlar, mz, ad=plan["baslik"], kirp=kirp)
+    fcpxml_yaz(hedef / "zaman_cizelgesi.fcpxml", cizelge, videolar, katmanlar, mz, ad=plan["baslik"], kirp=kirp,
+               efekt_ses=es)
     altyazi_srt(cizelge, seans, sozluk, hedef / "altyazi.srt")
     (hedef / "OKU.md").write_text(OKU.format(baslik=plan["baslik"], kirp=kirp or 0), encoding="utf-8")
     return hedef
