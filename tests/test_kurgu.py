@@ -697,6 +697,26 @@ def test_short_basina_fragman_eklenir(tmp_path, ornek_video, monkeypatch):
     assert incele(g).sure == pytest.approx(5.5, abs=0.05)
 
 
+
+def test_short_dongu_ayari(tmp_path, ornek_video, monkeypatch):
+    import tools.kurgu as kurgu
+    monkeypatch.setattr(kurgu, "model_yukle", lambda: None)
+    cagri = []
+
+    def sahte(parcalar, seans):
+        cagri.append(parcalar[0]["bas"])
+        return [{**parcalar[0], "bas": parcalar[0]["bas"] + 1.5, "sure": parcalar[0]["sure"] - 1.5}, *parcalar[1:]]
+    monkeypatch.setattr(kurgu, "dongu_uygula", sahte)
+    s = _seans(tmp_path)
+    ornek_video(sure=8, ad="a.mp4", klasor=s / Y.KAYIT)
+    json_yaz(s / "kurgu.json", {"baslik": "D", "derleme": [], "shorts": [
+        {"ad": "acik", "dongu": True, "parcalar": [_p("a.mp4", 1, 5.5, altyazi=False)]},
+        {"ad": "kanal", "parcalar": [_p("a.mp4", 1, 5.5, altyazi=False)]}]})  # test kanalında dongu kapalı
+    a, k = uret(s, sadece="shorts")
+    assert cagri == [1]
+    assert incele(a).sure == pytest.approx(4.0, abs=0.05)
+    assert incele(k).sure == pytest.approx(5.5, abs=0.05)
+
 @pytest.mark.gpu
 def test_derleme_giris_ve_bitis_eklenir(tmp_path, ornek_video):
     s = _seans(tmp_path)

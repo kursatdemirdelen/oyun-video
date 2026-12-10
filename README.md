@@ -77,7 +77,8 @@ Hangisinin kullanılacağını oyunu eklerken seçersin.
 ## Hızlı başlangıç
 
 **Gerekenler:** Windows, Python 3.13, Git, [Claude Code](https://claude.com/claude-code). NVIDIA ekran kartı
-önerilir ama şart değil.
+önerilir ama şart değil. İlk kez kuruyorsan adım adım anlatım, doğrulama ve sorun giderme:
+[docs/kurulum-rehberi.md](docs/kurulum-rehberi.md).
 
 ```powershell
 git clone https://github.com/kursatdemirdelen/oyun-video.git
@@ -107,6 +108,10 @@ Sonra repo klasöründe Claude Code'u aç ve **"kanalımı kur"** de. Kanal adı
 kayıt klasörünü sorar; bir deneme kaydına bakıp ayarları kontrol eder ve kanal görsellerini üretir.
 
 Kayıt ayarları (NVIDIA ve OBS, mikrofonu ayrı iz almak) için: [docs/kayit-rehberi.md](docs/kayit-rehberi.md).
+
+**Döngü noktası:** `kanal.json`'a `"dongu": true` eklersen Shorts'un başı, son kareye en çok benzeyen kareye
+kaydırılır (en çok 2 sn); Short tekrar başladığında kesik daha az fark edilir. Tek bir Short'ta `kurgu.json`'daki
+`"dongu": true/false` kanal ayarını ezer; fragmanlı Short'ta uygulanmaz.
 
 <details>
 <summary>💡 Ekran kartı olmadan</summary>

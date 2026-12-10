@@ -124,3 +124,9 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if item.nodeid.replace("\\", "/") in _YAVAS:
             item.add_marker(pytest.mark.yavas)
+    gpulu = [i for i in items if i.get_closest_marker("gpu")]
+    if gpulu:  # NVIDIA kartı olmayan makinede (arkadaş kurulumu) GPU testleri hata değil, atlanır
+        from tools.ortak import cuda_var, nvenc_var
+        if not (cuda_var() or nvenc_var()):
+            for i in gpulu:
+                i.add_marker(pytest.mark.skip(reason="NVIDIA GPU yok (CUDA ve NVENC bulunamadı)"))

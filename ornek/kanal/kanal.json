@@ -15,6 +15,7 @@
   "giris": true,
   "bitis": true,
   "transkript_modeli": "medium",
+  "dongu": false,
   "varsayilan_oyun": "oyun1",
   "oyunlar": {
     "oyun1": {

@@ -56,21 +56,23 @@ def _baslik(dikey: bool, alt_bosluk: int | None = None, aile: str | None = None)
 
 
 def _ifadeler(kelimeler: list[Kelime], satir_max: int) -> list[list[list[Kelime]]]:
-    """Kelimeleri ifadelere (en fazla 2 satır) böler: ifade = satır listesi."""
+    """Kelimeleri ifadelere (en fazla 2 satır) böler: ifade = satır listesi. Her konuşmacının (iz) ifadesi ayrıdır;
+    aynı anda konuşulunca kelimeler tek satıra karışmaz, ifadeler ayrı olay olarak alt alta görünür."""
     ifadeler: list[list[list[Kelime]]] = []
+    acik: dict[int, list[list[Kelime]]] = {}  # iz → o konuşmacının süren ifadesi
     for k in kelimeler:
-        ifade = ifadeler[-1] if ifadeler else None
+        ifade = acik.get(k.iz)
         if ifade is None or k.bas - ifade[-1][-1].son > BOSLUK_SN:
-            ifadeler.append([[k]])
+            ifade = None
+        elif len(" ".join(x.metin for x in ifade[-1] + [k])) <= satir_max:
+            ifade[-1].append(k)
             continue
-        satir = ifade[-1]
-        if len(" ".join(x.metin for x in satir + [k])) <= satir_max:
-            satir.append(k)
         elif len(ifade) < 2:
             ifade.append([k])
-        else:
-            ifadeler.append([[k]])
-    return ifadeler
+            continue
+        acik[k.iz] = [[k]]
+        ifadeler.append(acik[k.iz])
+    return sorted(ifadeler, key=lambda i: i[0][0].bas)
 
 
 def _hazirla(kelimeler: list[Kelime], bas: float, sure: float, dikey: bool,
@@ -86,8 +88,9 @@ def _hazirla(kelimeler: list[Kelime], bas: float, sure: float, dikey: bool,
 
 
 def _ifade_sonu(ifadeler, n: int, sure: float) -> float:
+    """İfadenin bitişi: son kelime + UZATMA_SN, aynı konuşmacının sonraki ifadesine kadar."""
     son = ifadeler[n][-1][-1]
-    sonraki = ifadeler[n + 1][0][0].bas if n + 1 < len(ifadeler) else sure
+    sonraki = next((i[0][0].bas for i in ifadeler[n + 1:] if i[0][0].iz == son.iz), sure)
     return min(son.son + UZATMA_SN, sonraki, sure)
 
 

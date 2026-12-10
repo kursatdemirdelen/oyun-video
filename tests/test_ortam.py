@@ -11,8 +11,8 @@ MODELLER = KOK / "models"
 @pytest.mark.gpu
 def test_torch_cuda():
     import torch
-    assert torch.cuda.is_available()
-    assert "3070" in torch.cuda.get_device_name(0)
+    assert torch.cuda.is_available(), "torch CUDA'yı görmüyor: torch'u CUDA indeksinden kur (docs/kurulum-rehberi.md)"
+    assert torch.cuda.get_device_name(0)
 
 
 @pytest.mark.gpu

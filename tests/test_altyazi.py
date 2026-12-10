@@ -58,3 +58,24 @@ def test_parca_disi_atlanir(tmp_path):
 def test_dikey_cozunurluk_basligi(tmp_path):
     icerik = ass_yaz([_k("a", 0, 0.2)], 0, 1, tmp_path / "f.ass", dikey=True, sansur=None).read_text(encoding="utf-8")
     assert "PlayResX: 1080" in icerik and "PlayResY: 1920" in icerik
+
+
+def _temiz(d):
+    return re.sub(r"\{[^}]*\}", "", _metin(d))
+
+
+def test_ortusen_konusmacilar_karismaz(tmp_path):
+    """Kredi çek örneği: mikrofon (iz1) ve arkadaş (iz0) aynı anda konuşunca kelimeler tek satıra karışmaz."""
+    kel = [_k("Bir", 0.0, 0.3, 1), _k("tık", 0.35, 0.5, 0), _k("lira", 0.4, 0.7, 1), _k("pahalı", 0.6, 1.0, 0)]
+    d = _diyaloglar(ass_yaz(kel, 0.0, 5.0, tmp_path / "o.ass", dikey=False, sansur=None))
+    metinler = {_temiz(x) for x in d}
+    assert metinler == {"Bir lira", "tık pahalı"}
+
+
+def test_ortusen_ifade_suresi_pozitif(tmp_path):
+    kel = [_k("uzun", 0.0, 0.4, 1), _k("cümle", 0.5, 2.0, 1), _k("araya", 0.6, 0.9, 0)]
+    for satir in _diyaloglar(ass_yaz(kel, 0.0, 5.0, tmp_path / "p.ass", dikey=False, sansur=None)):
+        bas, son = satir.split(",")[1:3]
+        assert son > bas
+    son_kelime = [s for s in _diyaloglar(tmp_path / "p.ass") if SARI + "cümle" in _metin(s)][0]
+    assert son_kelime.split(",")[2] >= "0:00:02.00"  # arkadaşın araya girmesi mikrofon cümlesini kesmez

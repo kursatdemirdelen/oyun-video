@@ -135,3 +135,15 @@ def test_terim_yoksa_ipucu_yok(tmp_path, ornek_video):
     model = _SahteModel()
     transkript_et(seans, model=model)
     assert model.cagrilar[0][1].get("hotwords") is None
+
+
+@pytest.mark.parametrize("suzgec", [False, True])
+def test_ses_cikar_zaman_boslugunu_korur(tmp_path, suzgec):
+    """NVIDIA kayıtlarında ses paketleri arasında zaman damgası boşluğu olabilir; atlanırsa kelime zamanları
+    videonun gerisinde kalır (altyazı erken, Short sonu erken kesilir). wav, zaman çizelgesiyle aynı uzunlukta olmalı."""
+    from tools.transkript import FF, wav_oku
+    kaynak = tmp_path / "bosluklu.mp4"
+    subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=2:r=48000",
+                    "-af", "asetpts='if(gte(T,1),PTS+2/TB,PTS)'", "-c:a", "aac", str(kaynak)], check=True)
+    wav = ses_cikar(kaynak, 0, tmp_path / "b.wav", konusma_suzgeci=suzgec)
+    assert len(wav_oku(wav)) / 16000 == pytest.approx(4.0, abs=0.1)
