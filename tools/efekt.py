@@ -482,17 +482,13 @@ def _sprite_uret(img, sure: float, giris: str, hedef: Path) -> tuple[Path, int, 
 
 
 def gorsel_hazirla(dosya: Path, konum: str, boyut: tuple[int, int], dikey: bool, oran: float | None = None):
-    """Mim görselini kutuya sığdırır, köşe görsellerine beyaz çerçeve ekler (RGBA PIL görüntüsü)."""
+    """Mim görselini kutuya sığdırır (RGBA PIL görüntüsü; çerçevesiz)."""
     from PIL import Image, ImageOps
     img = Image.open(dosya).convert("RGBA")
     kw, kh = _kutu(konum, boyut, dikey)
     if oran:
         kw = min(int(boyut[0] * float(oran)), boyut[0])
-    img = ImageOps.contain(img, (kw, kh), Image.LANCZOS)
-    if konum != "tam":
-        c = max(3, round(boyut[0] * (0.006 if dikey else 0.0035)))
-        img = ImageOps.expand(img, c, (255, 255, 255, 255))
-    return img
+    return ImageOps.contain(img, (kw, kh), Image.LANCZOS)
 
 
 def _yazi_gorseli(metin: str, punto: int, renk, aci: float, font: Path):

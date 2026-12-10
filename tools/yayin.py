@@ -209,7 +209,10 @@ def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list
     plan = json_oku(seans / "kurgu.json")
     sonuc = []
     if plan.get("derleme") and not shorts:
-        a = en_iyi(adaylar(seans, derleme_parcalari(plan, seans), model))
+        kk = plan.get("kapak_kare")  # {"video", "zaman"}: kapak karesi elle (otomatik seçim yanlış aracı bulursa)
+        kaynak = ([{"video": kk["video"], "bas": float(kk["zaman"]), "sure": 0.5}] if kk
+                  else derleme_parcalari(plan, seans))
+        a = en_iyi(adaylar(seans, kaynak, model, ekran=not kk))
         sonuc.append(_kaydet(kapak_ciz(a, kapak_satirlari(plan)), seans / "cikti" / "kapak.jpg"))
     for s in plan.get("shorts", []):
         if shorts and s["ad"] not in shorts:

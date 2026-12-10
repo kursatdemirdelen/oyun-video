@@ -189,3 +189,13 @@ def test_youtube_bolumleri_bolumsuz_plan(tmp_path, ornek_video):
     from tools.yayin import youtube_bolumleri
     s = _seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)]})
     assert youtube_bolumleri({"derleme": [_p(0, 3)]}, s) == []
+
+
+def test_kapak_karesi_elle(tmp_path, ornek_video, monkeypatch):
+    import tools.yayin as yayin
+    kaynaklar = []
+    monkeypatch.setattr(yayin, "_arac_kutusu", lambda im, model, *a: (900, 600, 1700, 1100))
+    monkeypatch.setattr(yayin, "en_iyi", lambda a: kaynaklar.extend(x.kaynak for x in a) or a[0])
+    s = _seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)], "shorts": [], "kapak_kare": {"video": "a.mp4", "zaman": 4.0}})
+    yayin.kapak_uret(s, model=object())
+    assert kaynaklar and all(4.0 <= float(k.split("@")[1]) <= 4.5 for k in kaynaklar)
