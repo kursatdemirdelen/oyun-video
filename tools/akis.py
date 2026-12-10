@@ -6,9 +6,9 @@ Kullanım:
 
 hazirla: kayıtları oyun profilinin klasöründen (kanal.json) kanalın seanslar/<tarih>_<ad>/ klasörüne taşır → transkript → analiz → araç tespiti → aday önizlemeleri.
 Var olan bir seans klasörü verilirse taşıma atlanır (yarıda kalan akışı sürdürmek için).
-uret: derleme + Shorts (tools.kurgu), DaVinci Resolve paketi (tools.resolve), kapaklar ve yayin_taslak.md
+uret: derleme + Shorts (tools.kurgu), DaVinci Resolve paketi (tools.resolve), kapaklar ve yayın metinleri
 (tools.yayin).
-Her adımın süresi <seans>/sureler.json'a eklenir.
+Her adımın süresi <seans>/.arac/sureler.json'a eklenir. Klasör düzeni: tools/yollar.py.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from tools import yollar as Y
 from tools.ortak import json_oku, json_yaz
 from tools.kanal import KanalHatasi, kanal
 from tools.kanal import oyun as oyun_profili
@@ -48,7 +49,7 @@ HAZIRLA = [("transkript", _transkript), ("analiz", _analiz), ("tespit", _tespit)
 
 
 def _sure_yaz(seans: Path, adim: str, sn: float) -> None:
-    yol = Path(seans) / "sureler.json"
+    yol = Y.arac(Path(seans)) / "sureler.json"
     kayit = json_oku(yol) if yol.exists() else []
     kayit.append({"adim": adim, "sn": round(sn, 1), "zaman": datetime.now().isoformat(timespec="seconds")})
     json_yaz(yol, kayit)
@@ -64,7 +65,7 @@ def _olc(seans: Path, adim: str, fn) -> None:
 def hazirla(hedef: str, oyun: str | None = None, kaynak: Path | None = None, kok: Path | None = None) -> Path:
     """`hedef` seans adı (kayıtları `kaynak`tan taşır) ya da var olan seans klasörü. Seans yolunu döner."""
     yol = Path(hedef)
-    if (yol / "kayitlar").is_dir():
+    if (Y.kayitlar(yol)).is_dir():
         seans = yol
     else:
         t = time.perf_counter()

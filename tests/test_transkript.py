@@ -6,6 +6,7 @@ import pytest
 
 from tools.ortak import Kelime, json_oku
 from tools.transkript import model_yukle, ses_cikar, srt_yaz, transkript_cikar, transkript_et
+from tools import yollar as Y
 
 KOK = Path(__file__).resolve().parents[1]
 
@@ -45,13 +46,13 @@ class _SahteModel:
 
 def test_mikrofonsuz_tek_iz(tmp_path, ornek_video):
     seans = tmp_path / "s"
-    (seans / "analiz").mkdir(parents=True)
-    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / "kayitlar")
+    (seans / Y.ARAC).mkdir(parents=True)
+    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / Y.KAYIT)
     model = _SahteModel()
     transkript_et(seans, model=model)
-    dosyalar = sorted(p.name for p in (seans / "analiz").iterdir())
+    dosyalar = sorted(p.name for p in (seans / Y.ARAC).iterdir())
     assert dosyalar == ["tek.iz0.kelimeler.json", "tek.iz0.srt"]
-    assert json_oku(seans / "analiz" / "tek.iz0.kelimeler.json") == [
+    assert json_oku(seans / Y.ARAC / "tek.iz0.kelimeler.json") == [
         {"metin": "selam", "bas": 0.5, "son": 0.9, "iz": 0}]
     assert model.cagrilar[0][1]["language"] == "tr"
     assert model.cagrilar[0][1]["word_timestamps"] is True
@@ -87,17 +88,17 @@ def test_gercek_konusma_gpu(tmp_path):
 def test_mikrofon_izi_null_iki_izli_kayitta_tek_iz(tmp_path, ornek_video, kanal_degistir):
     kanal_degistir(kayit={"mikrofon_izi": None})
     seans = tmp_path / "s"
-    (seans / "analiz").mkdir(parents=True)
-    ornek_video(sure=2, iz=2, ad="iki.mp4", klasor=seans / "kayitlar")
+    (seans / Y.ARAC).mkdir(parents=True)
+    ornek_video(sure=2, iz=2, ad="iki.mp4", klasor=seans / Y.KAYIT)
     transkript_et(seans, model=_SahteModel())
-    assert sorted(p.name for p in (seans / "analiz").iterdir()) == ["iki.iz0.kelimeler.json", "iki.iz0.srt"]
+    assert sorted(p.name for p in (seans / Y.ARAC).iterdir()) == ["iki.iz0.kelimeler.json", "iki.iz0.srt"]
 
 
 def test_dil_kanaldan(tmp_path, ornek_video, kanal_degistir):
     kanal_degistir(dil="en")
     seans = tmp_path / "s"
-    (seans / "analiz").mkdir(parents=True)
-    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / "kayitlar")
+    (seans / Y.ARAC).mkdir(parents=True)
+    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / Y.KAYIT)
     model = _SahteModel()
     transkript_et(seans, model=model)
     assert model.cagrilar[0][1]["language"] == "en"
@@ -120,8 +121,8 @@ def test_cpu_transkript_modeli(monkeypatch, kanal_degistir):
 def test_oyun_terimleri_ipucu(tmp_path, ornek_video, kanal_degistir):
     kanal_degistir(oyun={"terimler": ["E92", "N54", "swap"]})
     seans = tmp_path / "s"
-    (seans / "analiz").mkdir(parents=True)
-    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / "kayitlar")
+    (seans / Y.ARAC).mkdir(parents=True)
+    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / Y.KAYIT)
     model = _SahteModel()
     transkript_et(seans, model=model)
     assert model.cagrilar[0][1]["hotwords"] == "E92, N54, swap"
@@ -129,8 +130,8 @@ def test_oyun_terimleri_ipucu(tmp_path, ornek_video, kanal_degistir):
 
 def test_terim_yoksa_ipucu_yok(tmp_path, ornek_video):
     seans = tmp_path / "s"
-    (seans / "analiz").mkdir(parents=True)
-    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / "kayitlar")
+    (seans / Y.ARAC).mkdir(parents=True)
+    ornek_video(sure=2, iz=1, ad="tek.mp4", klasor=seans / Y.KAYIT)
     model = _SahteModel()
     transkript_et(seans, model=model)
     assert model.cagrilar[0][1].get("hotwords") is None

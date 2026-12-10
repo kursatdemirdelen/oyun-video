@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools import yollar as Y
 from tools.ortak import Kelime, json_oku, json_yaz, videolar
 
 DURAKLAMA = 0.8  # sn: paragraf bu boşlukta bölünür (paragraf PARAGRAF_MIN'i doldurduysa)
@@ -121,14 +122,14 @@ class Bolum:
 
 
 def _kayit_suresi(seans: Path, video: str) -> float:
-    oz = json_oku(Path(seans) / "analiz" / f"{Path(video).stem}.ozellik.json")
+    oz = json_oku(Y.arac(Path(seans)) / f"{Path(video).stem}.ozellik.json")
     return len(oz["loud"]) * oz["adim"]
 
 
 def bolumleri_oku(seans: Path) -> list[Bolum]:
     """Claude'un yazdığı `onizleme/bolumler.json`'u paragraflara göre doğrular ve zamanlara çevirir (bölüm sırası
     dosyadaki sıra). Hatalı girdide anlaşılır BolumHatasi."""
-    o = Path(seans) / "onizleme"
+    o = Y.secim(Path(seans))
     yol = o / "bolumler.json"
     if not yol.exists():
         raise BolumHatasi(f"{yol} yok: önce Claude konusma.md'den bolumler.json yazmalı")
@@ -177,13 +178,13 @@ def bolum_onizleme_uret(seans: Path) -> Path:
     from tools.kanal import seans_oyunu
     from tools.ortak import incele, mikrofon_var
     seans = Path(seans)
-    hedef = seans / "onizleme"
+    hedef = Y.secim(seans)
     bolumler = bolumleri_oku(seans)
     k = seans_oyunu(seans).ust_kirp
     s = ["| No | Kayıt | Zaman | Süre | Başlık | Özet |", "|---|---|---|---|---|---|"]
     mik: dict[str, bool] = {}
     for b in bolumler:
-        kaynak = seans / "kayitlar" / b.video
+        kaynak = Y.kayitlar(seans) / b.video
         if b.video not in mik:
             mik[b.video] = mikrofon_var(incele(kaynak))
         onizleme_kare_ve_klip(kaynak, b.bas, b.son - b.bas, hedef, f"bolum_{b.no:02d}", k, genislik=854, crf=30,
@@ -209,7 +210,7 @@ def _nefes(nefesler: list[dict], onceki: Bolum, sonraki: Bolum) -> float | None:
 
 
 def _kayit_kelimeleri(seans: Path, video: str) -> list[Kelime]:
-    a = Path(seans) / "analiz"
+    a = Y.arac(Path(seans))
     kel: list[Kelime] = []
     for iz in (0, 1):
         p = a / f"{Path(video).stem}.iz{iz}.kelimeler.json"
@@ -242,7 +243,7 @@ def derleme_kur(seans: Path, nolar: list[int], sessiz_kisalt: bool = True) -> li
     eksik = [n for n in nolar if n not in bolumler]
     if eksik:
         raise BolumHatasi(f"olmayan bölüm: {', '.join(map(str, eksik))} (bölümler: {', '.join(map(str, bolumler))})")
-    yol = Path(seans) / "onizleme" / "nefes.json"
+    yol = Y.secim(Path(seans)) / "nefes.json"
     nefesler = json_oku(yol) if yol.exists() else []
     out: list[dict] = []
     onceki: Bolum | None = None
@@ -290,7 +291,7 @@ def kesim_anlari(plan: dict, seans: Path) -> list[float]:
 
 
 def kesim_seridi(seans: Path, video: Path) -> Path:
-    """Her kesimin hemen önceki ve sonraki karesi yan yana, altında zamanı: `cikti/kesimler.jpg`. Videonun
+    """Her kesimin hemen önceki ve sonraki karesi yan yana, altında zamanı: `2 - Seçim/kesimler.jpg`. Videonun
     tamamını izlemeden geçişleri (sıçrama, yarım kalan hareket, menü) gözden geçirmek için."""
     import subprocess
     import tempfile
@@ -317,7 +318,8 @@ def kesim_seridi(seans: Path, video: Path) -> Path:
                                 "-vf", f"scale={KESIM_KARE_GEN}:{yuk}", str(jpg)], check=True)
                 tuval.paste(Image.open(jpg), (x0 + j * (KESIM_KARE_GEN + ic), y0))
             ciz.text((x0 + 2, y0 + yuk + 2), f"{n + 1}. kesim {_dk(c)}", fill=(230, 230, 230))
-    yol = seans / "cikti" / "kesimler.jpg"
+    yol = Y.secim(seans) / "kesimler.jpg"
+    yol.parent.mkdir(parents=True, exist_ok=True)
     tuval.save(yol, quality=85)
     return yol
 
@@ -350,11 +352,11 @@ def hazirla_bolumler(seans: Path) -> dict:
     from tools.adaylar import adaylari_bul, onizleme_uret
     from tools.kanal import kanal
     seans = Path(seans)
-    a = seans / "analiz"
+    a = Y.arac(seans)
     paragraflar: list[Paragraf] = []
     nefesler: list[dict] = []
     yedek: list[str] = []
-    for v in videolar(seans / "kayitlar"):
+    for v in videolar(Y.kayitlar(seans)):
         oz = json_oku(a / f"{v.stem}.ozellik.json")
         sure = len(oz["loud"]) * oz["adim"]
         arac_yol = a / f"{v.stem}.arac.json"
@@ -372,7 +374,7 @@ def hazirla_bolumler(seans: Path) -> dict:
         mik = kanal().mikrofon_izi
         paragraflar += paragraflar_cikar(kel, v.name, len(paragraflar) + 1, mik if mik in izler else None)
         nefesler += nefes_adaylari(kel, oz, arac, v.name, sure)
-    o = seans / "onizleme"
+    o = Y.secim(seans)
     json_yaz(o / "paragraflar.json", paragraflar)
     json_yaz(o / "nefes.json", nefesler)
     (o / "konusma.md").write_text(_konusma_md(paragraflar, yedek), encoding="utf-8")
@@ -393,9 +395,9 @@ if __name__ == "__main__":
         elif sys.argv[1] == "onizle":
             print(bolum_onizleme_uret(s))
         elif sys.argv[1] == "kesimler":
-            from tools.kurgu import _dosya_adi, uzun_klasoru
+            from tools.kurgu import _dosya_adi
             plan = json_oku(s / "kurgu.json")
-            print(kesim_seridi(s, uzun_klasoru(s) / f"{_dosya_adi(plan['baslik'])}.mp4"))
+            print(kesim_seridi(s, Y.uzun(s) / f"{_dosya_adi(plan['baslik'])}.mp4"))
         else:
             nolar = [x for x in sys.argv[3:] if x != "--sessiz-kalsin"]
             if not nolar or not all(x.isdigit() for x in nolar):

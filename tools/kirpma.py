@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools import yollar as Y
 from tools.ortak import json_oku
 
 KENAR_MAX = 1.5      # kenar başına en çok kırpılan sn
@@ -20,7 +21,7 @@ FRAGMAN_DISI = 3.0   # Short'un ilk bu kadar sn'si fragman için aranmaz (zaten 
 
 
 def _ozellik(seans: Path, video: str) -> dict | None:
-    p = Path(seans) / "analiz" / f"{Path(video).stem}.ozellik.json"
+    p = Y.arac(Path(seans)) / f"{Path(video).stem}.ozellik.json"
     return json_oku(p) if p.exists() else None
 
 

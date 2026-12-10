@@ -10,6 +10,7 @@ import argparse
 import re
 from pathlib import Path
 
+from tools import yollar as Y
 from tools.altyazi import BOSLUK_SN
 from tools.kurgu import _kelimeler
 from tools.ortak import json_oku, json_yaz
@@ -61,7 +62,7 @@ def ice(seans: Path) -> int:
     """altyazi_duzelt.txt'de metni değişen satırları duzeltme.json'a işler (aynı aralık varsa günceller).
     Döner: yazılan/güncellenen düzeltme sayısı."""
     seans = Path(seans)
-    duz_yol = seans / "duzeltme.json"
+    duz_yol = Y.arac(seans) / "duzeltme.json"
     duzeltmeler = json_oku(duz_yol) if duz_yol.exists() else []
 
     def anahtar(d):

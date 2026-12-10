@@ -7,6 +7,7 @@ from PIL import Image
 
 from tools import efekt
 from tools.ortak import FF, Kelime
+from tools import yollar as Y
 
 
 def _katalog(kanal_klasoru, sesler):
@@ -81,8 +82,8 @@ def test_zoom_ifadesi():
 
 def test_dogrula_hatalari(kanal_klasoru, tmp_path):
     seans = tmp_path / "s"
-    (seans / "kayitlar").mkdir(parents=True)
-    (seans / "kayitlar" / "a.mp4").write_bytes(b"")
+    (seans / Y.KAYIT).mkdir(parents=True)
+    (seans / Y.KAYIT / "a.mp4").write_bytes(b"")
     with pytest.raises(efekt.EfektHatasi, match="tur"):
         efekt.efektleri_dogrula([{"video": "a.mp4", "zaman": 1, "tur": "patlama"}], seans)
     with pytest.raises(efekt.EfektHatasi, match="kayıt yok"):
@@ -179,10 +180,10 @@ def test_kurgu_efektli_short_uretir(kanal_klasoru, tmp_path, ornek_video, dikey)
     from tools import kurgu
     from tools.ortak import incele, json_yaz
     s = tmp_path / "seans"
-    for alt in ("kayitlar", "analiz", "cikti"):
+    for alt in (Y.KAYIT, Y.ARAC, Y.SECIM):
         (s / alt).mkdir(parents=True)
-    ornek_video(sure=6, ad="a.mp4", klasor=s / "kayitlar", boyut="640x360")
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json",
+    ornek_video(sure=6, ad="a.mp4", klasor=s / Y.KAYIT, boyut="640x360")
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json",
              [{"metin": "hop", "bas": b, "son": b + 0.2, "iz": 0} for b in (2.0, 2.4, 2.8)])
     Image.new("RGB", (300, 200), (255, 0, 0)).save(kanal_klasoru / "mimler" / "k.png")
     k = _katalog(kanal_klasoru, {"bip": {"dosya": "b.wav", "tur": "kisa_muzik", "lufs": -16, "sure": 1.0}})

@@ -11,6 +11,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from tools import yollar as Y
 
 YEREL = Path(__file__).resolve().parents[1] / "yerel.json"
 SURUM = 1
@@ -182,5 +183,5 @@ def oyun(ad: str | None = None) -> Oyun:
 
 def seans_oyunu(seans: Path) -> Oyun:
     """Seansın oyun profili (`seans/seans.json` → `"oyun"`); dosya yoksa kanalın varsayılan oyunu."""
-    yol = Path(seans) / "seans.json"
+    yol = Y.arac(Path(seans)) / "seans.json"
     return oyun(json.loads(yol.read_text(encoding="utf-8")).get("oyun") if yol.exists() else None)

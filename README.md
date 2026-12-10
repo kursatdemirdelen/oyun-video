@@ -48,7 +48,7 @@ Bir örnek sohbet:
 
 > **Sen:** yeni seans: cuma gecesi
 >
-> **Claude:** 14 aday an buldum, önizlemeler `onizleme/` klasöründe.
+> **Claude:** 14 aday an buldum, önizlemeler `2 - Seçim/` klasöründe.
 >
 > **Sen:** 2, 5, 9 ve 11'i al; 5 ile 9 Short olsun, başlık "Son virajda kaza", müzik hızlı olan.
 >
@@ -138,7 +138,7 @@ Claude Code'da şunları demen yeterli:
 
 ```powershell
 .venv\Scripts\python -m tools.akis hazirla <ad> [--oyun <oyun>]   # kayıt → seans → konuşma paragrafları / aday önizlemeleri
-# onizleme/adaylar.md'den anları seç, kurgu.json yaz (örnek: docs/kurgu-ornegi.json)
+# 2 - Seçim/adaylar.md'den anları seç, kurgu.json yaz (örnek: docs/kurgu-ornegi.json)
 .venv\Scripts\python -m tools.bolumler onizle <seans>             # bolumler.json'dan bölüm önizlemeleri
 .venv\Scripts\python -m tools.bolumler derleme <seans> 3 1 5      # seçilen bölümlerden uzun video planı
 .venv\Scripts\python -m tools.altyazi_duzelt disa <seans>          # altyazıyı düzenlenebilir metne dök

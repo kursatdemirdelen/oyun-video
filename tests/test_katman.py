@@ -6,6 +6,7 @@ from PIL import Image
 
 from tools import katman
 from tools.katman import sayac_png, tam_kare_png, tetik_png, yazi_png
+from tools import yollar as Y
 
 YATAY, DIKEY = (2560, 1440), (1080, 1920)
 
@@ -141,8 +142,8 @@ def test_tetik_katmanlari_gercek_cizimle(kanal_yolu, tmp_path, monkeypatch):
     kanal_yolu(mimler=tmp_path)
     _gorsel(tmp_path / "e46.jpg", (300, 200))
     s = tmp_path / "seans"
-    (s / "analiz").mkdir(parents=True)
-    json_yaz(s / "analiz" / "k.iz0.kelimeler.json", [Kelime("E46", 1.0, 1.3, 0), Kelime("E46", 4.0, 4.3, 0)])
+    (s / Y.ARAC).mkdir(parents=True)
+    json_yaz(s / Y.ARAC / "k.iz0.kelimeler.json", [Kelime("E46", 1.0, 1.3, 0), Kelime("E46", 4.0, 4.3, 0)])
     k = katmanlar_kur([{"video": "k.mp4", "bas": 0, "sure": 10}], s,
                       [{"ad": "e46", "tur": "sayac", "kaliplar": ["e46"], "izler": [0], "gorsel": "e46.jpg",
                         "iz": 2}], YATAY, s / "gorsel")

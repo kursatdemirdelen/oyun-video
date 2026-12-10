@@ -2,14 +2,15 @@ import pytest
 from PIL import Image
 
 from tools.ortak import Kelime, json_yaz
+from tools import yollar as Y
 
 
 def _seans(tmp_path, ornek_video, plan):
     s = tmp_path / "s"
-    for alt in ("kayitlar", "analiz", "cikti"):
+    for alt in (Y.KAYIT, Y.ARAC, Y.SECIM):
         (s / alt).mkdir(parents=True)
-    ornek_video(sure=6, ad="a.mp4", klasor=s / "kayitlar")
-    json_yaz(s / "analiz" / "a.iz0.kelimeler.json", [Kelime("merhaba", 1.0, 1.4, 0), Kelime("son", 4.0, 4.3, 0)])
+    ornek_video(sure=6, ad="a.mp4", klasor=s / Y.KAYIT)
+    json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("merhaba", 1.0, 1.4, 0), Kelime("son", 4.0, 4.3, 0)])
     json_yaz(s / "kurgu.json", {"baslik": "Deneme Gecesi", "shorts": [], **plan})
     return s
 
@@ -53,7 +54,7 @@ def test_kapak_dosyalari(tmp_path, ornek_video, monkeypatch):
     s = _seans(tmp_path, ornek_video, {"kapak": ["E46", "SAYACI"], "derleme": [_p(0, 3)],
                                        "shorts": [{"ad": "çöp", "kapak": ["ÇÖP"], "parcalar": [_p(3, 2)]}]})
     yollar = yayin.kapak_uret(s, model=object())
-    assert yollar == [s / "cikti" / "1 - Uzun video" / "kapak.jpg", s / "cikti" / "2 - Shorts" / "çöp" / "kapak.jpg"]
+    assert yollar == [Y.uzun(s) / "kapak.jpg", Y.short(s, "çöp") / "kapak.jpg"]
     assert Image.open(yollar[0]).size == (1280, 720) and yollar[0].stat().st_size < 2 * 1024 * 1024
     assert Image.open(yollar[1]).size == (1080, 1920)
 
@@ -134,12 +135,11 @@ def test_taslak_kapaklari_plandakiler(tmp_path, ornek_video):
     from tools.yayin import taslak_yaz
     s = _seans(tmp_path, ornek_video, {"derleme": [], "shorts": [{"ad": "yeni", "parcalar": [_p(0, 2)]},
                                                                 {"ad": "uretilmedi", "parcalar": [_p(0, 2)]}]})
-    for ad in ("1 - Uzun video", "2 - Shorts/yeni", "2 - Shorts/eski"):
-        (s / "cikti" / ad).mkdir(parents=True)
-        (s / "cikti" / ad / "kapak.jpg").write_bytes(b"x")
+    for k in (Y.uzun(s), Y.short(s, "yeni"), Y.short(s, "eski")):
+        k.mkdir(parents=True)
+        (k / "kapak.jpg").write_bytes(b"x")
     satir = next(x for x in taslak_yaz(s).read_text("utf-8").splitlines() if x.startswith("- Kapaklar:"))
-    assert satir == "- Kapaklar: 2 - Shorts/yeni/kapak.jpg"
-    assert (s / "cikti" / "yayin metinleri.md").read_text("utf-8") == (s / "yayin_taslak.md").read_text("utf-8")
+    assert satir == "- Kapaklar: Shorts/yeni/kapak.jpg"
 
 
 def _bolumlu(tmp_path, ornek_video, sureler, giris=True):
@@ -154,9 +154,9 @@ def _bolumlu(tmp_path, ornek_video, sureler, giris=True):
         bol.append({"no": i, "baslik": "ABC"[i - 1], "ozet": "", "paragraflar": [i, i]})
         t += sure
     s = _seans(tmp_path, ornek_video, {"giris": giris, "bitis": True, "olu_kirp": False, "derleme": parcalar})
-    json_yaz(s / "onizleme" / "paragraflar.json", par)
-    json_yaz(s / "onizleme" / "bolumler.json", bol)
-    json_yaz(s / "analiz" / "a.ozellik.json", {"video": "a.mp4", "adim": 0.5, "loud": [0.0] * 1000})
+    json_yaz(s / Y.SECIM / "paragraflar.json", par)
+    json_yaz(s / Y.SECIM / "bolumler.json", bol)
+    json_yaz(s / Y.ARAC / "a.ozellik.json", {"video": "a.mp4", "adim": 0.5, "loud": [0.0] * 1000})
     return s
 
 

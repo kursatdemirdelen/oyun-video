@@ -2,6 +2,7 @@ import pytest
 
 from tools.ortak import json_oku
 from tools.seans import seans_olustur
+from tools import yollar as Y
 
 
 def test_tasir_ve_envanter(tmp_path, ornek_video):
@@ -11,12 +12,12 @@ def test_tasir_ve_envanter(tmp_path, ornek_video):
     s = seans_olustur("e36 gecesi", kaynak, kok=tmp_path / "kok", tarih="2026-12-06")
     assert s.name == "2026-12-06_e36 gecesi"
     assert list(kaynak.glob("*.mp4")) == []
-    for alt in ("kayitlar", "analiz", "onizleme", "cikti"):
+    for alt in (Y.KAYIT, Y.ARAC, Y.SECIM):
         assert (s / alt).is_dir()
-    env = sorted(json_oku(s / "envanter.json"), key=lambda d: d["yol"])
+    env = sorted(json_oku(Y.arac(s) / "envanter.json"), key=lambda d: d["yol"])
     assert len(env) == 2
     assert [d["ses_iz"] for d in env] == [2, 1]
-    assert env[0]["yol"].endswith("kayitlar/CarX a.mp4")
+    assert env[0]["yol"].endswith(f"{Y.KAYIT}/CarX a.mp4")
 
 
 def test_ayni_ad_tekrar(tmp_path, ornek_video):
@@ -27,8 +28,8 @@ def test_ayni_ad_tekrar(tmp_path, ornek_video):
     s1 = seans_olustur("deneme", k1, kok=kok, tarih="2026-12-06")
     s2 = seans_olustur("deneme", k2, kok=kok, tarih="2026-12-06")
     assert s2.name == "2026-12-06_deneme_2"
-    assert (s1 / "kayitlar" / "a.mp4").exists()
-    assert not (s1 / "kayitlar" / "b.mp4").exists()
+    assert (s1 / Y.KAYIT / "a.mp4").exists()
+    assert not (s1 / Y.KAYIT / "b.mp4").exists()
 
 
 def test_bos_kaynak_hata(tmp_path):
@@ -43,7 +44,7 @@ def test_ekran_goruntuleri_tasinir(tmp_path, ornek_video):
     (kaynak / "CarX Screenshot 2026.12.07 - 22.10.00.png").write_bytes(b"png")
     (kaynak / "foto.jpg").write_bytes(b"jpg")
     s = seans_olustur("e", kaynak, kok=tmp_path / "kok", tarih="2026-12-07")
-    assert sorted(p.name for p in (s / "ekran").iterdir()) == ["CarX Screenshot 2026.12.07 - 22.10.00.png", "foto.jpg"]
+    assert sorted(p.name for p in Y.ekran(s).iterdir()) == ["CarX Screenshot 2026.12.07 - 22.10.00.png", "foto.jpg"]
     assert not list(kaynak.glob("*.png")) and not list(kaynak.glob("*.jpg"))
 
 
@@ -57,7 +58,7 @@ def test_steam_goruntuleri_kayit_araliginda_kopyalanir(tmp_path, ornek_video):
                "20250101000000_1.jpg", "notlar.txt"):
         (steam / ad).write_bytes(b"x")
     s = seans_olustur("e", kaynak, kok=tmp_path / "kok", tarih="2026-12-07", steam=steam)
-    assert sorted(p.name for p in (s / "ekran").iterdir()) == ["20261207220830_1.jpg", "20261207220930_1.jpg"]
+    assert sorted(p.name for p in Y.ekran(s).iterdir()) == ["20261207220830_1.jpg", "20261207220930_1.jpg"]
     assert (steam / "20261207220930_1.jpg").exists()  # kopya, Steam'de kalır
 
 
@@ -85,14 +86,14 @@ def test_desene_uymayan_kayit_atlanir(tmp_path, ornek_video):
     (steam / "20261207220930_1.jpg").write_bytes(b"x")
     ornek_video(sure=1, ad="benim kaydım.mkv", klasor=kaynak)
     s = seans_olustur("e", kaynak, kok=tmp_path / "kok", steam=steam)
-    assert (s / "kayitlar" / "benim kaydım.mkv").exists() and list((s / "ekran").iterdir()) == []
+    assert (s / Y.KAYIT / "benim kaydım.mkv").exists() and list(Y.ekran(s).iterdir()) == []
 
 
 def test_seans_json_oyun(tmp_path, ornek_video):
     kaynak = tmp_path / "k"
     ornek_video(sure=1, ad="a.mp4", klasor=kaynak)
     s = seans_olustur("e", kaynak, kok=tmp_path / "kok", oyun="carx")
-    assert json_oku(s / "seans.json") == {"oyun": "carx"}
+    assert json_oku(Y.arac(s) / "seans.json") == {"oyun": "carx"}
 
 
 def test_steam_klasoru():
@@ -110,3 +111,24 @@ def test_incele_cli(tmp_path, ornek_video, capsys):
     cikti = capsys.readouterr().out
     assert "ses izi: 1" in cikti and "2560x1440" in cikti and "süre: 2.0 sn" in cikti
     assert "mikrofon_izi: null" in cikti
+
+
+def test_eski_duzen_tasinir(tmp_path):
+    from tools.ortak import json_yaz
+    s = tmp_path / "s"
+    for d in ("kayitlar", "analiz", "onizleme", "ekran", "resolve", "cikti/taslak"):
+        (s / d).mkdir(parents=True)
+    for f in ("kayitlar/a.mp4", "analiz/a.ozellik.json", "onizleme/adaylar.md", "ekran/1.jpg", "resolve/OKU.md",
+              "cikti/taslak/short_x.mp4", "cikti/short_x.mp4", "cikti/kapak_short_x.jpg", "cikti/Gece.mp4",
+              "cikti/kapak.jpg", "envanter.json", "kurgu_eski.json", "yayin_taslak.md", "yayin.md"):
+        (s / f).write_bytes(b"x")
+    json_yaz(s / "kurgu.json", {"baslik": "Gece"})
+    Y.tasi(s)
+    for f in ("1 - Kayıtlar/a.mp4", "1 - Kayıtlar/Ekran görüntüleri/1.jpg", ".arac/a.ozellik.json",
+              ".arac/envanter.json", ".arac/yedek/kurgu_eski.json", ".arac/yedek/yayin_taslak.md",
+              "2 - Seçim/adaylar.md", "2 - Seçim/taslak/short_x.mp4", "3 - Yükle/Shorts/x/x.mp4",
+              "3 - Yükle/Shorts/x/kapak.jpg", "3 - Yükle/Uzun video/Gece.mp4", "3 - Yükle/Uzun video/kapak.jpg",
+              "3 - Yükle/yayın metinleri.md", "4 - Resolve/OKU.md", "kurgu.json"):
+        assert (s / f).is_file(), f
+    assert sorted(p.name for p in s.iterdir()) == [".arac", "1 - Kayıtlar", "2 - Seçim", "3 - Yükle", "4 - Resolve",
+                                                   "kurgu.json"]

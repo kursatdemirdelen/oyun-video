@@ -10,9 +10,9 @@ import shutil
 import sys
 from pathlib import Path
 
+from tools import yollar as Y
 from tools.ortak import incele, json_yaz, videolar
 
-ALT_KLASORLER = ("kayitlar", "analiz", "onizleme", "cikti", "ekran")
 STEAM_KOK = Path(r"C:\Program Files (x86)\Steam\userdata")
 RESIM = (".png", ".jpg", ".jpeg")
 STEAM_PAY = 60  # kayıt aralığının iki yanında bu kadar sn içindeki Steam görüntüleri de alınır
@@ -74,24 +74,24 @@ def seans_olustur(ad: str, kaynak: Path, tarih: str | None = None, steam: Path |
     seans, n = seanslar / temel, 2
     while seans.exists():
         seans, n = seanslar / f"{temel}_{n}", n + 1
-    for alt in ALT_KLASORLER:
-        (seans / alt).mkdir(parents=True)
+    seans.mkdir(parents=True)
+    Y.olustur(seans)
     envanter = []
     for v in kayitlar:
-        hedef = seans / "kayitlar" / v.name
+        hedef = Y.kayitlar(seans) / v.name
         shutil.move(str(v), hedef)
         envanter.append(incele(hedef))
-    json_yaz(seans / "envanter.json", envanter)
+    json_yaz(Y.arac(seans) / "envanter.json", envanter)
     if oyun:
-        json_yaz(seans / "seans.json", {"oyun": oyun})
+        json_yaz(Y.arac(seans) / "seans.json", {"oyun": oyun})
     for f in sorted(kaynak.iterdir()):
         if f.suffix.lower() in RESIM:
-            shutil.move(str(f), seans / "ekran" / f.name)
+            shutil.move(str(f), Y.ekran(seans) / f.name)
     if steam:
         desen = kanal().zaman_deseni
         araliklar = [a for b in envanter if (a := kayit_araligi(b.yol, b.sure, desen))]
         for f in steam_goruntuleri(steam, araliklar):
-            shutil.copy2(f, seans / "ekran" / f.name)
+            shutil.copy2(f, Y.ekran(seans) / f.name)
     return seans
 
 
@@ -114,7 +114,7 @@ def main(argv: list[str]) -> None:
                  "         python -m tools.seans --incele <kayıt dosyası>")
     s = seans_olustur(argv[0], Path(argv[1]))
     print(s)
-    for b in map(incele, videolar(s / "kayitlar")):
+    for b in map(incele, videolar(Y.kayitlar(s))):
         mik = "var" if b.ses_iz >= 2 else "YOK"
         print(f"  {b.yol.name}: {b.sure / 60:.1f} dk, {b.genislik}x{b.yukseklik} {b.fps:g} fps, mikrofon izi {mik}")
 

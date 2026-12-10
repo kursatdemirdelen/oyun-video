@@ -22,14 +22,14 @@ Kanal kurulmamışsa (`KanalHatasi: Kanal kurulmamış`) önce `kanal-kur` skill
 Yarıda kalırsa seans klasörüyle tekrar: `hazirla <seans klasörü>` (taşıma atlanır). Yalnız paragraf adımı:
 `.venv\Scripts\python -m tools.bolumler hazirla <seans>`.
 
-Sohbetli kayıtlar `onizleme/konusma.md`'ye (paragraflar) düşer; az konuşulan kayıtlar (< 20 kelime/dk) eski aday
-listesine (`onizleme/adaylar.md` + önizleme videoları). Oyun profilindeki `terimler` (araç, parça adları) Whisper'a
+Sohbetli kayıtlar `2 - Seçim/konusma.md`'ye (paragraflar) düşer; az konuşulan kayıtlar (< 20 kelime/dk) eski aday
+listesine (`2 - Seçim/adaylar.md` + önizleme videoları). Oyun profilindeki `terimler` (araç, parça adları) Whisper'a
 ipucu olarak gider.
 
 ## 1b. Konuşma bölümleri (sohbetli kayıtlar)
 
 `konusma.md`'yi oku; konu değişince paragrafları bölümlere ayır (genelde 1–3 dk). Konu dışı/istenmeyen laf ayrı
-bölüm olsun ki kullanıcı atabilsin (bölüm içinden kesim yok). `onizleme/bolumler.json` yaz:
+bölüm olsun ki kullanıcı atabilsin (bölüm içinden kesim yok). `2 - Seçim/bolumler.json` yaz:
 `[{"no": 1, "baslik": "Spoiler ve tampon", "ozet": "tek satır", "paragraflar": [3, 7]}]` (aralık kapsayıcı, tek
 kayıtta, çakışmasız; paragraf atlanabilir). Sonra:
 
@@ -37,7 +37,7 @@ kayıtta, çakışmasız; paragraf atlanabilir). Sonra:
 .venv\Scripts\python -m tools.bolumler onizle <seans>    # bolum_NN.jpg/.mp4 + bolumler.md; hata varsa düzelt
 ```
 
-Kullanıcıya `onizleme/bolumler.md`'yi sun (toplam süreyi söyle, süre sınırı koyma); özetleri okur, yalnız
+Kullanıcıya `2 - Seçim/bolumler.md`'yi sun (toplam süreyi söyle, süre sınırı koyma); özetleri okur, yalnız
 kararsız kaldıklarını izler. Seçtiği bölümlerden uzun video (sıra kullanıcının; nefes parçaları ve bölüm içi 2 sn+
 sessizlik kısaltması otomatik):
 
@@ -48,11 +48,11 @@ sessizlik kısaltması otomatik):
 `kurgu.json`'da `derleme` yazılır, altyazı yok, `olu_kirp: false`; başlık, Short'lar, müzik korunur. Müziği seçerken
 sor: konuşmada kısılsın (varsayılan) mı, tamamen sussun mu (`"muzik": {..., "konusmada": "sus"}`; yalnız nefes ve
 giriş/bitişte duyulur; sakin müzik için). Yayın taslağına YouTube bölümleri bölüm başlıklarından otomatik girer.
-Üretimden sonra `.venv\Scripts\python -m tools.bolumler kesimler <seans>` → `cikti/kesimler.jpg` (her kesimin
+Üretimden sonra `.venv\Scripts\python -m tools.bolumler kesimler <seans>` → `2 - Seçim/kesimler.jpg` (her kesimin
 önce/sonra karesi; sıçrama kontrolü).
 
 Short'lar da bölümlerden: bölümün paragraflarından 10–30 sn'lik tek olaylı anı kelime zamanlarıyla seç
-(`analiz/*.kelimeler.json`), 2. adımdaki biçimle.
+(`.arac/*.kelimeler.json`), 2. adımdaki biçimle.
 
 ## 2. Short planı (kullanıcının seçimiyle)
 
@@ -65,16 +65,16 @@ Kullanıcı Short yapılacak adayları söyler. Her biri için öner, kullanıc�
 - **Süre**: 30 sn altı ya da 45–60 sn. 30–45 sn "ölü bölge", 60 sn üstü ve 5 sn altı için `uret` uyarı basar.
 - **Müzik**: Short'un kendi `muzik`'i planınkini ezer, `null` müziksiz. Künye videoya değil açıklamaya yazılır.
 
-`onizleme/adaylar.json`'dan zamanları alıp `kurgu.json` yaz (biçim: `docs/kurgu-ornegi.json`; varsa önceki
+`2 - Seçim/adaylar.json`'dan zamanları alıp `kurgu.json` yaz (biçim: `docs/kurgu-ornegi.json`; varsa önceki
 seansların `kurgu.json`'u). Short adları benzersiz olmalı.
 
 ## 2b. Komik editler (efektler)
 
 Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sevilen/sevilmeyen editler). Öneri akışı:
 
-1. Short'a ve derlemeye giren anların kelimelerini (`analiz/*.kelimeler.json`) tara: yanlış söyleyiş, benzetme,
+1. Short'a ve derlemeye giren anların kelimelerini (`.arac/*.kelimeler.json`) tara: yanlış söyleyiş, benzetme,
    abartı, şaşırma, küfür, ani olay. Tekrar edilen kelimeler: `.venv\Scripts\python -m tools.efekt tekrarlar <seans>`.
-2. `onizleme/edit_listesi.md` yaz: an (kayıt · zaman), edit türü, görsel (konum, giriş, süre), ses (katalog adı),
+2. `2 - Seçim/edit_listesi.md` yaz: an (kayıt · zaman), edit türü, görsel (konum, giriş, süre), ses (katalog adı),
    nerede (D derleme, S Shorts). Görsel ve sesi kullanıcı sağlar (`mimler/`, `efektler/katalog.json`); eksikleri sor.
 3. Kullanıcı onaylayınca `kurgu.json`'a üst düzey `efektler` listesi (biçim: `docs/kurgu-ornegi.json`):
    - `zaman` kaydın kendi saniyesidir; efekt, o an hangi parçaya düşerse orada (derleme ve Shorts) uygulanır.
@@ -102,12 +102,12 @@ girmez (OKU.md).
 Kullanıcı metni düzeltir, "altyazı tamam" der:
 
 ```powershell
-.venv\Scripts\python -m tools.altyazi_duzelt ice <seans>           # duzeltme.json'a işler
+.venv\Scripts\python -m tools.altyazi_duzelt ice <seans>           # .arac/duzeltme.json'a işler
 ```
 
 ## 4. Taslak → son
 
-Her Short önce taslak (540×960, ~10 sn), `cikti/taslak/` altına:
+Her Short önce taslak (540×960, ~10 sn), `2 - Seçim/taslak/` altına:
 
 ```powershell
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad> --taslak
@@ -115,7 +115,7 @@ Her Short önce taslak (540×960, ~10 sn), `cikti/taslak/` altına:
 
 Taslaktan 2–3 kare çıkarıp (başta üst yazı, ortada altyazı) bak; kadraj, yazı taşması ya da altyazı sorunu varsa
 `kurgu.json`'u düzelt, taslağı tekrarla. Kullanıcı onaylayınca son üretim (1080×1920, 60 fps, ~30 Mbps, kapak ve
-`yayin_taslak.md`):
+`3 - Yükle/yayın metinleri.md`):
 
 ```powershell
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad> [--short <ad2>]
@@ -123,8 +123,8 @@ Taslaktan 2–3 kare çıkarıp (başta üst yazı, ortada altyazı) bak; kadraj
 
 `--short` birden çok verilebilir; yalnız seçilenler üretilir, diğer Short'lar ve derleme dokunulmaz.
 
-Son çıktılar yükleme düzeninde: `cikti/1 - Uzun video/` (video + `kapak.jpg`), `cikti/2 - Shorts/<ad>/` (video +
-`kapak.jpg`), `cikti/yayin metinleri.md` (`yayin_taslak.md`'nin kopyası).
+Son çıktılar yükleme düzeninde: `3 - Yükle/Uzun video/` (video + `kapak.jpg`), `3 - Yükle/Shorts/<ad>/` (video +
+`kapak.jpg`), `3 - Yükle/yayın metinleri.md`. Seans düzeninin tamamı: `tools/yollar.py`.
 
 ## 5. Derleme (isteğe bağlı)
 
@@ -132,9 +132,9 @@ Son çıktılar yükleme düzeninde: `cikti/1 - Uzun video/` (video + `kapak.jpg
 .venv\Scripts\python -m tools.akis uret <seans> [--sadece derleme|shorts]
 ```
 
-Derleme (1440p + 1080p), Shorts, `resolve/` paketi (FCPXML + sesler + altyazı + OKU.md), kapaklar ve
-`yayin_taslak.md`. Hızlı kontrol: `.venv\Scripts\python -m tools.kurgu <seans> --onizleme` (720p derleme).
-Bitince süreleri `sureler.json`'dan kısaca bildir.
+Derleme (1440p + 1080p), Shorts, `4 - Resolve/` paketi (FCPXML + sesler + altyazı + OKU.md), kapaklar ve
+`3 - Yükle/yayın metinleri.md`. Hızlı kontrol: `.venv\Scripts\python -m tools.kurgu <seans> --onizleme` (720p derleme).
+Bitince süreleri `.arac/sureler.json`'dan kısaca bildir.
 
 ## Kanal yazı stili
 
