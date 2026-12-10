@@ -65,6 +65,8 @@ if __name__ == "__main__":
     kullanim = "Kullanım: python -m tools.mim oner <seans> [--short AD]"
     if len(sys.argv) < 3 or sys.argv[1] != "oner":
         sys.exit(kullanim)
+    if "--short" in sys.argv and sys.argv.index("--short") + 1 >= len(sys.argv):
+        sys.exit(kullanim)
     ad = sys.argv[sys.argv.index("--short") + 1] if "--short" in sys.argv else None
     try:
         satirlar = oneriler(Path(sys.argv[2]), ad)
