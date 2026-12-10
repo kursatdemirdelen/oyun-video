@@ -297,7 +297,12 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         son = "[yv]"
     cikis_sure = round(sure * (2 if yavas else 1) * 60) / 60
     if efektler:  # zamanlı görseller ve tekrar yazıları (altyazının üstünde, üst yazının altında)
-        kat_ogeler = ef.katman_ogeleri(efektler, cikis_sure, (W, H), dikey, gecici, ad)
+        bant = None
+        if dikey and duzen == "sigdir":  # görseller görüntü bandının içinde (1920 ölçüsüne oran)
+            h = DIKEY[0] * (bilgi.yukseklik - 2 * oyun.ust_kirp) / bilgi.genislik
+            m = DIKEY[1] * SIGDIR_MERKEZ_ORAN
+            bant = ((m - h / 2) / DIKEY[1] + 0.01, (m + h / 2) / DIKEY[1] - 0.01)
+        kat_ogeler = ef.katman_ogeleri(efektler, cikis_sure, (W, H), dikey, gecici, ad, bant)
         if kat_ogeler:
             kg, kf, son = ef.katman_filtresi(kat_ogeler, son, girdi.count("-i"), (W, H), cikis_sure)
             girdi += kg

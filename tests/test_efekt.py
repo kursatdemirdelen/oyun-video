@@ -224,3 +224,14 @@ def test_resolve_gorselleri_sabit_kare(kanal_klasoru, tmp_path):
     out = efekt.resolve_gorselleri(p, (640, 360), 3.0, tmp_path / "g")
     assert len(out) == 4 and out[0]["zaman"] == 4.0 and out[0]["iz"] == 3
     assert all(Image.open(o["dosya"]).size == (640, 360) for o in out)
+
+
+def test_turkce_buyuk_ve_sigdir_bandi():
+    assert efekt.turkce_buyuk("çinli ılık") == "ÇİNLİ ILIK"
+    bant = (0.30, 0.60)
+    for konum in efekt.KONUMLAR:
+        if konum == "tam":
+            continue
+        w, h = efekt._kutu(konum, (1080, 1920), True, bant)
+        x, y = efekt._merkez(konum, w, h, (1080, 1920), True, bant)
+        assert 1920 * 0.30 - 1 <= y - h / 2 and y + h / 2 <= 1920 * 0.60 + 1

@@ -398,24 +398,28 @@ def zoom_filtresi(efektler: list[dict], cikis: float, son: str, boyut: tuple[int
 
 # --- görsel ve tekrar yazısı ----------------------------------------------------------------------------------
 
-def _kutu(konum: str, boyut: tuple[int, int], dikey: bool) -> tuple[int, int]:
-    """Görselin en büyük genişlik/yüksekliği (px)."""
+def turkce_buyuk(metin: str) -> str:
+    return metin.replace("i", "İ").replace("ı", "I").upper()
+
+
+def _kutu(konum: str, boyut: tuple[int, int], dikey: bool, bant=DIKEY_BANT) -> tuple[int, int]:
+    """Görselin en büyük genişlik/yüksekliği (px). Dikeyde köşe görseli bandın %75'ini geçmez."""
     W, H = boyut
     if konum == "tam":
         return (int(W * 0.9), int(H * 0.36)) if dikey else (int(W * 0.78), int(H * 0.8))
-    return (int(W * 0.55), int(H * 0.22)) if dikey else (int(W * 0.3), int(H * 0.36))
+    return (int(W * 0.55), int(H * min(0.22, 0.75 * (bant[1] - bant[0])))) if dikey else (int(W * 0.3), int(H * 0.36))
 
 
-def _merkez(konum: str, w: int, h: int, boyut: tuple[int, int], dikey: bool) -> tuple[int, int]:
+def _merkez(konum: str, w: int, h: int, boyut: tuple[int, int], dikey: bool, bant=DIKEY_BANT) -> tuple[int, int]:
     """Görselin son konumdaki merkezi. Dikeyde üst yazı + altyazı (üstte, ~%35'e kadar) ve Shorts arayüzü (altta)
-    boş kalır: görseller DIKEY_BANT içinde."""
+    boş kalır: görseller `bant` içinde (sığdır düzeninde görüntü bandı)."""
     W, H = boyut
     m = round(W * 0.04)
     if dikey:
-        ust, alt = round(H * DIKEY_BANT[0]), round(H * DIKEY_BANT[1])
+        ust, alt = round(H * bant[0]), round(H * bant[1])
         y_orta = (ust + alt) // 2
         if konum == "tam":
-            return W // 2, round(H * sum(DIKEY_BANT) / 2)
+            return W // 2, round(H * sum(bant) / 2)
         x = {"sag": W - m - w // 2, "sol": m + w // 2}.get(konum.split("_")[0], W // 2)
         y = {"ust": ust + h // 2, "alt": alt - h // 2}.get(konum.split("_")[1] if "_" in konum else "", y_orta)
         if konum in ("ust_orta",):
@@ -481,11 +485,12 @@ def _sprite_uret(img, sure: float, giris: str, hedef: Path) -> tuple[Path, int, 
     return hedef, kw, kh
 
 
-def gorsel_hazirla(dosya: Path, konum: str, boyut: tuple[int, int], dikey: bool, oran: float | None = None):
+def gorsel_hazirla(dosya: Path, konum: str, boyut: tuple[int, int], dikey: bool, oran: float | None = None,
+                   bant=DIKEY_BANT):
     """Mim görselini kutuya sığdırır (RGBA PIL görüntüsü; çerçevesiz)."""
     from PIL import Image, ImageOps
     img = Image.open(dosya).convert("RGBA")
-    kw, kh = _kutu(konum, boyut, dikey)
+    kw, kh = _kutu(konum, boyut, dikey, bant)
     if oran:
         kw = min(int(boyut[0] * float(oran)), boyut[0])
     return ImageOps.contain(img, (kw, kh), Image.LANCZOS)
@@ -502,22 +507,23 @@ def _yazi_gorseli(metin: str, punto: int, renk, aci: float, font: Path):
     return img.rotate(aci, expand=True, resample=Image.BICUBIC)
 
 
-def _tekrar_yerlesim(n: int, boyut: tuple[int, int], dikey: bool) -> list[tuple[int, int, int, float]]:
+def _tekrar_yerlesim(n: int, boyut: tuple[int, int], dikey: bool, bant=DIKEY_BANT) -> list[tuple[int, int, int, float]]:
     """Tekrar yazılarının merkezi, puntosu ve açısı: her yeni yazı daha büyük, sağ-sol dönüşümlü, aşağı iner."""
     W, H = boyut
     out = []
     for i in range(n):
         punto = round((W * (0.10 if dikey else 0.05)) * (1 + 0.22 * i))
         dx = round(W * (0.16 if dikey else 0.12)) * (-1 if i % 2 == 0 else 1)
-        y = round(H * ((DIKEY_BANT[0] + 0.05 + 0.04 * i) if dikey else (0.16 + 0.11 * i)))
+        y = round(H * ((bant[0] + 0.05 + 0.04 * i) if dikey else (0.16 + 0.11 * i)))
         out.append((W // 2 + dx, y, punto, (-7 if i % 2 == 0 else 6)))
     return out
 
 
 def katman_ogeleri(efektler: list[dict], cikis: float, boyut: tuple[int, int], dikey: bool,
-                   gecici: Path, ad: str) -> list[dict]:
+                   gecici: Path, ad: str, bant: tuple[float, float] | None = None) -> list[dict]:
     """Parçanın görsel ve tekrar yazısı katmanları: {"dosya" (.mov), "x", "y" (sol üst, son konum), "a", "b",
-    "giris", "karart"} çıktı zamanında."""
+    "giris", "karart"} çıktı zamanında. `bant`: dikeyde görsel alanı (yüksekliğe oran; yoksa DIKEY_BANT)."""
+    bant = bant or DIKEY_BANT
     from tools.kanal import kanal
     from tools.stil import stil_aktif, stil_fontu
     from tools.ortak import FONT
@@ -530,9 +536,9 @@ def katman_ogeleri(efektler: list[dict], cikis: float, boyut: tuple[int, int], d
             b = min(a + float(e.get("sure", GORSEL_SN)), cikis)
             if b - a < 0.2:
                 continue
-            img = gorsel_hazirla(kanal().mimler / e["dosya"], konum, boyut, dikey, e.get("oran"))
+            img = gorsel_hazirla(kanal().mimler / e["dosya"], konum, boyut, dikey, e.get("oran"), bant)
             mov, kw, kh = _sprite_uret(img, b - a, giris, gecici / f"{ad}_g{j}.mov")
-            cx, cy = _merkez(konum, img.width, img.height, boyut, dikey)
+            cx, cy = _merkez(konum, img.width, img.height, boyut, dikey, bant)
             out.append({"dosya": mov, "x": cx - kw // 2, "y": cy - kh // 2, "w": kw, "h": kh, "a": a, "b": b,
                         "giris": giris, "karart": konum == "tam", "konum": konum})
         elif e["tur"] == "tekrar":
@@ -541,9 +547,9 @@ def katman_ogeleri(efektler: list[dict], cikis: float, boyut: tuple[int, int], d
                 continue
             b = min(anlar[-1] + TEKRAR_KALMA + 0.4, cikis)
             font = stil_fontu("ust") if stil_aktif() else Path(FONT)
-            metin = str(e.get("yazi") or e["kelime"]).upper()
+            metin = turkce_buyuk(str(e.get("yazi") or e["kelime"]))
             metin = metin if metin.endswith(("!", "?")) else metin + "!"
-            for i, ((cx, cy, punto, aci), a) in enumerate(zip(_tekrar_yerlesim(len(anlar), boyut, dikey), anlar)):
+            for i, ((cx, cy, punto, aci), a) in enumerate(zip(_tekrar_yerlesim(len(anlar), boyut, dikey, bant), anlar)):
                 renk = TEKRAR_RENK[min(i, len(TEKRAR_RENK) - 1)]
                 img = _yazi_gorseli(metin, punto, renk, aci, font)
                 mov, kw, kh = _sprite_uret(img, b - a, "pop", gecici / f"{ad}_t{j}_{i}.mov")
