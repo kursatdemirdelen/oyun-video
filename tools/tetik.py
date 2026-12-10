@@ -41,15 +41,13 @@ def _ciz(t: dict, n: int | None, hedef: Path, boyut: tuple[int, int], dikey: boo
 
 def _yerlesim(parcalar: list[dict]) -> tuple[list[tuple[dict, float, float]], float]:
     """Her parça için (parça, çizelge başı, hız katı) ve toplam çizelge süresi; kurgu hattıyla aynı yuvarlama."""
-    from tools.kanal import kanal
-    from tools.kurgu import _mim_suresi
+    from tools.kurgu import parca_mim_suresi
     t0, sonuc = 0.0, []
     for p in parcalar:
         kat = 2 if p.get("yavas") else 1
         sonuc.append((p, t0, kat))
         t0 += round(float(p["sure"]) * kat * 60) / 60
-        if p.get("mim"):
-            t0 += _mim_suresi(kanal().mimler / p["mim"])
+        t0 += parca_mim_suresi(p)
     return sonuc, t0
 
 
