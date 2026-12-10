@@ -12,6 +12,8 @@ from pathlib import Path, PurePath
 import imageio_ffmpeg
 
 FF: str = imageio_ffmpeg.get_ffmpeg_exe()
+# Ses paketleri arasındaki zaman damgası boşluklarını sessizlikle doldurur; çözülen ses videoyla hizalı kalır.
+SES_HIZALA = "aresample=async=1:first_pts=0"
 FONT = "C:/Windows/Fonts/arialbd.ttf"
 
 
