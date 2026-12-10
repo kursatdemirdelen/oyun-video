@@ -68,6 +68,31 @@ Kullanıcı Short yapılacak adayları söyler. Her biri için öner, kullanıc�
 `onizleme/adaylar.json`'dan zamanları alıp `kurgu.json` yaz (biçim: `docs/kurgu-ornegi.json`; varsa önceki
 seansların `kurgu.json`'u). Short adları benzersiz olmalı.
 
+## 2b. Komik editler (efektler)
+
+Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sevilen/sevilmeyen editler). Öneri akışı:
+
+1. Short'a ve derlemeye giren anların kelimelerini (`analiz/*.kelimeler.json`) tara: yanlış söyleyiş, benzetme,
+   abartı, şaşırma, küfür, ani olay. Tekrar edilen kelimeler: `.venv\Scripts\python -m tools.efekt tekrarlar <seans>`.
+2. `onizleme/edit_listesi.md` yaz: an (kayıt · zaman), edit türü, görsel (konum, giriş, süre), ses (katalog adı),
+   nerede (D derleme, S Shorts). Görsel ve sesi kullanıcı sağlar (`mimler/`, `efektler/katalog.json`); eksikleri sor.
+3. Kullanıcı onaylayınca `kurgu.json`'a üst düzey `efektler` listesi (biçim: `docs/kurgu-ornegi.json`):
+   - `zaman` kaydın kendi saniyesidir; efekt, o an hangi parçaya düşerse orada (derleme ve Shorts) uygulanır.
+     `yalniz: "derleme" | "shorts"` sınırlar.
+   - `ses`: katalog adı; `bas`/`sure`/`seviye` katalogu ezer. Mim ve kısa müzik çalarken fon müziği, konuşmalı
+     mimde konuşma kısılır. `kapat: true`: ses küfrü kapatır (bip çalmaz, ses kelimeden 0,05 sn önce başlar).
+   - `zoom`: `sure` (0,8), `oran` (1,25). Altyazı büyümez.
+   - `gorsel`: `mimler/` dosyası; `konum` sag_alt, sol_alt, sag_ust, sol_ust, ust_orta, alt_orta, tam (tam: arka
+     plan kararır); `giris` pop, kay, sars, yok; `sure` (2). Dikeyde altyazı bandının üstünde durur.
+   - `tekrar`: `kelime`; her söyleyişte büyüyen, renk değiştiren yazı (öncekiler kalır).
+   - Parçaya özel müzik: parçada `"muzik": {"dosya", "bas"?, "seviye"?}` (kanal `muzik/`): o parça boyunca fon
+     susar. Drift aralarında aksiyon müziği için.
+4. Sıklık: Shorts'ta 30 sn'de 2–4 efekt, derlemede dakikada 1–2; aynı ses art arda olmaz (`uret` uyarır).
+5. Taslakta (`--short <ad> --taslak`) efekt anlarından kare çıkarıp kontrol et.
+
+Resolve paketinde ses efektleri ayrı iz (A3), görseller sabit kare (V3); zoom ve giriş canlandırmaları pakete
+girmez (OKU.md).
+
 ## 3. Altyazı düzeltme
 
 ```powershell
