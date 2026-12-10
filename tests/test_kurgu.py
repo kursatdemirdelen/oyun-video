@@ -980,3 +980,30 @@ def test_susma_araliklari_bitisikleri_birlestirir():
     p = [{"video": "a", "bas": 0, "sure": 10, "bolum": 1}, {"video": "a", "bas": 12, "sure": 5, "bolum": 1},
          {"video": "a", "bas": 20, "sure": 3}, {"video": "a", "bas": 30, "sure": 4, "bolum": 2}]
     assert _susma_araliklari(p) == [(0.0, 15.0), (18.0, 22.0)]
+
+
+def test_bulanik_gecis_araliklari():
+    from tools.kurgu import BULANIK_SN, bulanik_araliklari
+    p = [_p("a.mp4", gecis="bulanik"), _p("a.mp4"), _p("a.mp4", gecis="bulanik"), _p("a.mp4")]
+    assert bulanik_araliklari(p) == [(0, BULANIK_SN), (BULANIK_SN, 0), (0, BULANIK_SN), (BULANIK_SN, 0)]
+    assert bulanik_araliklari([_p("a.mp4", gecis="bulanik")]) == [(0, 0)]  # son parçadan sonra kesim yok
+
+
+def test_bulanik_gecis_gecersiz(tmp_path):
+    s = _seans(tmp_path)
+    (s / Y.KAYIT / "a.mp4").write_bytes(b"x")
+    with pytest.raises(ValueError, match="gecis"):
+        plan_dogrula({"baslik": "x", "derleme": [_p("a.mp4", gecis="xfade")], "shorts": []}, s)
+
+
+def test_bulanik_gecis_filtresi(tmp_path, ornek_video, monkeypatch):
+    import tools.kurgu as kurgu
+    komutlar = []
+    gercek = kurgu._ff
+    monkeypatch.setattr(kurgu, "_ff", lambda args, **kw: komutlar.append(" ".join(map(str, args))) or gercek(args, **kw))
+    s = _seans(tmp_path)
+    ornek_video(sure=3, ad="a.mp4", klasor=s / Y.KAYIT)
+    kurgu.parca_uret(_p("a.mp4", 0, 2, altyazi=False), s, tmp_path / "o.mov", False, None, None, None, tmp_path,
+                     bulanik=(0.2, 0.3))
+    assert "gblur" in komutlar[-1] and "clip(1-T/0.2000" in komutlar[-1] and "clip((T-1.7000)/0.3000" in komutlar[-1]
+    assert incele(tmp_path / "o.mov").sure == pytest.approx(2.0, abs=0.05)

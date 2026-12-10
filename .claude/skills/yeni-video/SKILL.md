@@ -87,11 +87,13 @@ Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sev
    - `tekrar`: `kelime`; her söyleyişte büyüyen, renk değiştiren yazı (öncekiler kalır).
    - Parçaya özel müzik: parçada `"muzik": {"dosya", "bas"?, "seviye"?}` (kanal `muzik/`): o parça boyunca fon
      susar. Drift aralarında aksiyon müziği için.
+   - Bulanık geçiş: derleme parçasında `"gecis": "bulanik"` → o parçadan sonraki kesim ~0,35 sn yatay bulanıklıkla
+     geçer (süre değişmez). Yalnız sahne/yer değişen kesimlerde, seyrek.
 4. Sıklık: Shorts'ta 30 sn'de 2–4 efekt, derlemede dakikada 1–2; aynı ses art arda olmaz (`uret` uyarır).
 5. Taslakta (`--short <ad> --taslak`) efekt anlarından kare çıkarıp kontrol et.
 
-Resolve paketinde ses efektleri ayrı iz (A3), görseller sabit kare (V3); zoom ve giriş canlandırmaları pakete
-girmez (OKU.md).
+Resolve paketinde ses efektleri ayrı iz (A3), görseller sabit kare (V3); zoom, giriş canlandırmaları ve bulanık geçiş
+pakete girmez (OKU.md).
 
 ## 3. Altyazı düzeltme
 
