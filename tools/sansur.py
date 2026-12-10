@@ -49,12 +49,19 @@ def ifade_max(terimler: list[str]) -> str:
     return terimler[0]
 
 
-def bip_filtresi(araliklar: list[tuple[float, float]], giris: str, cikis: str) -> str:
-    """Aralıklarda giriş sesini susturur ve 1 kHz bip karıştırır (filter_complex parçası)."""
-    if not araliklar:
+def bip_filtresi(araliklar: list[tuple[float, float]], giris: str, cikis: str,
+                 bipsiz: list[tuple[float, float]] = ()) -> str:
+    """Aralıklarda giriş sesini susturur ve 1 kHz bip karıştırır (filter_complex parçası). `bipsiz`: yalnız susturulan
+    aralıklar (küfrü bir ses efekti kapatıyor)."""
+    bipli = [a for a in araliklar if a not in bipsiz]
+    tum = list(araliklar) + [a for a in bipsiz if a not in araliklar]
+    if not tum:
         return f"{giris}anull{cikis}"
-    kosul = ifade_toplam([f"between(t,{a:g},{b:g})" for a, b in araliklar])
+    kosul = ifade_toplam([f"between(t,{a:g},{b:g})" for a, b in tum])
     etiket = cikis.strip("[]")
+    if not bipli:
+        return f"{giris}volume=enable='{kosul}':volume=0{cikis}"
+    bkosul = ifade_toplam([f"between(t,{a:g},{b:g})" for a, b in bipli])
     return (f"{giris}volume=enable='{kosul}':volume=0[{etiket}_m];"
-            f"aevalsrc='0.25*sin(2*PI*1000*t)*({kosul})':s=48000:c=stereo[{etiket}_b];"
+            f"aevalsrc='0.25*sin(2*PI*1000*t)*({bkosul})':s=48000:c=stereo[{etiket}_b];"
             f"[{etiket}_m][{etiket}_b]amix=inputs=2:duration=first:normalize=0{cikis}")

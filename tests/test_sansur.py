@@ -87,3 +87,10 @@ def test_uzun_bip_filtresi_ffmpeg_kurulur():
     r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "anullsrc=d=1:cl=stereo",
                         "-filter_complex", f, "-map", "[s]", "-f", "null", "-"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-300:]
+
+
+def test_bip_filtresi_bipsiz_susturur():
+    from tools.sansur import bip_filtresi
+    f = bip_filtresi([(1, 2), (3, 4)], "[a]", "[b]", bipsiz=[(3, 4)])
+    assert "between(t,3,4)" in f.split("aevalsrc")[0] and "between(t,3,4)" not in f.split("aevalsrc")[1]
+    assert bip_filtresi([(1, 2)], "[a]", "[b]", bipsiz=[(1, 2)]) == "[a]volume=enable='between(t,1,2)':volume=0[b]"
