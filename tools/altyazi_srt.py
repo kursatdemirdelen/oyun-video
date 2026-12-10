@@ -15,9 +15,9 @@ from pathlib import Path
 
 from tools import yollar as Y
 from tools.altyazi_duzelt import _ifadeler
-from tools.kanal import kanal
 from tools.kirpma import fragman_sec
-from tools.kurgu import _mim_suresi
+from tools.efekt import donma_bol
+from tools.kurgu import _ek_suresi
 from tools.ortak import Kelime, json_oku
 from tools.sansur import sansurlenecek, sozluk_oku, yildizla
 
@@ -34,13 +34,14 @@ def _sansurle(metin: str, sozluk: list[str]) -> str:
 
 
 def short_ifadeleri(seans: Path, short: dict, sozluk: list[str] | None = None,
-                    fragman: bool = True) -> list[tuple[float, float, str]]:
-    """Short'un çıkış zaman çizgisinde altyazı ifadeleri: (bas, son, metin). Ağır çekim ×2, mim ve fragman
-    süresi sayılır; altyazısız parça atlanır."""
+                    fragman: bool = True, efektler: list | None = None) -> list[tuple[float, float, str]]:
+    """Short'un çıkış zaman çizgisinde altyazı ifadeleri: (bas, son, metin). Ağır çekim ×2, mim, donma
+    (`efektler`) ve fragman süresi sayılır; altyazısız parça atlanır."""
     seans = Path(seans)
     parcalar = list(short["parcalar"])
     if fragman and short.get("fragman") and (f := fragman_sec(parcalar, seans)):
         parcalar = [f, *parcalar]
+    parcalar = donma_bol(parcalar, efektler, "shorts")
     t0, sonuc = 0.0, []
     for p in parcalar:
         bas, sure = float(p["bas"]), float(p["sure"])
@@ -49,9 +50,7 @@ def short_ifadeleri(seans: Path, short: dict, sozluk: list[str] | None = None,
             for _, b, e, m in _ifadeler(seans, Path(p["video"]).stem, bas, bas + sure):
                 m = _sansurle(m, sozluk) if sozluk else m
                 sonuc.append((t0 + (max(b, bas) - bas) * kat, t0 + (min(e, bas + sure) - bas) * kat, m))
-        t0 += round(sure * kat * 60) / 60
-        if p.get("mim"):
-            t0 += _mim_suresi(kanal().mimler / p["mim"])
+        t0 += round(sure * kat * 60) / 60 + _ek_suresi(p)
     return sonuc
 
 
@@ -97,7 +96,7 @@ def ceviri_disa(seans: Path) -> Path:
     satirlar = ["# Her EN: satırına İngilizce çeviriyi yaz (kısa, konuşma dili, argo karşılığıyla).",
                 "# Boş bırakılan satır İngilizce altyazıda Türkçe kalır. TR: satırlarını değiştirme.", ""]
     for s in plan.get("shorts", []):
-        ifadeler = short_ifadeleri(seans, s, sozluk)
+        ifadeler = short_ifadeleri(seans, s, sozluk, efektler=plan.get("efektler"))
         klasor = Y.short(seans, s["ad"])
         klasor.mkdir(parents=True, exist_ok=True)
         (klasor / f"{s['ad']}.tr.srt").write_text(srt_metni(ifadeler), encoding="utf-8")
@@ -115,7 +114,7 @@ def ceviri_ice(seans: Path) -> int:
     ceviri = _ceviriler(seans / SABLON)
     yazilan = 0
     for s in plan.get("shorts", []):
-        ifadeler = short_ifadeleri(seans, s, sozluk)
+        ifadeler = short_ifadeleri(seans, s, sozluk, efektler=plan.get("efektler"))
         en = [(b, e, ceviri.get((s["ad"], m), m)) for b, e, m in ifadeler]
         if not any((s["ad"], m) in ceviri for _, _, m in ifadeler):
             continue

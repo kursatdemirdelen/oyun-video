@@ -1007,3 +1007,15 @@ def test_bulanik_gecis_filtresi(tmp_path, ornek_video, monkeypatch):
                      bulanik=(0.2, 0.3))
     assert "gblur" in komutlar[-1] and "clip(1-T/0.2000" in komutlar[-1] and "clip((T-1.7000)/0.3000" in komutlar[-1]
     assert incele(tmp_path / "o.mov").sure == pytest.approx(2.0, abs=0.05)
+
+
+def test_donma_klibi(tmp_path, ornek_video, kanal_degistir):
+    import tools.kurgu as kurgu
+    s = _seans(tmp_path)
+    ornek_video(sure=2, ad="a.mp4", klasor=s / Y.KAYIT)
+    parca = kurgu.parca_uret(_p("a.mp4", 0, 1, altyazi=False), s, tmp_path / "p.mov", False, None, None, None,
+                             tmp_path, boyut=(640, 360))
+    d = kurgu.donma_uret(parca, "kitap gibi", 0.7, tmp_path / "d.mov", False, (640, 360), tmp_path)
+    b = incele(d)
+    assert b.sure == pytest.approx(0.7, abs=0.03) and (b.genislik, b.yukseklik) == (640, 360)
+    assert kurgu._ek_suresi({"donma": {"kelime": "x", "sure": 0.7}}) == pytest.approx(0.7)

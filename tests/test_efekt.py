@@ -249,3 +249,25 @@ def test_yay_girisli_sprite_kutusu_tasmaya_yer_birakir(tmp_path):
     img = Image.new("RGBA", (100, 80), (255, 0, 0, 255))
     mov, kw, kh = efekt._sprite_uret(img, 1.0, "yay", tmp_path / "y.mov")
     assert mov.exists() and kw >= 100 * efekt.YAY_TEPE and kh >= 80 * efekt.YAY_TEPE
+
+
+def test_donma_parcayi_boler():
+    e = [{"video": "a.mp4", "zaman": 12.0, "tur": "donma", "kelime": "kitap gibi"},
+         {"video": "a.mp4", "zaman": 40.0, "tur": "donma", "kelime": "yok", "yalniz": "shorts"}]
+    p = [_p("a.mp4", 10.0, 5.0, mim="m.mp4", gecis="bulanik"), _p("b.mp4", 0, 3)]
+    out = efekt.donma_bol(p, e, "derleme")
+    assert [(x["bas"], x["sure"]) for x in out] == [(10.0, 2.0), (12.0, 3.0), (0, 3)]
+    assert out[0]["donma"] == {"kelime": "kitap gibi", "sure": efekt.DONMA_SN}
+    assert not out[0].get("mim") and not out[0].get("gecis")  # mim ve geçiş bölünen parçanın sonunda kalır
+    assert out[1]["mim"] == "m.mp4" and out[1]["gecis"] == "bulanik" and "donma" not in out[1]
+    assert efekt.donma_bol(p, e[1:], "derleme") == p  # yalnız shorts için olan donma derlemeye girmez
+    assert efekt.donma_bol([_p("a.mp4", 10.0, 5.0, yavas=True)], e, "derleme")[0]["sure"] == 5.0  # ağır çekimde yok
+
+
+def test_donma_dogrulama(kanal_klasoru, tmp_path):
+    seans = tmp_path / "s"
+    (Y.kayitlar(seans)).mkdir(parents=True)
+    (Y.kayitlar(seans) / "a.mp4").write_bytes(b"x")
+    efekt.efektleri_dogrula([{"video": "a.mp4", "zaman": 1, "tur": "donma", "kelime": "hop"}], seans)
+    with pytest.raises(efekt.EfektHatasi, match="donma"):
+        efekt.efektleri_dogrula([{"video": "a.mp4", "zaman": 1, "tur": "donma", "sure": 5}], seans)

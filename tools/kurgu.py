@@ -142,7 +142,7 @@ def short_suresi(short: dict) -> float:
     for p in short["parcalar"]:
         if p.get("mim") and (kanal().mimler / p["mim"]).exists():
             sure += _mim_suresi(kanal().mimler / p["mim"])
-    return sure
+    return sure  # donma efektleri sayılmaz (planın efekt listesinde; uyarı için önemsiz)
 
 
 def plan_uyarilari(plan: dict, seans: Path) -> list[str]:
@@ -402,6 +402,34 @@ def _mim_suresi(mim: Path) -> float:
     return MIM_GORSEL_SN if mim.suffix.lower() in GORSEL_UZANTI else round(incele(mim).sure * 60) / 60
 
 
+def _ek_suresi(p: dict) -> float:
+    """Parçanın ardına giren kliplerin süresi: donmuş kare (`donma`) + mim."""
+    ek = round(float(p["donma"]["sure"]) * 60) / 60 if p.get("donma") else 0.0
+    return ek + (_mim_suresi(kanal().mimler / p["mim"]) if p.get("mim") else 0.0)
+
+
+def donma_uret(parca: Path, kelime: str, sure: float, hedef: Path, dikey: bool, boyut: tuple[int, int],
+               gecici: Path) -> Path:
+    """Üretilmiş parçanın son karesini `sure` boyunca dondurur; ortada pop girişli tek kelime, ses sessiz."""
+    W, H = boyut
+    gecici = Path(gecici)
+    kare = gecici / f"{Path(hedef).stem}_kare.png"
+    _ff(["-sseof", "-0.25", "-i", parca, "-an", "-update", "1", kare])  # son çözülen kare kalır
+    girdi = ["-loop", "1", "-framerate", "60", "-i", kare, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
+    f = f"[0:v]scale={W}:{H},setsar=1,fps=60"
+    if kelime.strip():
+        font = stil_fontu("ust") if stil_aktif() else Path(FONT)
+        img = ef._yazi_gorseli(ef.turkce_buyuk(kelime.strip()), round(W * (0.11 if dikey else 0.09)),
+                               (255, 255, 255, 255), 0, font)
+        mov, kw, kh = ef._sprite_uret(img, sure, "pop", gecici / f"{Path(hedef).stem}_kelime.mov")
+        y = round(H * sum(ef.DIKEY_BANT) / 2) if dikey else H // 2
+        girdi += ["-i", mov]
+        f += f"[dk];[dk][2:v]overlay=x={(W - kw) // 2}:y={y - kh // 2}:eof_action=pass"
+    _ff([*girdi, "-filter_complex", f + ",format=yuv420p[v]", "-map", "[v]", "-map", "1:a",
+         "-t", f"{round(sure * 60) / 60:.4f}", *(ARA_VIDEO if dikey else _video_kodla(dikey)), *ARA_SES, hedef])
+    return hedef
+
+
 def mim_uret(mim: Path, hedef: Path, dikey: bool, boyut: tuple[int, int] | None = None) -> Path:
     """Kullanıcının gorseller/mim/ klasöründeki görseli (1.5 sn) ya da videoyu tam ekran parçaya çevirir."""
     W, H = boyut or (DIKEY if dikey else GENIS)
@@ -430,8 +458,7 @@ def _konusma_zamani(seans: Path, parcalar: list[dict]) -> list[tuple[float, floa
                                                    if mikrofon_var(incele(kaynak)) else [])
         aralik += [(t0 + a, t0 + b) for a, b in _goreli(kel, float(p["bas"]), float(p["sure"]))]
         t0 += round(float(p["sure"]) * (2 if p.get("yavas") else 1) * 60) / 60
-        if p.get("mim"):
-            t0 += _mim_suresi(kanal().mimler / p["mim"])
+        t0 += _ek_suresi(p)
     birlesik: list[list[float]] = []
     for a, b in sorted(aralik):
         if birlesik and a - birlesik[-1][1] < 0.6:
@@ -520,8 +547,7 @@ def _susma_araliklari(parcalar: list[dict]) -> list[tuple[float, float]]:
             else:
                 out.append((round(t0, 3), round(t0 + sure, 3)))
         t0 += sure
-        if p.get("mim"):
-            t0 += _mim_suresi(kanal().mimler / p["mim"])
+        t0 += _ek_suresi(p)
     return out
 
 
@@ -672,6 +698,10 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
                    ust_yazi=ust_yazi if i in (ilk, len(parcalar) - 1) else None,
                    ust_anlar=(i == ilk, i == len(parcalar) - 1), bulanik=bulaniklar[i])
         dosyalar.append(d)
+        if p.get("donma"):
+            dd = gecici / f"p{i:03d}_donma.mov"
+            dosyalar.append(donma_uret(d, p["donma"]["kelime"], float(p["donma"]["sure"]), dd, dikey,
+                                       boyut or (DIKEY if dikey else GENIS), gecici))
         if p.get("mim"):
             m = gecici / f"p{i:03d}_mim.mov"
             dosyalar.append(mim_uret(kanal().mimler / p["mim"], m, dikey, boyut))
@@ -746,6 +776,7 @@ def derleme_parcalari(plan: dict, seans: Path) -> list[dict]:
         parcalar = olu_kirp(parcalar, seans)
     if (plan.get("muzik") or {}).get("bpm"):
         parcalar = beat_hizala(parcalar, float(plan["muzik"]["bpm"]))
+    parcalar = ef.donma_bol(parcalar, plan.get("efektler"), "derleme")
     return ef.dagit(parcalar, plan.get("efektler"), "derleme", seans)
 
 
@@ -827,6 +858,7 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                     parcalar = dongu_uygula(parcalar, seans)
                 if (muzik or {}).get("bpm"):
                     parcalar = beat_hizala(parcalar, float(muzik["bpm"]))
+                parcalar = ef.donma_bol(parcalar, plan.get("efektler"), "shorts")
                 parcalar = ef.dagit(parcalar, plan.get("efektler"), "shorts", seans)
                 kunyesiz = {k: v for k, v in muzik.items() if k != "kunye"} if muzik else None  # künye açıklamada
                 kat = _katmanlar({**plan, "muzik": kunyesiz}, parcalar, seans, boyut, gecici / f"katman_short_{i}", True)

@@ -9,6 +9,7 @@ parçanın içine düşen her çıktıda uygulanır (`yalniz`: "derleme" / "shor
     {"video": "...mp4", "zaman": 590.0, "tur": "gorsel", "dosya": "eclipse.jpg", "konum": "sag_alt",
      "giris": "pop", "sure": 2.0}                                              # giris: pop/kay/sars/yay/yok
     {"video": "...mp4", "zaman": 176.0, "tur": "tekrar", "kelime": "hop"}           # transkriptteki tekrar dizisi
+    {"video": "...mp4", "zaman": 437.6, "tur": "donma", "kelime": "kitap gibi"}     # kare donar, ses susar, tek kelime
 
 Ses efekti katalogdan okunur: kesim (`bas`, `sure`), yükseklik (`lufs` → hedef LUFS'e getirilir, üstüne `seviye`).
 Türün varsayılanları (fon/konuşma kısma, yumuşatma) burada sabittir. `kapat: true`: ses bir küfrü kapatır; o kelimenin
@@ -26,7 +27,7 @@ from pathlib import Path
 from tools import yollar as Y
 from tools.ortak import FF, Kelime
 
-TURLER = ("ses", "zoom", "gorsel", "tekrar")
+TURLER = ("ses", "zoom", "gorsel", "tekrar", "donma")
 KONUMLAR = ("sag_alt", "sol_alt", "sag_ust", "sol_ust", "ust_orta", "alt_orta", "tam")
 GIRISLER = ("pop", "kay", "sars", "yay", "yok")
 HEDEF_LUFS = -16.0
@@ -54,6 +55,8 @@ GORSEL_SN = 2.0
 DIKEY_BANT = (0.36, 0.62)  # dikeyde görsel ve tekrar yazısı alanı (yüksekliğe oran): altyazının altı, arayüzün üstü
 POP_SN, KAY_SN, SARS_SN, CIKIS_SN = 0.25, 0.3, 0.35, 0.2
 YAY_SN, YAY_TEPE = 0.7, 1.28  # yaylı giriş: bu sürede yerine oturur; en çok bu orana taşar (sprite kutusu)
+
+DONMA_SN, DONMA_EN_COK = 0.7, 2.0  # sn: donma süresi (varsayılan, en çok); video bu kadar uzar
 
 TEKRAR_ARALIK = 1.6  # sn: bir tekrar dizisinde iki söyleyiş arası en fazla
 TEKRAR_EN_AZ = 3
@@ -174,6 +177,9 @@ def efektleri_dogrula(efektler: list, seans: Path) -> None:
         elif e["tur"] == "tekrar":
             if not str(e.get("kelime", "")).strip():
                 raise EfektHatasi(f"{ad}: tekrar için 'kelime' gerekli")
+        elif e["tur"] == "donma":
+            if not 0 < float(e.get("sure", DONMA_SN)) <= DONMA_EN_COK:
+                raise EfektHatasi(f"{ad}: donma süresi 0–{DONMA_EN_COK} sn olmalı")
 
 
 def efekt_uyarilari(efektler: list, hedef: str) -> list[str]:
@@ -213,7 +219,7 @@ def dagit(parcalar: list[dict], efektler: list | None, hedef: str, seans: Path |
             liste.append({"tur": "ses", "muzik": m["dosya"], "bas": float(m.get("bas", 0.0)), "sure": cikis,
                           **({"seviye": m["seviye"]} if "seviye" in m else {}), "t": 0.0})
         for e in efektler:
-            if e["video"] != p["video"]:
+            if e["video"] != p["video"] or e["tur"] == "donma":  # donma parçayı böler (donma_bol), katman değil
                 continue
             z = float(e["zaman"])
             if e["tur"] == "ses" and e.get("kapat"):
@@ -229,6 +235,30 @@ def dagit(parcalar: list[dict], efektler: list | None, hedef: str, seans: Path |
                 continue
             liste.append({**e, "t": round(max(z - bas, 0.0) * kat, 3)})
         out.append({**p, "efekt": liste, "_cikis": cikis} if liste else p)
+    return out
+
+
+def donma_bol(parcalar: list[dict], efektler: list | None, hedef: str) -> list[dict]:
+    """Donma efektlerinin düştüğü parçaları o anda ikiye böler; ilk yarıya `"donma": {"kelime", "sure"}` yazılır
+    (birleştirmede ardına donmuş kare klibi girer). Mim ve geçiş ikinci yarıda kalır. Ağır çekim parça bölünmez.
+    Girdiyi değiştirmez."""
+    donmalar = sorted((e for e in (efektler or []) if e.get("tur") == "donma" and e.get("yalniz") in (None, hedef)),
+                      key=lambda e: float(e["zaman"]))
+    if not donmalar:
+        return parcalar
+    out = []
+    for p in parcalar:
+        kalan = p
+        for e in donmalar:
+            bas, sure, z = float(kalan["bas"]), float(kalan["sure"]), float(e["zaman"])
+            if e["video"] != kalan["video"] or kalan.get("yavas") or not (bas + 0.1 < z < bas + sure - 0.1):
+                continue
+            ilk = {k: v for k, v in kalan.items() if k not in ("mim", "gecis")}
+            ilk.update(sure=round(z - bas, 3), donma={"kelime": str(e.get("kelime", "")),
+                                                     "sure": float(e.get("sure", DONMA_SN))})
+            out.append(ilk)
+            kalan = {**kalan, "bas": round(z, 3), "sure": round(bas + sure - z, 3)}
+        out.append(kalan)
     return out
 
 

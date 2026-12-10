@@ -85,6 +85,8 @@ Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sev
    - `gorsel`: `gorseller/mim/` dosyası; `konum` sag_alt, sol_alt, sag_ust, sol_ust, ust_orta, alt_orta, tam (tam: arka
      plan kararır); `giris` pop, kay, sars, yay (esneyerek oturur), yok; `sure` (2). Dikeyde altyazı bandının üstünde durur.
    - `tekrar`: `kelime`; her söyleyişte büyüyen, renk değiştiren yazı (öncekiler kalır).
+   - `donma`: `kelime` (boş olabilir), `sure` (0,7; en çok 2): o anda kare donar, ses susar, ortada tek kelime
+     belirir; video `sure` kadar uzar. Punch line anı için, videoda bir-iki kez.
    - Parçaya özel müzik: parçada `"muzik": {"dosya", "bas"?, "seviye"?}` (kanal `muzik/`): o parça boyunca fon
      susar. Drift aralarında aksiyon müziği için.
    - Bulanık geçiş: derleme parçasında `"gecis": "bulanik"` → o parçadan sonraki kesim ~0,35 sn yatay bulanıklıkla
@@ -92,8 +94,8 @@ Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sev
 4. Sıklık: Shorts'ta 30 sn'de 2–4 efekt, derlemede dakikada 1–2; aynı ses art arda olmaz (`uret` uyarır).
 5. Taslakta (`--short <ad> --taslak`) efekt anlarından kare çıkarıp kontrol et.
 
-Resolve paketinde ses efektleri ayrı iz (A3), görseller sabit kare (V3); zoom, giriş canlandırmaları ve bulanık geçiş
-pakete girmez (OKU.md).
+Resolve paketinde ses efektleri ayrı iz (A3), görseller sabit kare (V3); zoom, giriş canlandırmaları, bulanık geçiş ve
+donma pakete girmez (OKU.md).
 
 ## 3. Altyazı düzeltme
 

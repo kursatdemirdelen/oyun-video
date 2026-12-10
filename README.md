@@ -65,7 +65,7 @@ Bir örnek sohbet:
 | 💬 **Altyazı** | Kelime kelime vurgulanan altyazı, küfürlere otomatik bip |
 | 🔊 **Ses** | Mikrofon uğultusu temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
 | ✨ **Katmanlar** | Belirli kelimeler söylenince ekrana gelen görseller ve sayaçlar |
-| 🤡 **Komik editler** | Ses efekti ve mim sesleri, yakınlaşma, pop/kay/sars/yay girişli görseller, bulanık geçiş, tekrar edilen kelimeye büyüyen yazı, drift aralarında aksiyon müziği |
+| 🤡 **Komik editler** | Ses efekti ve mim sesleri, yakınlaşma, pop/kay/sars/yay girişli görseller, bulanık geçiş, donma + tek kelime, tekrar edilen kelimeye büyüyen yazı, drift aralarında aksiyon müziği |
 | 🗣️ **Konuşma bölümleri** | Sohbetli uzun kayıtlar konulara bölünür; seçtiğin bölümlerden uzun video, aralarda kısa nefes anları, YouTube bölüm listesi |
 | 🖼️ **Yayın paketi** | Video ve Short kapakları, bölüm zamanlı açıklama taslağı, etiketler |
 | 🎞️ **Resolve paketi** | FCPXML zaman çizelgesi, parça sesleri, müzik, ses efektleri, `.srt` altyazı, katman görselleri |
