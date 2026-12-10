@@ -108,3 +108,11 @@ def test_gecersiz_duzen():
     from tools.dikey import dikey_filtre
     with pytest.raises(ValueError, match="duzen"):
         dikey_filtre("yan", 0, (1080, 1920))
+
+
+def test_orantili_bant_sigdirdan_yuksek():
+    from tools.dikey import bant_yuksekligi, dikey_filtre, sigdir_alt_bosluk
+    assert bant_yuksekligi("sigdir", (2560, 1440), 0, 1080) == 608
+    assert bant_yuksekligi("orantili", (2560, 1440), 0, 1080) == 810
+    assert "crop='min(iw" in dikey_filtre("orantili", 0, (1080, 1920))
+    assert sigdir_alt_bosluk((2560, 1440), 0, (1080, 1920), "orantili") < sigdir_alt_bosluk((2560, 1440), 0, (1080, 1920))

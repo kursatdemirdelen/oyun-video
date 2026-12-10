@@ -21,7 +21,8 @@ from tools.stil import stil_aktif, stil_fontu, ust_yazi_png, ust_yazi_satir_sayi
 from tools.kirpma import fragman_sec, olu_kirp
 from tools.marka_video import bitis_uret, giris_uret
 from tools.katman import KUNYE_DIKEY_UST, yazi_png
-from tools.dikey import DUZENLER, SIGDIR_MERKEZ_ORAN, dikey_filtre, dikey_ham_uret, sigdir_alt_bosluk
+from tools.dikey import (BANTLI, DUZENLER, SIGDIR_MERKEZ_ORAN, bant_yuksekligi, dikey_filtre, dikey_ham_uret,
+                         sigdir_alt_bosluk)
 from tools.kanal import TAKIP_SINIFLARI, kanal, seans_oyunu
 from tools.ortak import (FF, FONT, Kelime, incele, kodlayici,
                          json_oku, mikrofon_var)
@@ -266,8 +267,8 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
         f = [f"[0:v]scale={W}:{H},setsar=1[s]"]
     elif dikey:
         f = [dikey_filtre(duzen, oyun.ust_kirp, (W, H))]
-        if duzen == "sigdir":  # altyazı görüntünün üstünde kalsın (ASS ölçüsü her zaman 1080x1920)
-            alt_bosluk = sigdir_alt_bosluk((bilgi.genislik, bilgi.yukseklik), oyun.ust_kirp, DIKEY)
+        if duzen in BANTLI:  # altyazı görüntünün altındaki bantta (ASS ölçüsü her zaman 1080x1920)
+            alt_bosluk = sigdir_alt_bosluk((bilgi.genislik, bilgi.yukseklik), oyun.ust_kirp, DIKEY, duzen)
     else:
         k = oyun.ust_kirp
         f = [f"[0:v]fps=60,crop=iw:ih-{2 * k}:0:{k},scale={W}:{H},setsar=1[s]"]
@@ -298,8 +299,8 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
     cikis_sure = round(sure * (2 if yavas else 1) * 60) / 60
     if efektler:  # zamanlı görseller ve tekrar yazıları (altyazının üstünde, üst yazının altında)
         bant = None
-        if dikey and duzen == "sigdir":  # görseller görüntü bandının içinde (1920 ölçüsüne oran)
-            h = DIKEY[0] * (bilgi.yukseklik - 2 * oyun.ust_kirp) / bilgi.genislik
+        if dikey and duzen in BANTLI:  # görseller görüntü bandının içinde (1920 ölçüsüne oran)
+            h = bant_yuksekligi(duzen, (bilgi.genislik, bilgi.yukseklik), oyun.ust_kirp, DIKEY[0])
             m = DIKEY[1] * SIGDIR_MERKEZ_ORAN
             bant = ((m - h / 2) / DIKEY[1] + 0.01, (m + h / 2) / DIKEY[1] - 0.01)
         kat_ogeler = ef.katman_ogeleri(efektler, cikis_sure, (W, H), dikey, gecici, ad, bant)
@@ -309,8 +310,8 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
             f += kf
     if dikey and (ust_yazi or baslik):  # üst yazı başta/sonda; başlık kartı aynı stilde, yalnız başta
         bant = None
-        if duzen == "sigdir":  # görüntünün üstündeki siyah bant (1080 ölçüsünde)
-            h = DIKEY[0] * (bilgi.yukseklik - 2 * oyun.ust_kirp) / bilgi.genislik
+        if duzen in BANTLI:  # görüntünün üstündeki siyah bant (1080 ölçüsünde)
+            h = bant_yuksekligi(duzen, (bilgi.genislik, bilgi.yukseklik), oyun.ust_kirp, DIKEY[0])
             bant = DIKEY[1] * SIGDIR_MERKEZ_ORAN - h / 2
         pencere = ust_pencereleri(cikis_sure, *ust_anlar) if ust_yazi else [(0.0, min(BASLIK_SN, cikis_sure))]
         son = _ust_yazi_ekle(ust_yazi or baslik, girdi, f, son, gecici, ad, (W, H), bant, cikis_sure, pencere)

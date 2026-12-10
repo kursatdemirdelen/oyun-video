@@ -34,9 +34,11 @@ KAPAT_ONCE = 0.05  # sn: küfrü kapatan ses kelimeden bu kadar önce başlar
 FPS = 60
 
 # Ses türleri: seviye (dB), fon müziği kısma oranı (1 = susar), konuşma kısma oranı, giriş/çıkış yumuşatması (sn).
+# Konuşma/oyun sesi varsayılan olarak kısılmaz (kullanıcı: efekt orijinal sesi kesince güzel olmuyor); öğede
+# "konusma": 0.5 gibi elle verilebilir.
 SES_TURLERI = {
-    "mim": {"seviye": 0.0, "fon": 0.75, "konusma": 0.68, "fade": (0.02, 0.05)},
-    "kufurlu_mim": {"seviye": 0.0, "fon": 0.75, "konusma": 0.68, "fade": (0.02, 0.01)},
+    "mim": {"seviye": 0.0, "fon": 0.75, "konusma": 0.0, "fade": (0.02, 0.05)},
+    "kufurlu_mim": {"seviye": 0.0, "fon": 0.75, "konusma": 0.0, "fade": (0.02, 0.01)},
     "kapatma": {"seviye": 0.0, "fon": 0.0, "konusma": 0.0, "fade": (0.01, 0.05)},
     "vurgu": {"seviye": -3.0, "fon": 0.0, "konusma": 0.0, "fade": (0.01, 0.05)},
     "kisa_muzik": {"seviye": -8.0, "fon": 1.0, "konusma": 0.0, "fade": (0.05, 0.3)},
