@@ -75,14 +75,14 @@ Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sev
 1. Short'a ve derlemeye giren anların kelimelerini (`.arac/*.kelimeler.json`) tara: yanlış söyleyiş, benzetme,
    abartı, şaşırma, küfür, ani olay. Tekrar edilen kelimeler: `.venv\Scripts\python -m tools.efekt tekrarlar <seans>`.
 2. `2 - Seçim/edit_listesi.md` yaz: an (kayıt · zaman), edit türü, görsel (konum, giriş, süre), ses (katalog adı),
-   nerede (D derleme, S Shorts). Görsel ve sesi kullanıcı sağlar (`mimler/`, `efektler/katalog.json`); eksikleri sor.
+   nerede (D derleme, S Shorts). Görsel ve sesi kullanıcı sağlar (`gorseller/mim/`, `efektler/katalog.json`); eksikleri sor.
 3. Kullanıcı onaylayınca `kurgu.json`'a üst düzey `efektler` listesi (biçim: `docs/kurgu-ornegi.json`):
    - `zaman` kaydın kendi saniyesidir; efekt, o an hangi parçaya düşerse orada (derleme ve Shorts) uygulanır.
      `yalniz: "derleme" | "shorts"` sınırlar.
    - `ses`: katalog adı; `bas`/`sure`/`seviye` katalogu ezer. Mim ve kısa müzik çalarken fon müziği, konuşmalı
      mimde konuşma kısılır. `kapat: true`: ses küfrü kapatır (bip çalmaz, ses kelimeden 0,05 sn önce başlar).
    - `zoom`: `sure` (0,8), `oran` (1,25). Altyazı büyümez.
-   - `gorsel`: `mimler/` dosyası; `konum` sag_alt, sol_alt, sag_ust, sol_ust, ust_orta, alt_orta, tam (tam: arka
+   - `gorsel`: `gorseller/mim/` dosyası; `konum` sag_alt, sol_alt, sag_ust, sol_ust, ust_orta, alt_orta, tam (tam: arka
      plan kararır); `giris` pop, kay, sars, yok; `sure` (2). Dikeyde altyazı bandının üstünde durur.
    - `tekrar`: `kelime`; her söyleyişte büyüyen, renk değiştiren yazı (öncekiler kalır).
    - Parçaya özel müzik: parçada `"muzik": {"dosya", "bas"?, "seviye"?}` (kanal `muzik/`): o parça boyunca fon

@@ -28,7 +28,7 @@ def test_eksik_alanlar_varsayilan(tmp_path):
 def test_turkce_bosluklu_yol(tmp_path):
     klasor = _yaz(tmp_path / "Kanal Ş", _asgari())
     k = kanal_oku(klasor)
-    assert k.mimler == klasor / "mimler" and k.muzik == klasor / "muzik"
+    assert k.mimler == klasor / "gorseller" / "mim" and k.muzik == klasor / "muzik"
     assert k.seanslar == klasor / "seanslar" and k.sozluk == klasor / "sozluk" / "sansur.txt"
 
 
@@ -126,3 +126,11 @@ def test_oyun_terimleri(tmp_path):
     assert k.oyunlar["g"].terimler == ["E92", "N54"]
     with pytest.raises(KanalHatasi, match="terimler"):
         kanal_oku(_yaz(tmp_path / "k3", _asgari(oyunlar={"g": {"ad": "G", "terimler": "E92"}})))
+
+
+def test_eski_mimler_klasoru_taninir(tmp_path):
+    klasor = _yaz(tmp_path / "k", _asgari())
+    (klasor / "mimler").mkdir()
+    assert kanal_oku(klasor).mimler == klasor / "mimler"  # taşınmamış kanal bozulmaz
+    (klasor / "gorseller" / "mim").mkdir(parents=True)
+    assert kanal_oku(klasor).mimler == klasor / "gorseller" / "mim"

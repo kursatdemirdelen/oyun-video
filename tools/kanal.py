@@ -67,7 +67,9 @@ class Kanal:
 
     @property
     def mimler(self) -> Path:
-        return self.klasor / "mimler"
+        """Mim görselleri: gorseller/mim/. Eski kanallarda (yalnız mimler/ varsa) mimler/."""
+        yeni, eski = self.klasor / "gorseller" / "mim", self.klasor / "mimler"
+        return eski if eski.is_dir() and not yeni.is_dir() else yeni
 
     @property
     def sozluk(self) -> Path:
