@@ -12,14 +12,14 @@ from pathlib import Path
 import numpy as np
 
 from tools import yollar as Y
-from tools.ortak import FF, incele, json_yaz, mikrofon_var, videolar
+from tools.ortak import FF, SES_HIZALA, incele, json_yaz, mikrofon_var, videolar
 
 SR = 16000
 W, H, FPS = 96, 54, 4
 
 
 def _pcm(video: Path, iz: int) -> np.ndarray:
-    raw = subprocess.run([FF, "-v", "error", "-i", str(video), "-map", f"0:a:{iz}", "-ac", "1",
+    raw = subprocess.run([FF, "-v", "error", "-i", str(video), "-map", f"0:a:{iz}", "-af", SES_HIZALA, "-ac", "1",
                           "-ar", str(SR), "-f", "s16le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
 

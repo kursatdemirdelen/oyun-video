@@ -14,7 +14,7 @@ import numpy as np
 
 from tools import yollar as Y
 from tools.kanal import kanal
-from tools.ortak import FF, Kelime, cuda_dll_ekle, cuda_var, incele, json_yaz, mikrofon_var, videolar
+from tools.ortak import FF, SES_HIZALA, Kelime, cuda_dll_ekle, cuda_var, incele, json_yaz, mikrofon_var, videolar
 
 KOK = Path(__file__).resolve().parents[1]
 SUZGEC = "highpass=f=200,lowpass=f=3800,afftdn"
@@ -22,10 +22,11 @@ BOSLUK_SN = 0.8
 
 
 def ses_cikar(video: Path, iz: int, hedef: Path, konusma_suzgeci: bool) -> Path:
-    """İlgili ses izini 16 kHz mono wav olarak çıkarır; sistem izinde konuşma bandı süzgeci."""
+    """İlgili ses izini 16 kHz mono wav olarak çıkarır; sistem izinde konuşma bandı süzgeci. Zaman damgası boşlukları
+    sessizlikle doldurulur (`aresample=async`): atlanırsa kelime zamanları videonun gerisinde kalır."""
     hedef = Path(hedef)
     hedef.parent.mkdir(parents=True, exist_ok=True)
-    af = ["-af", SUZGEC] if konusma_suzgeci else []
+    af = ["-af", ",".join([SES_HIZALA, SUZGEC] if konusma_suzgeci else [SES_HIZALA])]
     subprocess.run([FF, "-v", "error", "-y", "-i", str(video), "-map", f"0:a:{iz}", *af,
                     "-ac", "1", "-ar", "16000", str(hedef)], check=True)
     return hedef
