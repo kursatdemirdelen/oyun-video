@@ -56,6 +56,7 @@ class Kanal:
     oyunlar: dict[str, Oyun]
     transkript_modeli: str = "medium"  # CUDA yokken whisper modeli
     yazi: dict | None = None  # kanal yazı stili (tools.stil); yoksa eski görünüm
+    dongu: bool = False  # Shorts başı son kareye benzeyen kareye kayar (tools.dongu); Short'ta "dongu" ezer
 
     @property
     def seanslar(self) -> Path:
@@ -145,7 +146,7 @@ def kanal_oku(klasor: Path) -> Kanal:
                  zaman_deseni=kayit.get("zaman_deseni") or ZAMAN_DESENLERI[program],
                  giris=bool(v.get("giris", True)), bitis=bool(v.get("bitis", True)),
                  varsayilan_oyun=varsayilan, oyunlar=oyunlar, transkript_modeli=tmodel.strip(),
-                 yazi=_yazi(v.get("yazi")))
+                 yazi=_yazi(v.get("yazi")), dongu=bool(v.get("dongu", False)))
 
 
 def _yazi(y) -> dict | None:

@@ -20,6 +20,7 @@ import numpy as np
 from tools import yollar as Y
 from tools.altyazi import ass_yaz
 from tools.stil import stil_aktif, stil_fontu, ust_yazi_png, ust_yazi_satir_sayisi
+from tools.dongu import dongu_uygula
 from tools.kirpma import fragman_sec, olu_kirp
 from tools.marka_video import bitis_uret, giris_uret
 from tools.katman import KUNYE_DIKEY_UST, yazi_png
@@ -789,6 +790,8 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                 parcalar = s["parcalar"]
                 if s.get("fragman", False) and (f := fragman_sec(parcalar, seans)):  # kanca ilk karede olaydır
                     parcalar = [f, *parcalar]
+                elif s.get("dongu", kanal().dongu):  # fragmanlı Short'ta döngü anlamsız: kanca başta
+                    parcalar = dongu_uygula(parcalar, seans)
                 if (muzik or {}).get("bpm"):
                     parcalar = beat_hizala(parcalar, float(muzik["bpm"]))
                 parcalar = ef.dagit(parcalar, plan.get("efektler"), "shorts", seans)
