@@ -53,7 +53,7 @@ def test_kapak_dosyalari(tmp_path, ornek_video, monkeypatch):
     s = _seans(tmp_path, ornek_video, {"kapak": ["E46", "SAYACI"], "derleme": [_p(0, 3)],
                                        "shorts": [{"ad": "çöp", "kapak": ["ÇÖP"], "parcalar": [_p(3, 2)]}]})
     yollar = yayin.kapak_uret(s, model=object())
-    assert [y.name for y in yollar] == ["kapak.jpg", "kapak_short_çöp.jpg"]
+    assert yollar == [s / "cikti" / "1 - Uzun video" / "kapak.jpg", s / "cikti" / "2 - Shorts" / "çöp" / "kapak.jpg"]
     assert Image.open(yollar[0]).size == (1280, 720) and yollar[0].stat().st_size < 2 * 1024 * 1024
     assert Image.open(yollar[1]).size == (1080, 1920)
 
@@ -134,11 +134,12 @@ def test_taslak_kapaklari_plandakiler(tmp_path, ornek_video):
     from tools.yayin import taslak_yaz
     s = _seans(tmp_path, ornek_video, {"derleme": [], "shorts": [{"ad": "yeni", "parcalar": [_p(0, 2)]},
                                                                 {"ad": "uretilmedi", "parcalar": [_p(0, 2)]}]})
-    (s / "cikti").mkdir(exist_ok=True)
-    for ad in ("kapak.jpg", "kapak_short_yeni.jpg", "kapak_short_eski.jpg"):
-        (s / "cikti" / ad).write_bytes(b"x")
+    for ad in ("1 - Uzun video", "2 - Shorts/yeni", "2 - Shorts/eski"):
+        (s / "cikti" / ad).mkdir(parents=True)
+        (s / "cikti" / ad / "kapak.jpg").write_bytes(b"x")
     satir = next(x for x in taslak_yaz(s).read_text("utf-8").splitlines() if x.startswith("- Kapaklar:"))
-    assert satir == "- Kapaklar: kapak_short_yeni.jpg"
+    assert satir == "- Kapaklar: 2 - Shorts/yeni/kapak.jpg"
+    assert (s / "cikti" / "yayin metinleri.md").read_text("utf-8") == (s / "yayin_taslak.md").read_text("utf-8")
 
 
 def _bolumlu(tmp_path, ornek_video, sureler, giris=True):

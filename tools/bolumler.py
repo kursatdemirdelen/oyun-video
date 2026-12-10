@@ -393,9 +393,9 @@ if __name__ == "__main__":
         elif sys.argv[1] == "onizle":
             print(bolum_onizleme_uret(s))
         elif sys.argv[1] == "kesimler":
-            from tools.kurgu import _dosya_adi
+            from tools.kurgu import _dosya_adi, uzun_klasoru
             plan = json_oku(s / "kurgu.json")
-            print(kesim_seridi(s, s / "cikti" / f"{_dosya_adi(plan['baslik'])}.mp4"))
+            print(kesim_seridi(s, uzun_klasoru(s) / f"{_dosya_adi(plan['baslik'])}.mp4"))
         else:
             nolar = [x for x in sys.argv[3:] if x != "--sessiz-kalsin"]
             if not nolar or not all(x.isdigit() for x in nolar):

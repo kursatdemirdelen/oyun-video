@@ -1,7 +1,8 @@
 """Yayın paketi: video kapakları (thumbnail) ve yükleme metni taslağı.
 
 Kullanım: python -m tools.yayin <seans>
-    → cikti/kapak.jpg (1280x720), cikti/kapak_short_<ad>.jpg (1080x1920), <seans>/yayin_taslak.md
+    → cikti/1 - Uzun video/kapak.jpg (1280x720), cikti/2 - Shorts/<ad>/kapak.jpg (1080x1920),
+      <seans>/yayin_taslak.md (kopyası cikti/yayin metinleri.md)
 Kapak stili (seçilen: "etiket"): araba büyük, üstte siyah konturlu kalın kısa yazı, köşede logo.
 Kaynak kare: `ekran/` görüntüleri öncelikli, yoksa parçalardan en büyük/keskin araçlı kare.
 Kapak yazısı planda `"kapak": ["SATIR 1", "SATIR 2"]` (Short'ta da); yoksa başlıktan.
@@ -200,6 +201,7 @@ def short_kapak_yazisi(s: dict) -> list[str]:
 
 def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list[Path]:
     """Derleme (varsa) ve her Short için kapak yazar; `shorts` verilirse yalnız o Shorts. Döner: yazılan dosyalar."""
+    import tools.kurgu as kurgu
     from tools.kurgu import _dosya_adi, derleme_parcalari
     from tools.kanal import seans_oyunu
     seans = Path(seans)
@@ -213,14 +215,14 @@ def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list
         kaynak = ([{"video": kk["video"], "bas": float(kk["zaman"]), "sure": 0.5}] if kk
                   else derleme_parcalari(plan, seans))
         a = en_iyi(adaylar(seans, kaynak, model, ekran=not kk))
-        sonuc.append(_kaydet(kapak_ciz(a, kapak_satirlari(plan)), seans / "cikti" / "kapak.jpg"))
+        sonuc.append(_kaydet(kapak_ciz(a, kapak_satirlari(plan)), kurgu.uzun_klasoru(seans) / "kapak.jpg"))
     for s in plan.get("shorts", []):
         if shorts and s["ad"] not in shorts:
             continue
         a = en_iyi(adaylar(seans, s["parcalar"], model, ekran=False, kare_sayisi=3))
         yazi = short_kapak_yazisi(s)
         sonuc.append(_kaydet(kapak_ciz_dikey(a, yazi),
-                             seans / "cikti" / f"kapak_short_{_dosya_adi(s['ad'])}.jpg"))
+                             kurgu.short_klasoru(seans, s["ad"]) / "kapak.jpg"))
     return sonuc
 
 
@@ -318,9 +320,9 @@ def taslak_yaz(seans: Path) -> Path:
         if k := (sh.get("muzik", plan.get("muzik")) or {}).get("kunye"):  # videoda yok, açıklamaya girer
             s.append(f"- Açıklamaya: {k}")
         s.append("")
-    adlar = (["kapak.jpg"] if plan.get("derleme") else []) + [
-        f"kapak_short_{kurgu._dosya_adi(sh['ad'])}.jpg" for sh in plan.get("shorts", [])]
-    kapaklar = [a for a in adlar if (seans / "cikti" / a).exists()]  # yalnız plandakiler; eski kapaklar girmez
+    yollar = ([kurgu.uzun_klasoru(seans) / "kapak.jpg"] if plan.get("derleme") else []) + [
+        kurgu.short_klasoru(seans, sh["ad"]) / "kapak.jpg" for sh in plan.get("shorts", [])]
+    kapaklar = [y.relative_to(seans / "cikti").as_posix() for y in yollar if y.exists()]  # yalnız plandakiler
     from tools.kanal import seans_oyunu
     o = seans_oyunu(seans)
     s += ["## Sabit", "", f"- Oyun: {o.ad}", f"- Müzik künyesi: {kunye or '(müzik yok)'}",
@@ -328,6 +330,8 @@ def taslak_yaz(seans: Path) -> Path:
           f"- Kapaklar: {', '.join(kapaklar) or '(henüz üretilmedi)'}", ""]
     yol = seans / TASLAK
     yol.write_text("\n".join(s), encoding="utf-8")
+    (seans / "cikti").mkdir(exist_ok=True)
+    (seans / "cikti" / "yayin metinleri.md").write_text("\n".join(s), encoding="utf-8")  # çıktıların yanında
     return yol
 
 

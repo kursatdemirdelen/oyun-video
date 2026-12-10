@@ -69,7 +69,7 @@ def test_dikey_cikti(tmp_path, ornek_video):
     ornek_video(sure=4, ad="a.mp4", klasor=s / "kayitlar")
     _kurgu(s, shorts=[{"ad": "deneme", "parcalar": [_p("a.mp4", 0.5, 2)]}])
     cikti = uret(s, sadece="shorts")
-    assert cikti[0].name == "short_deneme.mp4"
+    assert cikti[0] == s / "cikti" / "2 - Shorts" / "deneme" / "deneme.mp4"
     b = incele(cikti[0])
     assert (b.genislik, b.yukseklik) == (1080, 1920) and abs(b.sure - 2) < 0.1
 
@@ -809,7 +809,7 @@ def test_yalniz_secilen_short(kanal_yolu, tmp_path, monkeypatch):
     s = _seans(tmp_path)
     _uc_short(s)
     uret(s, shorts=["b"])  # --short tek başına yeter: derleme üretilmez
-    assert ciktilar == ["short_b.mp4"]
+    assert ciktilar == ["b.mp4"]
 
 
 def test_taslak_yolu_ve_boyutu(tmp_path):
@@ -823,7 +823,7 @@ def test_taslak_yolu_ve_boyutu(tmp_path):
     b = incele(out)
     assert out == s / "cikti" / "taslak" / "short_a.mp4"
     assert (b.genislik, b.yukseklik) == (540, 960) and round(b.fps) == 30
-    assert not (s / "cikti" / "short_a.mp4").exists()
+    assert not (s / "cikti" / "2 - Shorts").exists()
 
 
 def test_short_fragman_varsayilan_kapali(kanal_yolu, tmp_path, monkeypatch):

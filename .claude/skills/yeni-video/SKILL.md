@@ -123,6 +123,9 @@ Taslaktan 2–3 kare çıkarıp (başta üst yazı, ortada altyazı) bak; kadraj
 
 `--short` birden çok verilebilir; yalnız seçilenler üretilir, diğer Short'lar ve derleme dokunulmaz.
 
+Son çıktılar yükleme düzeninde: `cikti/1 - Uzun video/` (video + `kapak.jpg`), `cikti/2 - Shorts/<ad>/` (video +
+`kapak.jpg`), `cikti/yayin metinleri.md` (`yayin_taslak.md`'nin kopyası).
+
 ## 5. Derleme (isteğe bağlı)
 
 ```powershell

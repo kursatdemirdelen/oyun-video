@@ -1,7 +1,8 @@
 """Kurgu planından (seans/kurgu.json) geniş derleme, 1080p hafif sürüm ve takipli dikey Shorts üretir.
 
 Kullanım: python -m tools.kurgu <seans> [--sansursuz] [--sadece derleme|shorts]
-Çıktı: cikti/<baslik>.mp4, cikti/<baslik>_1080p.mp4, cikti/short_<ad>.mp4 (sansürsüzde _sansursuz eki)
+Çıktı: cikti/1 - Uzun video/<baslik>.mp4 (+ _1080p), cikti/2 - Shorts/<ad>/<ad>.mp4 (sansürsüzde _sansursuz eki);
+taslak Shorts cikti/taslak/short_<ad>.mp4
 """
 from __future__ import annotations
 
@@ -126,6 +127,20 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
             raise ValueError(f"Geçersiz duzen: {s['duzen']!r} (short {s['ad']}; geçerli: {', '.join(DUZENLER)})")
     if plan.get("efektler"):
         ef.efektleri_dogrula(plan["efektler"], seans)
+
+
+UZUN_KLASOR = "1 - Uzun video"
+SHORTS_KLASOR = "2 - Shorts"
+
+
+def uzun_klasoru(seans: Path) -> Path:
+    """Uzun videonun ve kapağının klasörü."""
+    return Path(seans) / "cikti" / UZUN_KLASOR
+
+
+def short_klasoru(seans: Path, ad: str) -> Path:
+    """Bir Short'un videosu ve kapağı kendi klasöründe."""
+    return Path(seans) / "cikti" / SHORTS_KLASOR / _dosya_adi(ad)
 
 
 def short_suresi(short: dict) -> float:
@@ -761,22 +776,28 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                                          None, gecici, KARARMA_DERLEME, plan.get("muzik"), kat, boyut, vkod,
                                          giris=giris, bitis=bitis))
             else:
-                genis = _bolum_uret(parcalar, seans, hedef / f"{ad}{ek}.mp4", False, sozluk,
+                uzun = uzun_klasoru(seans)
+                uzun.mkdir(parents=True, exist_ok=True)
+                genis = _bolum_uret(parcalar, seans, uzun / f"{ad}{ek}.mp4", False, sozluk,
                                     baslik, None, gecici, KARARMA_DERLEME, plan.get("muzik"), kat,
                                     giris=giris, bitis=bitis)
-                hafif = hedef / f"{ad}{ek}_1080p.mp4"
+                hafif = uzun / f"{ad}{ek}_1080p.mp4"
                 _ff(["-i", genis, "-vf", "scale=1920:1080", *kodlayici("hafif"), hafif])
                 sonuc += [genis, hafif]
         if sadece in (None, "shorts") and plan.get("shorts"):
             takipli = any(s.get("duzen", "kes") == "takip" for s in plan["shorts"])
             model = model_yukle() if takipli else None  # YOLO yalnız takip düzeni için
             boyut = TASLAK_BOYUT if taslak else DIKEY
-            klasor = hedef / "taslak" if taslak else hedef
-            klasor.mkdir(exist_ok=True)
+            if taslak:
+                (hedef / "taslak").mkdir(exist_ok=True)
             tkod = kodlayici("taslak")
             vkod = tkod[:tkod.index("-c:a")] if taslak else None
             for i, s in enumerate(plan["shorts"]):
-                out = klasor / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
+                if taslak:
+                    out = hedef / "taslak" / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
+                else:
+                    out = short_klasoru(seans, s["ad"]) / f"{_dosya_adi(s['ad'])}{ek}.mp4"
+                    out.parent.mkdir(parents=True, exist_ok=True)
                 muzik = s.get("muzik", plan.get("muzik"))  # Short'un kendi müziği planınkini ezer
                 parcalar = s["parcalar"]
                 if s.get("fragman", False) and (f := fragman_sec(parcalar, seans)):  # kanca ilk karede olaydır
