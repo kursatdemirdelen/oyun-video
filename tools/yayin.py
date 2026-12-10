@@ -255,10 +255,9 @@ def _konusma(seans: Path, p: dict, sinir: int = 300) -> str:
 
 
 def _sure(p: dict) -> float:
-    from tools.kanal import kanal
-    from tools.kurgu import _mim_suresi
+    from tools.kurgu import parca_mim_suresi
     sn = round(float(p["sure"]) * (2 if p.get("yavas") else 1) * 60) / 60
-    return sn + (_mim_suresi(kanal().mimler / p["mim"]) if p.get("mim") else 0.0)
+    return sn + parca_mim_suresi(p)
 
 
 def youtube_bolumleri(plan: dict, seans: Path) -> list[str]:

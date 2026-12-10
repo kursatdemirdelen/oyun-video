@@ -160,6 +160,56 @@ def test_mim_gorsel_eklenir(kanal_yolu, tmp_path, ornek_video, monkeypatch):
     assert abs(incele(uret(s, sadece="derleme")[0]).sure - 3.5) < 0.1
 
 
+def _mim_video(klasor, ad="tepki.mp4", sure=6):
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", f"color=c=green:s=640x360:r=30:d={sure}",
+                    "-f", "lavfi", "-i", f"sine=f=330:sample_rate=48000:d={sure}", "-c:v", "libx264",
+                    "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(klasor / ad)], check=True)
+    return klasor / ad
+
+
+def test_mim_kesit_suresi(tmp_path):
+    from tools.kurgu import _mim_suresi
+    assert _mim_suresi(tmp_path / "yok.mp4", [1.0, 3.5]) == 2.5
+
+
+@pytest.mark.parametrize("kesit, hata", [([3, 1], "bas < son"), ([0, 9], "mim süresini"), ([1], "\\[bas, son\\]")])
+def test_mim_kesit_dogrulama(kanal_yolu, tmp_path, ornek_video, kesit, hata):
+    mimler = tmp_path / "mimler"
+    mimler.mkdir()
+    _mim_video(mimler)
+    kanal_yolu(mimler=mimler)
+    s = _seans(tmp_path)
+    ornek_video(sure=3, ad="a.mp4", klasor=s / Y.KAYIT)
+    plan = {"baslik": "x", "derleme": [_p("a.mp4", mim="tepki.mp4", mim_kesit=kesit)], "shorts": []}
+    with pytest.raises(ValueError, match=hata):
+        plan_dogrula(plan, s)
+
+
+def test_mim_kesit_gorselde_olmaz(kanal_yolu, tmp_path, ornek_video):
+    mimler = tmp_path / "mimler"
+    mimler.mkdir()
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=80x60", "-frames:v", "1",
+                    str(mimler / "a.png")], check=True)
+    kanal_yolu(mimler=mimler)
+    s = _seans(tmp_path)
+    ornek_video(sure=3, ad="a.mp4", klasor=s / Y.KAYIT)
+    plan = {"baslik": "x", "derleme": [_p("a.mp4", mim="a.png", mim_kesit=[0, 1])], "shorts": []}
+    with pytest.raises(ValueError, match="yalnız video"):
+        plan_dogrula(plan, s)
+
+
+@pytest.mark.gpu
+def test_mim_video_kesiti_eklenir(kanal_yolu, tmp_path, ornek_video):
+    mimler = tmp_path / "mimler"
+    mimler.mkdir()
+    _mim_video(mimler)
+    kanal_yolu(mimler=mimler)
+    s = _seans(tmp_path)
+    ornek_video(sure=3, ad="a.mp4", klasor=s / Y.KAYIT)
+    _kurgu(s, derleme=[_p("a.mp4", 0, 2, mim="tepki.mp4", mim_kesit=[2.0, 3.5])])
+    assert abs(incele(uret(s, sadece="derleme")[0]).sure - 3.5) < 0.1
+
+
 def _kare_rengi(yol, t):
     raw = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(yol), "-frames:v", "1", "-vf", "scale=1:1",
                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout

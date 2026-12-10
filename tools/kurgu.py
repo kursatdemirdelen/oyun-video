@@ -119,6 +119,8 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
                 raise ValueError(f"Parça gecis {p.get('gecis')!r} geçersiz ({', '.join(GECISLER)}): {p}")
             if p.get("mim") and not (kanal().mimler / p["mim"]).exists():
                 raise FileNotFoundError(f"Mim yok: {kanal().mimler / p['mim']}")
+            if p.get("mim_kesit") is not None:
+                _mim_kesit_dogrula(p)
             if p.get("muzik"):
                 m = p["muzik"]["dosya"] if isinstance(p["muzik"], dict) else p["muzik"]
                 if not (kanal().muzik / m).exists():
@@ -144,7 +146,7 @@ def short_suresi(short: dict) -> float:
     sure = sum(float(p["sure"]) * (2 if p.get("yavas") else 1) for p in short["parcalar"])
     for p in short["parcalar"]:
         if p.get("mim") and (kanal().mimler / p["mim"]).exists():
-            sure += _mim_suresi(kanal().mimler / p["mim"])
+            sure += parca_mim_suresi(p)
     return sure  # donma efektleri sayılmaz (planın efekt listesinde; uyarı için önemsiz)
 
 
@@ -401,14 +403,35 @@ def ust_pencereleri(cikis_sure: float, bas: bool, son: bool) -> list[tuple[float
     return p
 
 
-def _mim_suresi(mim: Path) -> float:
+def _mim_suresi(mim: Path, kesit: list[float] | None = None) -> float:
+    """Araya giren mim klibinin süresi; video mimde `kesit` [bas, son] verilirse yalnız o aralık."""
+    if kesit:
+        return round((float(kesit[1]) - float(kesit[0])) * 60) / 60
     return MIM_GORSEL_SN if mim.suffix.lower() in GORSEL_UZANTI else round(incele(mim).sure * 60) / 60
+
+
+def parca_mim_suresi(p: dict) -> float:
+    """Parçanın ardına giren mimin süresi (`mim_kesit` dahil); mim yoksa 0."""
+    return _mim_suresi(kanal().mimler / p["mim"], p.get("mim_kesit")) if p.get("mim") else 0.0
+
+
+def _mim_kesit_dogrula(p: dict) -> None:
+    kesit, mim = p["mim_kesit"], kanal().mimler / p["mim"] if p.get("mim") else None
+    if mim is None or mim.suffix.lower() in GORSEL_UZANTI:
+        raise ValueError(f"mim_kesit yalnız video mimde kullanılır: {p}")
+    if not isinstance(kesit, (list, tuple)) or len(kesit) != 2:
+        raise ValueError(f"mim_kesit [bas, son] olmalı: {p}")
+    bas, son = float(kesit[0]), float(kesit[1])
+    if not 0 <= bas < son:
+        raise ValueError(f"mim_kesit bas < son olmalı (bas ≥ 0): {p}")
+    if son > incele(mim).sure + 0.05:
+        raise ValueError(f"mim_kesit mim süresini aşıyor ({incele(mim).sure:.2f} sn): {p}")
 
 
 def _ek_suresi(p: dict) -> float:
     """Parçanın ardına giren kliplerin süresi: donmuş kare (`donma`) + mim."""
     ek = round(float(p["donma"]["sure"]) * 60) / 60 if p.get("donma") else 0.0
-    return ek + (_mim_suresi(kanal().mimler / p["mim"]) if p.get("mim") else 0.0)
+    return ek + parca_mim_suresi(p)
 
 
 def donma_uret(parca: Path, kelime: str, sure: float, hedef: Path, dikey: bool, boyut: tuple[int, int],
@@ -433,8 +456,10 @@ def donma_uret(parca: Path, kelime: str, sure: float, hedef: Path, dikey: bool, 
     return hedef
 
 
-def mim_uret(mim: Path, hedef: Path, dikey: bool, boyut: tuple[int, int] | None = None) -> Path:
-    """Kullanıcının gorseller/mim/ klasöründeki görseli (1.5 sn) ya da videoyu tam ekran parçaya çevirir."""
+def mim_uret(mim: Path, hedef: Path, dikey: bool, boyut: tuple[int, int] | None = None,
+             kesit: list[float] | None = None) -> Path:
+    """Kullanıcının gorseller/mim/ klasöründeki görseli (1.5 sn) ya da videoyu tam ekran parçaya çevirir;
+    video mimde `kesit` [bas, son] verilirse yalnız o aralık girer."""
     W, H = boyut or (DIKEY if dikey else GENIS)
     vf = (f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
           f"setsar=1,fps=60,format=yuv420p")
@@ -444,9 +469,10 @@ def mim_uret(mim: Path, hedef: Path, dikey: bool, boyut: tuple[int, int] | None 
         girdi = ["-loop", "1", "-framerate", "60", "-i", mim, *sessiz, "-map", "0:v", "-map", "1:a"]
     else:
         b = incele(mim)
-        sure = round(b.sure * 60) / 60
-        girdi = (["-i", mim, "-map", "0:v", "-map", "0:a:0"] if b.ses_iz
-                 else ["-i", mim, *sessiz, "-map", "0:v", "-map", "1:a"])
+        sure = _mim_suresi(mim, kesit) if kesit else round(b.sure * 60) / 60
+        ss = ["-ss", f"{float(kesit[0]):.3f}"] if kesit else []
+        girdi = ([*ss, "-i", mim, "-map", "0:v", "-map", "0:a:0"] if b.ses_iz
+                 else [*ss, "-i", mim, *sessiz, "-map", "0:v", "-map", "1:a"])
     _ff([*girdi, "-vf", vf, "-af", "aresample=48000,aformat=channel_layouts=stereo,apad",
          "-t", f"{sure:.4f}", *(ARA_VIDEO if dikey else _video_kodla(dikey)), *ARA_SES, hedef])
     return hedef
@@ -709,7 +735,7 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
                                        boyut or (DIKEY if dikey else GENIS), gecici))
         if p.get("mim"):
             m = gecici / f"p{i:03d}_mim.mov"
-            dosyalar.append(mim_uret(kanal().mimler / p["mim"], m, dikey, boyut))
+            dosyalar.append(mim_uret(kanal().mimler / p["mim"], m, dikey, boyut, p.get("mim_kesit")))
     if bitis:
         dosyalar.append(bitis)
     liste = gecici / "liste.txt"
