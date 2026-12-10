@@ -214,3 +214,13 @@ def test_parca_muzigi_fonu_susturur(kanal_klasoru):
     b = efekt.ses_bilgisi(m)
     assert b["fon"] == 1.0 and b["tur"] == "kisa_muzik"
     assert efekt.fon_araliklari(out) == [(0.0, 4.0, 1.0)]
+
+
+@pytest.mark.yavas
+def test_resolve_gorselleri_sabit_kare(kanal_klasoru, tmp_path):
+    Image.new("RGB", (400, 300), (255, 0, 0)).save(kanal_klasoru / "mimler" / "k.png")
+    p = [{**_p(sure=4.0), "efekt": [{"tur": "gorsel", "dosya": "k.png", "konum": "tam", "t": 1.0, "sure": 1.5},
+                                    {"tur": "tekrar", "kelime": "hop", "t": 2.0, "anlar": [2.0, 2.4, 2.8]}]}]
+    out = efekt.resolve_gorselleri(p, (640, 360), 3.0, tmp_path / "g")
+    assert len(out) == 4 and out[0]["zaman"] == 4.0 and out[0]["iz"] == 3
+    assert all(Image.open(o["dosya"]).size == (640, 360) for o in out)

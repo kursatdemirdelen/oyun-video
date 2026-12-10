@@ -616,7 +616,6 @@ def resolve_gorselleri(parcalar: list[dict], boyut: tuple[int, int], kayma: floa
             Path(k["dosya"]).unlink()
             out.append({"dosya": kare, "zaman": round(t0 + k["a"] + kayma, 3), "sure": round(k["b"] - k["a"], 3),
                         "iz": 3})
-            del ilk
     return out
 
 
