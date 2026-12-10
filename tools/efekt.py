@@ -162,7 +162,7 @@ def efektleri_dogrula(efektler: list, seans: Path) -> None:
                 raise EfektHatasi(f"{ad}: ses süresi 0")
         elif e["tur"] == "gorsel":
             if not e.get("dosya") or not (kanal().mimler / e["dosya"]).exists():
-                raise EfektHatasi(f"{ad}: görsel yok: mimler/{e.get('dosya')}")
+                raise EfektHatasi(f"{ad}: görsel yok: gorseller/mim/{e.get('dosya')}")
             if e.get("konum", "sag_alt") not in KONUMLAR:
                 raise EfektHatasi(f"{ad}: konum {e.get('konum')!r} geçersiz ({', '.join(KONUMLAR)})")
             if e.get("giris", "pop") not in GIRISLER:

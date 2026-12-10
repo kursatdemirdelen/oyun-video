@@ -5,7 +5,7 @@ description: Yeni bir kullanıcının YouTube kanalını bu araçlar için kurar
 
 # Kanal kurulumu
 
-Kanal klasörü repo dışında durur: `kanal.json`, `seanslar/`, `muzik/`, `mimler/`, `sozluk/sansur.txt`, `gorseller/`.
+Kanal klasörü repo dışında durur: `kanal.json`, `seanslar/`, `muzik/`, `sozluk/sansur.txt`, `gorseller/` (mim görselleri `gorseller/mim/`).
 Repo kökündeki `yerel.json` (git dışı) o klasörü gösterir: `{"kanal": "<klasörün tam yolu>"}`.
 Şablon: `ornek/kanal/`. Alanların anlamı ve varsayılanları: `tools/kanal.py`.
 

@@ -394,7 +394,7 @@ def _mim_suresi(mim: Path) -> float:
 
 
 def mim_uret(mim: Path, hedef: Path, dikey: bool, boyut: tuple[int, int] | None = None) -> Path:
-    """Kullanıcının mimler/ klasöründeki görseli (1.5 sn) ya da videoyu tam ekran parçaya çevirir."""
+    """Kullanıcının gorseller/mim/ klasöründeki görseli (1.5 sn) ya da videoyu tam ekran parçaya çevirir."""
     W, H = boyut or (DIKEY if dikey else GENIS)
     vf = (f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
           f"setsar=1,fps=60,format=yuv420p")

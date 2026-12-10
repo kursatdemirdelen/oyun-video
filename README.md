@@ -170,9 +170,9 @@ Kanal klasörün repo dışında durduğu için güncelleme ayarlarına ve seans
 |---|---|
 | `tools/` | araçlar (her biri `python -m tools.<ad>` ile çalışır) |
 | `tests/` | `pytest` (GPU ve yavaş testler işaretli: `-m "not gpu and not yavas"`) |
-| `ornek/kanal/` | yeni kanal şablonu: `kanal.json`, sansür sözlüğü, boş `muzik/` ve `mimler/` |
+| `ornek/kanal/` | yeni kanal şablonu: `kanal.json`, sansür sözlüğü, boş `muzik/` ve `gorseller/mim/` |
 | `docs/` | kayıt rehberi, kurgu planı örneği |
-| kanal klasörün | `kanal.json`, `seanslar/`, `muzik/`, `mimler/`, `sozluk/`, `gorseller/` (repo dışında) |
+| kanal klasörün | `kanal.json`, `seanslar/`, `muzik/`, `sozluk/`, `gorseller/` (mim görselleri `gorseller/mim/`; repo dışında) |
 
 </details>
 

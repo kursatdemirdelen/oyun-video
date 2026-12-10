@@ -92,7 +92,7 @@ def test_dogrula_hatalari(kanal_klasoru, tmp_path):
         efekt.efektleri_dogrula([{"video": "a.mp4", "zaman": 1, "tur": "ses", "ses": "yok"}], seans)
     with pytest.raises(efekt.EfektHatasi, match="görsel yok"):
         efekt.efektleri_dogrula([{"video": "a.mp4", "zaman": 1, "tur": "gorsel", "dosya": "x.png"}], seans)
-    Image.new("RGB", (40, 30)).save(kanal_klasoru / "mimler" / "x.png")
+    Image.new("RGB", (40, 30)).save(kanal_klasoru / "gorseller" / "mim" / "x.png")
     with pytest.raises(efekt.EfektHatasi, match="konum"):
         efekt.efektleri_dogrula([{"video": "a.mp4", "zaman": 1, "tur": "gorsel", "dosya": "x.png",
                                   "konum": "orta"}], seans)
@@ -159,7 +159,7 @@ def test_ses_efekti_karisir(kanal_klasoru, tmp_path):
 
 @pytest.mark.yavas
 def test_gorsel_katmani_ciziliyor(kanal_klasoru, tmp_path):
-    Image.new("RGB", (400, 300), (255, 0, 0)).save(kanal_klasoru / "mimler" / "k.png")
+    Image.new("RGB", (400, 300), (255, 0, 0)).save(kanal_klasoru / "gorseller" / "mim" / "k.png")
     kat = efekt.katman_ogeleri([{"tur": "gorsel", "dosya": "k.png", "konum": "sag_alt", "giris": "kay", "t": 0.5,
                                  "sure": 1.0}], 2.0, (640, 360), False, tmp_path, "p0")
     girdi, f, son = efekt.katman_filtresi(kat, "[0:v]", 1, (640, 360), 2.0)
@@ -185,7 +185,7 @@ def test_kurgu_efektli_short_uretir(kanal_klasoru, tmp_path, ornek_video, dikey)
     ornek_video(sure=6, ad="a.mp4", klasor=s / Y.KAYIT, boyut="640x360")
     json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json",
              [{"metin": "hop", "bas": b, "son": b + 0.2, "iz": 0} for b in (2.0, 2.4, 2.8)])
-    Image.new("RGB", (300, 200), (255, 0, 0)).save(kanal_klasoru / "mimler" / "k.png")
+    Image.new("RGB", (300, 200), (255, 0, 0)).save(kanal_klasoru / "gorseller" / "mim" / "k.png")
     k = _katalog(kanal_klasoru, {"bip": {"dosya": "b.wav", "tur": "kisa_muzik", "lufs": -16, "sure": 1.0}})
     _ses_dosyasi(k / "b.wav", 1.5)
     efektler = [{"video": "a.mp4", "zaman": 1.2, "tur": "zoom"},
@@ -219,7 +219,7 @@ def test_parca_muzigi_fonu_susturur(kanal_klasoru):
 
 @pytest.mark.yavas
 def test_resolve_gorselleri_sabit_kare(kanal_klasoru, tmp_path):
-    Image.new("RGB", (400, 300), (255, 0, 0)).save(kanal_klasoru / "mimler" / "k.png")
+    Image.new("RGB", (400, 300), (255, 0, 0)).save(kanal_klasoru / "gorseller" / "mim" / "k.png")
     p = [{**_p(sure=4.0), "efekt": [{"tur": "gorsel", "dosya": "k.png", "konum": "tam", "t": 1.0, "sure": 1.5},
                                     {"tur": "tekrar", "kelime": "hop", "t": 2.0, "anlar": [2.0, 2.4, 2.8]}]}]
     out = efekt.resolve_gorselleri(p, (640, 360), 3.0, tmp_path / "g")

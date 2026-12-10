@@ -1,13 +1,10 @@
 .venv/
 /models/
-/seanslar/
-/mimler/
+# kanal klasörü repo dışında durur; yanlışlıkla repoya konursa girmesin
+/kanal/
 __pycache__/
 .pytest_cache/
 .superpowers/
 *.pyc
-/muzik/
-/kanal/
-/fonts/
 .claude/settings.local.json
 yerel.json
