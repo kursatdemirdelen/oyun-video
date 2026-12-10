@@ -113,3 +113,14 @@ def kanal_degistir(kanal_klasoru):
         (kanal_klasoru / "kanal.json").write_text(json.dumps(veri, ensure_ascii=False), encoding="utf-8")
         kanal.cache_clear()
     return _degistir
+
+
+_YAVAS = {s.strip() for s in (Path(__file__).parent / "yavas_testler.txt").read_text(encoding="utf-8").splitlines()
+          if s.strip() and not s.startswith("#")}
+
+
+def pytest_collection_modifyitems(config, items):
+    """yavas_testler.txt'teki testlere `yavas` işareti: çalışırken `pytest -m "not yavas"`, sonda tam takım."""
+    for item in items:
+        if item.nodeid.replace("\\", "/") in _YAVAS:
+            item.add_marker(pytest.mark.yavas)
