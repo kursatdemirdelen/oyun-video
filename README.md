@@ -77,7 +77,8 @@ Hangisinin kullanılacağını oyunu eklerken seçersin.
 ## Hızlı başlangıç
 
 **Gerekenler:** Windows, Python 3.13, Git, [Claude Code](https://claude.com/claude-code). NVIDIA ekran kartı
-önerilir ama şart değil.
+önerilir ama şart değil. İlk kez kuruyorsan adım adım anlatım, doğrulama ve sorun giderme:
+[docs/kurulum-rehberi.md](docs/kurulum-rehberi.md).
 
 ```powershell
 git clone https://github.com/kursatdemirdelen/oyun-video.git
