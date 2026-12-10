@@ -134,3 +134,8 @@ def test_eski_mimler_klasoru_taninir(tmp_path):
     assert kanal_oku(klasor).mimler == klasor / "mimler"  # taşınmamış kanal bozulmaz
     (klasor / "gorseller" / "mim").mkdir(parents=True)
     assert kanal_oku(klasor).mimler == klasor / "gorseller" / "mim"
+
+
+def test_dongu_varsayilan_kapali(tmp_path):
+    assert kanal_oku(_yaz(tmp_path / "a", _asgari())).dongu is False
+    assert kanal_oku(_yaz(tmp_path / "b", _asgari(dongu=True))).dongu is True
