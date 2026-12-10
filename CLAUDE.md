@@ -36,7 +36,10 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
   `dongu`, Short'ta `dongu` ezer).
 - `tools/altyazi_duzelt.py`: Shorts altyazısını düzenlenebilir metne döker (`disa`) ve düzeltmeleri
   `.arac/duzeltme.json`'a işler (`ice`).
-- `tools/ortak.py`: `kodlayici(tur)`, `nvenc_var()`, `cuda_var()`; NVIDIA yoksa CPU yolu.
+- `tools/ortak.py`: `kodlayici(tur)` (genis ara parça, 4k derleme teslimi, dikey Shorts teslimi, hafif, taslak; YouTube
+  önerilen ayarları: GOP 30, 2 B-kare, BT.709, ses 384k), `nvenc_var()`, `cuda_var()`; NVIDIA yoksa CPU yolu.
+- Teslim boyutu: kurgu iç çözünürlükte (2560x1440, 1080x1920) yapılır, son kodlamada `GENIS_TESLIM` (4K) /
+  `DIKEY_TESLIM` (1440x2560) boyutuna büyütülüp hafif keskinleştirilir (`tools/kurgu.py`).
 - Kanal klasörü (repo dışında): `kanal.json`, `seanslar/<tarih>_<ad>/` (`1 - Kayıtlar`, `2 - Seçim`, `3 - Yükle`,
   `4 - Resolve`, gizli `.arac/`; düzen `tools/yollar.py`, eski seans `python -m tools.yollar tasi <seans>`;
   `kurgu.json` kurgu planıdır, örnek `docs/kurgu-ornegi.json`), `muzik/`, `gorseller/mim/` (mim görselleri), `sozluk/sansur.txt`,

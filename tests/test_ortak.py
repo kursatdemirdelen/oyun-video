@@ -74,15 +74,15 @@ def test_kodlayici_nvenc_yokken_libx264(monkeypatch):
         assert k[k.index("-c:a"):k.index("-c:a") + 2] == ["-c:a", "aac"]
     k = ortak.kodlayici("dikey")  # Shorts: kalite öncelikli x264 yedeği
     assert k[:6] == ["-c:v", "libx264", "-preset", "slow", "-crf", "16"]
-    assert k[k.index("-maxrate") + 1] == "30M" and k[k.index("-b:a") + 1] == "320k"
+    assert k[k.index("-maxrate") + 1] == "45M" and k[k.index("-b:a") + 1] == "384k"
 
 
-def test_dikey_kodlayici_20_mbps(monkeypatch):
+def test_dikey_kodlayici_30_mbps(monkeypatch):
     from tools import ortak
     monkeypatch.setattr(ortak, "nvenc_var", lambda: True)
-    k = ortak.kodlayici("dikey")
-    assert k[k.index("-b:v") + 1] == "20M" and k[k.index("-maxrate") + 1] == "30M"
-    assert k[k.index("-b:a") + 1] == "320k" and k[k.index("-r") + 1] == "60"
+    k = ortak.kodlayici("dikey")  # 1440x2560 teslim: öneri 24 Mbps, kalite önceliğiyle üstü
+    assert k[k.index("-b:v") + 1] == "30M" and k[k.index("-maxrate") + 1] == "45M"
+    assert k[k.index("-b:a") + 1] == "384k" and k[k.index("-r") + 1] == "60"
 
 
 def test_taslak_kodlayici_hizli(monkeypatch):
@@ -97,9 +97,18 @@ def test_kodlayici_nvenc_varken_bugunku(monkeypatch):
     from tools import ortak
     monkeypatch.setattr(ortak, "nvenc_var", lambda: True)
     assert ortak.kodlayici("genis") == [
-        "-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "20",
-        "-b:v", "30M", "-maxrate", "45M", "-bufsize", "60M",
-        "-r", "60", "-profile:v", "high", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
+        "-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "18",
+        "-b:v", "40M", "-maxrate", "60M", "-bufsize", "80M",
+        "-r", "60", "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", "30", "-bf", "2",
+        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+        "-c:a", "aac", "-b:a", "384k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
     with pytest.raises(ValueError, match="tur"):
         ortak.kodlayici("yok")
+
+
+def test_youtube_kodlama_ayarlari():
+    from tools.ortak import kodlayici
+    for tur in ("genis", "4k", "dikey"):
+        k = kodlayici(tur)
+        assert k[k.index("-g") + 1] == "30" and k[k.index("-bf") + 1] == "2"  # GOP yarım kare hızı, 2 B-kare
+        assert k[k.index("-colorspace") + 1] == "bt709" and k[k.index("-b:a") + 1] == "384k"
