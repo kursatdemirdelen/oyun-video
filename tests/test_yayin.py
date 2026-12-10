@@ -200,3 +200,36 @@ def test_kapak_karesi_elle(tmp_path, ornek_video, monkeypatch):
     s = _seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)], "shorts": [], "kapak_kare": {"video": "a.mp4", "zaman": 4.0}})
     yayin.kapak_uret(s, model=object())
     assert kaynaklar and all(4.0 <= float(k.split("@")[1]) <= 4.5 for k in kaynaklar)
+
+
+def _yayin_dosyasi(s):
+    return s / Y.YUKLE / Y.YAYIN
+
+
+def test_taslak_elle_yazilani_korur(tmp_path, ornek_video):
+    from tools.yayin import TASLAK_ISARETI, taslak_yaz
+    s = _seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)], "muzik": None})
+    yol = _yayin_dosyasi(s)
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(f"# Elle başlık\nAçıklama.\n\n{TASLAK_ISARETI}\n\neski taslak\n", encoding="utf-8")
+    metin = taslak_yaz(s).read_text("utf-8")
+    assert metin.startswith("# Elle başlık\nAçıklama.\n") and "eski taslak" not in metin
+    assert metin.count(TASLAK_ISARETI) == 1 and "Deneme Gecesi" in metin.split(TASLAK_ISARETI)[1]
+
+
+def test_taslak_isaretsiz_elle_dosyaya_eklenir(tmp_path, ornek_video):
+    from tools.yayin import TASLAK_ISARETI, taslak_yaz
+    s = _seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)], "muzik": None})
+    yol = _yayin_dosyasi(s)
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text("# Elle başlık\nAçıklama.\n", encoding="utf-8")
+    metin = taslak_yaz(s).read_text("utf-8")
+    assert metin.startswith("# Elle başlık\nAçıklama.\n") and TASLAK_ISARETI in metin
+
+
+def test_taslak_eski_otomatik_dosyanin_ustune_yazar(tmp_path, ornek_video):
+    from tools.yayin import TASLAK_ISARETI, taslak_yaz
+    s = _seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)], "muzik": None})
+    ilk = taslak_yaz(s).read_text("utf-8")
+    assert TASLAK_ISARETI not in ilk
+    assert taslak_yaz(s).read_text("utf-8") == ilk

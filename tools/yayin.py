@@ -289,8 +289,26 @@ def youtube_bolumleri(plan: dict, seans: Path) -> list[str]:
     return [] if bolum_hatalari(liste, t) else [f"{_dk(a)} {ad}" for a, ad in liste]
 
 
+TASLAK_ISARETI = "# Otomatik taslak"  # bu başlığın üstü elle yazılan yayın metni; motor yalnız altını yeniler
+
+
+def _korunarak(yol: Path, taslak: str) -> str:
+    """Elle yazılan kısım korunur: işaret başlığı varsa yalnız altı yenilenir; işaretsiz elle dosyaya taslak
+    eklenir; dosya yoksa ya da yalnız eski otomatik taslaksa taslak tek başına yazılır."""
+    if not yol.exists():
+        return taslak
+    eski = yol.read_text(encoding="utf-8")
+    satirlar = eski.splitlines()
+    for i, s in enumerate(satirlar):
+        if s.startswith(TASLAK_ISARETI):
+            return "\n".join(satirlar[:i + 1]) + "\n\n" + taslak
+    if eski.startswith("# Yayın taslağı"):
+        return taslak
+    return eski.rstrip("\n") + f"\n\n---\n\n{TASLAK_ISARETI}\n\n" + taslak
+
+
 def taslak_yaz(seans: Path) -> Path:
-    """3 - Yükle/yayın metinleri.md: derlemenin zaman çizelgesi (giriş/bitiş dahil, son videoyla aynı) ve parça
+    """3 - Yükle/yayın metinleri.md (elle yazılan kısım korunur, bkz. `_korunarak`): derlemenin zaman çizelgesi (giriş/bitiş dahil, son videoyla aynı) ve parça
     konuşmaları, Shorts konuşmaları, künye ve sabit metinler. Claude bundan yayin.md yazar."""
     import tools.kurgu as kurgu
     from tools.marka_video import BITIS_SN, GIRIS_SN
@@ -329,7 +347,7 @@ def taslak_yaz(seans: Path) -> Path:
           f"- Kapaklar: {', '.join(kapaklar) or '(henüz üretilmedi)'}", ""]
     yol = Y.yukle(seans) / Y.YAYIN
     yol.parent.mkdir(parents=True, exist_ok=True)
-    yol.write_text("\n".join(s), encoding="utf-8")
+    yol.write_text(_korunarak(yol, "\n".join(s)), encoding="utf-8")
     return yol
 
 
