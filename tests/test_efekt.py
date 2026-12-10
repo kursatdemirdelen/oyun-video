@@ -203,3 +203,14 @@ def test_kurgu_efektli_short_uretir(kanal_klasoru, tmp_path, ornek_video, dikey)
     img = Image.open(kare).convert("RGB")
     r, g, b = img.getpixel((img.width // 2, int(img.height * (0.38 if dikey else 0.5))))
     assert r > 180 and g < 90 and b < 90  # tam ekran kırmızı görsel ortada
+
+
+def test_parca_muzigi_fonu_susturur(kanal_klasoru):
+    _ses_dosyasi(kanal_klasoru / "muzik" / "phonk.wav", 3.0)
+    out = efekt.dagit([_p(sure=4.0, muzik={"dosya": "phonk.wav", "bas": 0.5}), _p(bas=20.0)], [], "derleme")
+    m = out[0]["efekt"][0]
+    assert (m["muzik"], m["bas"], m["sure"], m["t"]) == ("phonk.wav", 0.5, 4.0, 0.0)
+    assert "efekt" not in out[1]
+    b = efekt.ses_bilgisi(m)
+    assert b["fon"] == 1.0 and b["tur"] == "kisa_muzik"
+    assert efekt.fon_araliklari(out) == [(0.0, 4.0, 1.0)]

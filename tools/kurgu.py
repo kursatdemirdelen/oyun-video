@@ -107,6 +107,10 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
                 raise FileNotFoundError(f"Video yok: {video}")
             if p.get("mim") and not (kanal().mimler / p["mim"]).exists():
                 raise FileNotFoundError(f"Mim yok: {kanal().mimler / p['mim']}")
+            if p.get("muzik"):
+                m = p["muzik"]["dosya"] if isinstance(p["muzik"], dict) else p["muzik"]
+                if not (kanal().muzik / m).exists():
+                    raise FileNotFoundError(f"Parça müziği yok: {kanal().muzik / m}")
     for muzik in [plan.get("muzik"), *(s.get("muzik") for s in plan.get("shorts", []))]:
         if muzik and not (kanal().muzik / muzik["dosya"]).exists():
             raise FileNotFoundError(f"Müzik yok: {kanal().muzik / muzik['dosya']}")

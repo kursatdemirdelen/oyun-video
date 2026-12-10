@@ -41,6 +41,7 @@ SES_TURLERI = {
     "vurgu": {"seviye": -3.0, "fon": 0.0, "konusma": 0.0, "fade": (0.01, 0.05)},
     "kisa_muzik": {"seviye": -8.0, "fon": 1.0, "konusma": 0.0, "fade": (0.05, 0.3)},
 }
+PARCA_MUZIK_SEVIYE = -10.0  # dB: parçaya özel müzik, hedef LUFS'e göre (oyun sesinin altında)
 KISMA_GECIS = 0.15  # sn: konuşma kısmasının geçişi
 FON_GECIS = 0.3  # sn: fon müziğinin kısılma geçişi
 
@@ -85,11 +86,21 @@ def katalog() -> dict:
     return _katalog_oku(str(yol), yol.stat().st_mtime)
 
 
+@lru_cache(maxsize=64)
+def _lufs(yol: str, mtime: float) -> float:
+    from tools.kurgu import ses_lufs
+    return ses_lufs(Path(yol))
+
+
 def ses_bilgisi(e: dict) -> dict:
     """Ses efekti öğesinin çözülmüş hali: dosya, tür, kesim (bas, sure), kazanç (dB), yumuşatma, kısmalar.
     Efekt öğesindeki `bas` / `sure` / `seviye` katalogu ezer."""
     k = katalog()
-    if e.get("ses"):
+    if e.get("muzik"):  # parçaya özel müzik (kanal muzik/ klasörü): fon susar, şarkı `bas` sn'den çalar
+        from tools.kanal import kanal
+        dosya = kanal().muzik / e["muzik"]
+        tur, lufs, bas, sure, seviye = "kisa_muzik", None, 0.0, None, PARCA_MUZIK_SEVIYE
+    elif e.get("ses"):
         kayit = k["sesler"].get(e["ses"])
         if kayit is None:
             raise EfektHatasi(f"ses katalogda yok: {e['ses']!r} (efektler/katalog.json)")
@@ -107,8 +118,7 @@ def ses_bilgisi(e: dict) -> dict:
         raise EfektHatasi(f"bilinmeyen ses türü {tur!r}: {e}")
     v = SES_TURLERI[tur]
     if lufs is None:
-        from tools.kurgu import ses_lufs
-        lufs = ses_lufs(dosya)
+        lufs = _lufs(str(dosya), dosya.stat().st_mtime)
     bas = float(e.get("bas", bas))
     sure = e.get("sure", sure)
     if sure is None:
@@ -185,7 +195,7 @@ def dagit(parcalar: list[dict], efektler: list | None, hedef: str, seans: Path |
     `t`: parçanın çıktı zamanında başlangıç (ağır çekimde ×2; efekt yine normal hızda). Tekrar efekti transkriptten
     söyleyiş zamanlarına (`anlar`) açılır."""
     efektler = [e for e in (efektler or []) if e.get("yalniz") in (None, hedef)]
-    if not efektler:
+    if not efektler and not any(p.get("muzik") for p in parcalar):
         return parcalar
     out = []
     for p in parcalar:
@@ -193,6 +203,10 @@ def dagit(parcalar: list[dict], efektler: list | None, hedef: str, seans: Path |
         kat = 2 if p.get("yavas") else 1
         cikis = round(sure * kat * FPS) / FPS
         liste = []
+        if p.get("muzik"):  # {"dosya", "bas"?, "seviye"?} ya da dosya adı
+            m = p["muzik"] if isinstance(p["muzik"], dict) else {"dosya": p["muzik"]}
+            liste.append({"tur": "ses", "muzik": m["dosya"], "bas": float(m.get("bas", 0.0)), "sure": cikis,
+                          **({"seviye": m["seviye"]} if "seviye" in m else {}), "t": 0.0})
         for e in efektler:
             if e["video"] != p["video"]:
                 continue
