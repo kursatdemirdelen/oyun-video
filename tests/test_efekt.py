@@ -236,3 +236,16 @@ def test_turkce_buyuk_ve_sigdir_bandi():
         w, h = efekt._kutu(konum, (1080, 1920), True, bant)
         x, y = efekt._merkez(konum, w, h, (1080, 1920), True, bant)
         assert 1920 * 0.30 - 1 <= y - h / 2 and y + h / 2 <= 1920 * 0.60 + 1
+
+
+def test_yay_olcek_tasip_yerine_oturur():
+    olcekler = [efekt._yay_olcek(i / 60) for i in range(60)]
+    assert olcekler[0] < 0.1
+    assert 1.05 < max(olcekler) <= efekt.YAY_TEPE  # taşar ama kutudan çıkmaz
+    assert efekt._yay_olcek(efekt.YAY_SN) == 1.0
+
+
+def test_yay_girisli_sprite_kutusu_tasmaya_yer_birakir(tmp_path):
+    img = Image.new("RGBA", (100, 80), (255, 0, 0, 255))
+    mov, kw, kh = efekt._sprite_uret(img, 1.0, "yay", tmp_path / "y.mov")
+    assert mov.exists() and kw >= 100 * efekt.YAY_TEPE and kh >= 80 * efekt.YAY_TEPE

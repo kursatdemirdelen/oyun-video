@@ -83,7 +83,7 @@ Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sev
      mimde konuşma kısılır. `kapat: true`: ses küfrü kapatır (bip çalmaz, ses kelimeden 0,05 sn önce başlar).
    - `zoom`: `sure` (0,8), `oran` (1,25). Altyazı büyümez.
    - `gorsel`: `gorseller/mim/` dosyası; `konum` sag_alt, sol_alt, sag_ust, sol_ust, ust_orta, alt_orta, tam (tam: arka
-     plan kararır); `giris` pop, kay, sars, yok; `sure` (2). Dikeyde altyazı bandının üstünde durur.
+     plan kararır); `giris` pop, kay, sars, yay (esneyerek oturur), yok; `sure` (2). Dikeyde altyazı bandının üstünde durur.
    - `tekrar`: `kelime`; her söyleyişte büyüyen, renk değiştiren yazı (öncekiler kalır).
    - Parçaya özel müzik: parçada `"muzik": {"dosya", "bas"?, "seviye"?}` (kanal `muzik/`): o parça boyunca fon
      susar. Drift aralarında aksiyon müziği için.
