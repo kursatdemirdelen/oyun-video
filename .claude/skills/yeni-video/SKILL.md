@@ -123,6 +123,18 @@ Taslaktan 2–3 kare çıkarıp (başta üst yazı, ortada altyazı) bak; kadraj
 
 `--short` birden çok verilebilir; yalnız seçilenler üretilir, diğer Short'lar ve derleme dokunulmaz.
 
+## 4b. İngilizce altyazı (.srt)
+
+Son üretim her Short'un klasörüne `<ad>.tr.srt` ve seansa `altyazi_en.txt` şablonunu yazar. Şablondaki her `EN:`
+satırını Claude doldurur (kısa, konuşma dili; argoya argo karşılık, küfür yıldızlı kalır; araç ve parça adları
+çevrilmez). Sonra:
+
+```powershell
+.venv\Scripts\python -m tools.altyazi_srt ice <seans>             # 3 - Yükle/Shorts/<ad>/<ad>.en.srt
+```
+
+Kullanıcı `.srt`'leri YouTube'da Short'a altyazı olarak yükler (Türkçe ve İngilizce).
+
 Son çıktılar yükleme düzeninde: `3 - Yükle/Uzun video/` (video + `kapak.jpg`), `3 - Yükle/Shorts/<ad>/` (video +
 `kapak.jpg`), `3 - Yükle/yayın metinleri.md`. Seans düzeninin tamamı: `tools/yollar.py`.
 

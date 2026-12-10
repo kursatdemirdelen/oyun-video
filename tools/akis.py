@@ -92,6 +92,11 @@ def _resolve(s: Path, sansursuz: bool = False) -> Path:
     return paket_uret(s, sansursuz)
 
 
+def _srt(s: Path) -> None:
+    from tools.altyazi_srt import ceviri_disa
+    print(ceviri_disa(s))
+
+
 def _yayin(s: Path, shorts: list[str] | None = None) -> None:
     from tools.yayin import kapak_uret, taslak_yaz
     for y in kapak_uret(s, shorts=shorts):
@@ -114,6 +119,8 @@ def uret(seans: Path, sadece: str | None = None, sansursuz: bool = False, shorts
         return
     if sadece != "shorts":  # Resolve paketi derlemenin zaman çizelgesidir
         _olc(seans, "resolve", lambda s: print(_resolve(s, sansursuz)))
+    if sadece != "derleme":  # Shorts'un .tr.srt'si ve İngilizce çeviri şablonu (tools.altyazi_srt)
+        _olc(seans, "altyazi_srt", _srt)
     _olc(seans, "yayin", (lambda s: _yayin(s, shorts=shorts)) if shorts else _yayin)
 
 
