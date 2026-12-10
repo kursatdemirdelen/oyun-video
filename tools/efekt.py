@@ -48,6 +48,7 @@ FON_GECIS = 0.3  # sn: fon müziğinin kısılma geçişi
 ZOOM_GIRIS, ZOOM_CIKIS = 0.12, 0.2  # sn
 ZOOM_VARSAYILAN = (0.8, 1.25)  # süre, oran
 GORSEL_SN = 2.0
+DIKEY_BANT = (0.36, 0.62)  # dikeyde görsel ve tekrar yazısı alanı (yüksekliğe oran): altyazının altı, arayüzün üstü
 POP_SN, KAY_SN, SARS_SN, CIKIS_SN = 0.25, 0.3, 0.35, 0.2
 
 TEKRAR_ARALIK = 1.6  # sn: bir tekrar dizisinde iki söyleyiş arası en fazla
@@ -401,19 +402,20 @@ def _kutu(konum: str, boyut: tuple[int, int], dikey: bool) -> tuple[int, int]:
     """Görselin en büyük genişlik/yüksekliği (px)."""
     W, H = boyut
     if konum == "tam":
-        return (int(W * 0.9), int(H * 0.42)) if dikey else (int(W * 0.78), int(H * 0.8))
-    return (int(W * 0.62), int(H * 0.25)) if dikey else (int(W * 0.3), int(H * 0.36))
+        return (int(W * 0.9), int(H * 0.36)) if dikey else (int(W * 0.78), int(H * 0.8))
+    return (int(W * 0.55), int(H * 0.22)) if dikey else (int(W * 0.3), int(H * 0.36))
 
 
 def _merkez(konum: str, w: int, h: int, boyut: tuple[int, int], dikey: bool) -> tuple[int, int]:
-    """Görselin son konumdaki merkezi. Dikeyde Shorts arayüzü ve altyazı bandı (alttan %41) boş kalır."""
+    """Görselin son konumdaki merkezi. Dikeyde üst yazı + altyazı (üstte, ~%35'e kadar) ve Shorts arayüzü (altta)
+    boş kalır: görseller DIKEY_BANT içinde."""
     W, H = boyut
     m = round(W * 0.04)
     if dikey:
-        ust, alt = round(H * 0.20), round(H * 0.57)  # üst yazının altı, altyazı bandının üstü
+        ust, alt = round(H * DIKEY_BANT[0]), round(H * DIKEY_BANT[1])
         y_orta = (ust + alt) // 2
         if konum == "tam":
-            return W // 2, round(H * 0.38)
+            return W // 2, round(H * sum(DIKEY_BANT) / 2)
         x = {"sag": W - m - w // 2, "sol": m + w // 2}.get(konum.split("_")[0], W // 2)
         y = {"ust": ust + h // 2, "alt": alt - h // 2}.get(konum.split("_")[1] if "_" in konum else "", y_orta)
         if konum in ("ust_orta",):
@@ -511,7 +513,7 @@ def _tekrar_yerlesim(n: int, boyut: tuple[int, int], dikey: bool) -> list[tuple[
     for i in range(n):
         punto = round((W * (0.10 if dikey else 0.05)) * (1 + 0.22 * i))
         dx = round(W * (0.16 if dikey else 0.12)) * (-1 if i % 2 == 0 else 1)
-        y = round(H * ((0.24 + 0.075 * i) if dikey else (0.16 + 0.11 * i)))
+        y = round(H * ((DIKEY_BANT[0] + 0.05 + 0.04 * i) if dikey else (0.16 + 0.11 * i)))
         out.append((W // 2 + dx, y, punto, (-7 if i % 2 == 0 else 6)))
     return out
 

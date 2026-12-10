@@ -133,13 +133,13 @@ def test_fon_araliklari(kanal_klasoru):
 def test_tekrar_yerlesimi_buyur():
     y = efekt._tekrar_yerlesim(4, (1080, 1920), True)
     assert [p for _, _, p, _ in y] == sorted(p for _, _, p, _ in y)
-    assert all(cy + p < 1920 * 0.6 for _, cy, p, _ in y)  # altyazı bandının üstünde
+    assert all(1920 * 0.36 < cy < 1920 * 0.62 for _, cy, _, _ in y)  # altyazının altında
 
 
 def test_merkez_dikey_altyazi_ustu():
     for konum in efekt.KONUMLAR:
         x, y = efekt._merkez(konum, 300, 200, (1080, 1920), True)
-        assert 0 < x < 1080 and y + 100 <= 1920 * 0.6
+        assert 0 < x < 1080 and 1920 * 0.36 - 1 <= y - 100 and y + 100 <= 1920 * 0.62 + 1
 
 
 @pytest.mark.yavas
@@ -201,7 +201,7 @@ def test_kurgu_efektli_short_uretir(kanal_klasoru, tmp_path, ornek_video, dikey)
     kare = tmp_path / "k.png"
     subprocess.run([FF, "-v", "error", "-y", "-ss", "1.2", "-i", str(out[0]), "-frames:v", "1", str(kare)], check=True)
     img = Image.open(kare).convert("RGB")
-    r, g, b = img.getpixel((img.width // 2, int(img.height * (0.38 if dikey else 0.5))))
+    r, g, b = img.getpixel((img.width // 2, int(img.height * (0.49 if dikey else 0.5))))
     assert r > 180 and g < 90 and b < 90  # tam ekran kırmızı görsel ortada
 
 
