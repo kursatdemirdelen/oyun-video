@@ -59,7 +59,7 @@ def test_genis_cikti(tmp_path, ornek_video):
     _kurgu(s, derleme=[_p("a.mp4", 0, 2), _p("a.mp4", 3, 2)])
     cikti = uret(s, sadece="derleme")
     b = incele(cikti[0])
-    assert (b.genislik, b.yukseklik) == (2560, 1440)
+    assert (b.genislik, b.yukseklik) == (3840, 2160)  # teslim 4K (GENIS_TESLIM)
     assert abs(b.fps - 60) < 0.01 and abs(b.sure - 4) < 0.1
     assert cikti[0].name == "Test Bölüm #1.mp4"
 
@@ -72,7 +72,7 @@ def test_dikey_cikti(tmp_path, ornek_video):
     cikti = uret(s, sadece="shorts")
     assert cikti[0] == Y.short(s, "deneme") / "deneme.mp4"
     b = incele(cikti[0])
-    assert (b.genislik, b.yukseklik) == (1080, 1920) and abs(b.sure - 2) < 0.1
+    assert (b.genislik, b.yukseklik) == (1440, 2560) and abs(b.sure - 2) < 0.1
 
 
 @pytest.mark.gpu
@@ -217,7 +217,14 @@ def test_goreli_seans_yolu(tmp_path, ornek_video, monkeypatch):
     assert all(p.exists() for p in cikti)
 
 
+_TESLIM_OLCEK = {(3840, 2160): 1.5, (1440, 2560): 4 / 3}  # teslim boyutu → kurgu (iç) ölçüsüne oran
+
+
 def _piksel(yol, t, x, y):
+    """Kurgu ölçüsünde (2560x1440 / 1080x1920) verilen noktanın rengi; teslim boyutundaki çıktıda ölçeklenir."""
+    b = incele(yol)
+    k = _TESLIM_OLCEK.get((b.genislik, b.yukseklik), 1)
+    x, y = round(x * k), round(y * k)
     raw = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(yol), "-frames:v", "1",
                           "-vf", f"crop=4:4:{x}:{y}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                          capture_output=True, check=True).stdout
@@ -883,7 +890,9 @@ def test_ust_yazi_basta_ve_sonda(tmp_path, monkeypatch):
 def _kare_rengi_bolge(video, t, y0, y1):
     r = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1", "-f", "rawvideo",
                         "-pix_fmt", "rgb24", "-"], capture_output=True, check=True)
-    return np.frombuffer(r.stdout, np.uint8).reshape(1920, 1080, 3)[y0:y1]
+    b = incele(video)
+    k = _TESLIM_OLCEK.get((b.genislik, b.yukseklik), 1)
+    return np.frombuffer(r.stdout, np.uint8).reshape(b.yukseklik, b.genislik, 3)[round(y0 * k):round(y1 * k)]
 
 
 def test_ust_yazi_cok_uzun_hata(kanal_yolu, tmp_path):

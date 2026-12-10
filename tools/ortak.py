@@ -132,15 +132,21 @@ def ff_yol(p: Path) -> str:
     return s.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
 
-_ORTAK_VIDEO = ["-r", "60", "-profile:v", "high", "-pix_fmt", "yuv420p"]
-_ORTAK_SES = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
-KODLA_GENIS = (["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "20",
-                "-b:v", "30M", "-maxrate", "45M", "-bufsize", "60M"] + _ORTAK_VIDEO + _ORTAK_SES)
-_SES_320 = ["-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
-# Shorts: kalite kanalın öne çıkacağı nokta; Google önerisinin (15 Mbps, 1080p60) üstü
-# Dikey son: cq 18 belirleyici, hareketli sahnede ortalama ~30M tavanına dayanır (kalite önceliği, bilinçli)
+# YouTube önerilen yükleme ayarları (support.google.com/youtube/answer/1722171): H.264 High, 2 B-kare, GOP kare
+# hızının yarısı, 4:2:0, BT.709; ses AAC-LC 48 kHz stereo 384 kbps; MP4 faststart.
+_ORTAK_VIDEO = ["-r", "60", "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", "30", "-bf", "2",
+                "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+_ORTAK_SES = ["-c:a", "aac", "-b:a", "384k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
+# Ara parçalar (2560x1440): son geçişte bir kez daha kodlandığı için yüksek kalite
+KODLA_GENIS = (["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "18",
+                "-b:v", "40M", "-maxrate", "60M", "-bufsize", "80M"] + _ORTAK_VIDEO + _ORTAK_SES)
+# Derleme teslimi 3840x2160 (1440p kayıt büyütülür): YouTube 4K'ya VP9/AV1 ve yüksek bit hızı veriyor. Öneri 4K60
+# 53–68 Mbps ama "sınır gerekmez"; kullanıcı kararı: kalite öncelikli, cq 18 belirleyici (~80 Mbps'e kadar)
+KODLA_4K = (["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "18",
+             "-b:v", "60M", "-maxrate", "85M", "-bufsize", "120M"] + _ORTAK_VIDEO + _ORTAK_SES)
+# Shorts teslimi 1440x2560 (1080x1920 kurgu büyütülür); öneri 1440p60 24 Mbps, kalite önceliğiyle üstü
 KODLA_DIKEY = (["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-multipass", "fullres", "-rc", "vbr",
-                "-cq", "18", "-b:v", "20M", "-maxrate", "30M", "-bufsize", "40M"] + _ORTAK_VIDEO + _SES_320)
+                "-cq", "18", "-b:v", "30M", "-maxrate", "45M", "-bufsize", "60M"] + _ORTAK_VIDEO + _ORTAK_SES)
 # Taslak (hızlı kontrol): NVENC olsa da x264 ultrafast; 540x960'ta yeterince hızlı, her makinede aynı sonuç
 KODLA_TASLAK = (["-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-r", "30", "-pix_fmt", "yuv420p",
                  "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"])
@@ -149,9 +155,10 @@ KODLA_HAFIF = (["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-multipas
                + _ORTAK_VIDEO[:2] + ["-profile:v", "high", "-pix_fmt", "yuv420p",
                                      "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
                                      "-movflags", "+faststart"])
-_NVENC = {"genis": KODLA_GENIS, "dikey": KODLA_DIKEY, "hafif": KODLA_HAFIF}
+_NVENC = {"genis": KODLA_GENIS, "4k": KODLA_4K, "dikey": KODLA_DIKEY, "hafif": KODLA_HAFIF}
 _X264 = {"genis": ["-preset", "medium", "-crf", "20"],
-         "dikey": ["-preset", "slow", "-crf", "16", "-maxrate", "30M", "-bufsize", "40M"],
+         "4k": ["-preset", "medium", "-crf", "18", "-maxrate", "85M", "-bufsize", "120M"],
+         "dikey": ["-preset", "slow", "-crf", "16", "-maxrate", "45M", "-bufsize", "60M"],
          "hafif": ["-preset", "medium", "-crf", "23"]}
 
 

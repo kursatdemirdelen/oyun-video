@@ -1,4 +1,4 @@
-"""Kurgu planından (seans/kurgu.json) geniş derleme, 1080p hafif sürüm ve takipli dikey Shorts üretir.
+"""Kurgu planından (seans/kurgu.json) 4K derleme, 1080p hafif sürüm ve takipli dikey Shorts (1440x2560) üretir.
 
 Kullanım: python -m tools.kurgu <seans> [--sansursuz] [--sadece derleme|shorts]
 Çıktı: 3 - Yükle/Uzun video/<baslik>.mp4 (+ _1080p), 3 - Yükle/Shorts/<ad>/<ad>.mp4 (sansürsüzde _sansursuz eki);
@@ -44,7 +44,10 @@ MUZIK_KISMA, MUZIK_GECIS_SN = 0.6, 0.35  # konuşmada müzik seviyesi ×(1−0.6
 KUNYE_ARALIK = (3.2, 9.2)  # müzik künyesi: ilk parçada başlıktan sonra görünür (saniye)
 KARARMA_DERLEME = (0.5, 0.8)  # derlemede açılış kararmadan gelir, kapanış kararır (saniye)
 MIK_SEVIYE = 1.585  # +4 dB, sabit (kelime kelime aç/kıs uzun parçada ffmpeg ifade sınırını aşıyordu)
-GENIS, DIKEY, ONIZLEME = (2560, 1440), (1080, 1920), (1280, 720)
+GENIS, DIKEY, ONIZLEME = (2560, 1440), (1080, 1920), (1280, 720)  # kurgu (iç) çözünürlükleri
+# Teslim: son kodlamada büyütülür + hafif keskinleştirilir (YouTube yüksek çözünürlüğe daha iyi kodlayıcı veriyor)
+GENIS_TESLIM, DIKEY_TESLIM = (3840, 2160), (1440, 2560)
+TESLIM_KESKIN = "unsharp=5:5:0.4:5:5:0,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"  # BT.709 etiketi
 TASLAK_BOYUT = (540, 960)  # Short taslağı: hızlı kontrol, cikti/taslak/
 UST_YAZI_PUNTO, UST_YAZI_MAKS_SATIR, UST_YAZI_GENISLIK = 104, 3, 0.86  # 1080 genişlikte; satır genişliği oranı
 UST_YAZI_Y, GORUNUR_UST = 180, 150  # kes/takip: yazının üst kenarı; Shorts ızgarasında görünen bandın başı
@@ -683,9 +686,11 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
                 gecici: Path, kararma: tuple[float, float] = (0.0, 0.0), muzik: dict | None = None,
                 katmanlar: list[dict] | None = None, boyut: tuple[int, int] | None = None,
                 kodla: list[str] | None = None, giris: Path | None = None, bitis: Path | None = None,
-                duzen: str = "kes", taslak: bool = False, ust_yazi: str | None = None) -> Path:
+                duzen: str = "kes", taslak: bool = False, ust_yazi: str | None = None,
+                teslim: tuple[int, int] | None = None) -> Path:
     """Parçaları üretip birleştirir; `giris`/`bitis` hazır klipleri (aynı biçim) başa/sona eklenir. Katman
-    zamanları birleşik videoya göre verilir (giriş dahil)."""
+    zamanları birleşik videoya göre verilir (giriş dahil). `teslim`: son kodlamada bu boyuta büyütülür ve hafif
+    keskinleştirilir (ek kodlama kuşağı yok)."""
     gsn = incele(giris).sure if giris else 0.0
     bsn = incele(bitis).sure if bitis else 0.0
     dosyalar = [giris] if giris else []
@@ -710,7 +715,7 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
     liste = gecici / "liste.txt"
     liste.write_text("".join(f"file '{d.resolve().as_posix()}'\n" for d in dosyalar), encoding="utf-8")
     ham = gecici / f"ham_{Path(cikti).stem}.mov"  # son adım: ses −14 LUFS'e normallenir
-    if not muzik and not katmanlar:
+    if not muzik and not katmanlar and not teslim:
         vkod = (kodla or _video_kodla(True)) if dikey else ["-c:v", "copy"]
         _ff(["-f", "concat", "-safe", "0", "-i", liste, "-map", "0:v", "-map", "0:a", *vkod,
              *_ses_kodla(dikey), ham])
@@ -740,6 +745,15 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
         video, vkod = "0:v", kodla or _video_kodla(True)
     else:
         video, vkod = "0:v", ["-c:v", "copy"]
+    if teslim:
+        f.append(f"{video if video.startswith('[') else f'[{video}]'}"
+                 f"scale={teslim[0]}:{teslim[1]}:flags=lanczos,{TESLIM_KESKIN}[vt]")
+        video = "[vt]"
+        if vkod == ["-c:v", "copy"]:
+            vkod = _video_kodla(dikey)
+    if not f:
+        f.append("[0:a]anull[an]")
+        ses = "[an]"
     _ff([*girdi, "-filter_complex", ";".join(f), "-map", video, "-map", ses, *vkod, *_ses_kodla(dikey),
          "-t", f"{sure:.3f}", ham])
     return ses_normalle(ham, cikti, dikey, hizli=taslak)
@@ -830,9 +844,11 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
             else:
                 uzun = Y.uzun(seans)
                 uzun.mkdir(parents=True, exist_ok=True)
+                kod4k = kodlayici("4k")
                 genis = _bolum_uret(parcalar, seans, uzun / f"{ad}{ek}.mp4", False, sozluk,
                                     baslik, None, gecici, KARARMA_DERLEME, plan.get("muzik"), kat,
-                                    giris=giris, bitis=bitis)
+                                    kodla=kod4k[:kod4k.index("-c:a")], giris=giris, bitis=bitis,
+                                    teslim=GENIS_TESLIM)
                 hafif = uzun / f"{ad}{ek}_1080p.mp4"
                 _ff(["-i", genis, "-vf", "scale=1920:1080", *kodlayici("hafif"), hafif])
                 sonuc += [genis, hafif]
@@ -865,7 +881,8 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                 baslik = None if s.get("ust_yazi") else s.get("baslik")  # üst yazı varken başlık kartı yok
                 sonuc.append(_bolum_uret(parcalar, seans, out, True, sozluk, baslik, model,
                                          gecici, muzik=muzik, katmanlar=kat, duzen=s.get("duzen", "kes"),
-                                         boyut=boyut, kodla=vkod, taslak=taslak, ust_yazi=s.get("ust_yazi")))
+                                         boyut=boyut, kodla=vkod, taslak=taslak, ust_yazi=s.get("ust_yazi"),
+                                         teslim=None if taslak else DIKEY_TESLIM))
     return sonuc
 
 

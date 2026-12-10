@@ -118,7 +118,7 @@ Her Short önce taslak (540×960, ~10 sn), `2 - Seçim/taslak/` altına:
 ```
 
 Taslaktan 2–3 kare çıkarıp (başta üst yazı, ortada altyazı) bak; kadraj, yazı taşması ya da altyazı sorunu varsa
-`kurgu.json`'u düzelt, taslağı tekrarla. Kullanıcı onaylayınca son üretim (1080×1920, 60 fps, ~30 Mbps, kapak ve
+`kurgu.json`'u düzelt, taslağı tekrarla. Kullanıcı onaylayınca son üretim (1440×2560 teslim, 60 fps, ~30–45 Mbps, kapak ve
 `3 - Yükle/yayın metinleri.md`):
 
 ```powershell
@@ -148,7 +148,7 @@ Son çıktılar yükleme düzeninde: `3 - Yükle/Uzun video/` (video + `kapak.jp
 .venv\Scripts\python -m tools.akis uret <seans> [--sadece derleme|shorts]
 ```
 
-Derleme (1440p + 1080p), Shorts, `4 - Resolve/` paketi (FCPXML + sesler + altyazı + OKU.md), kapaklar ve
+Derleme (4K + 1080p), Shorts, `4 - Resolve/` paketi (FCPXML + sesler + altyazı + OKU.md), kapaklar ve
 `3 - Yükle/yayın metinleri.md`. Hızlı kontrol: `.venv\Scripts\python -m tools.kurgu <seans> --onizleme` (720p derleme).
 Bitince süreleri `.arac/sureler.json`'dan kısaca bildir.
 

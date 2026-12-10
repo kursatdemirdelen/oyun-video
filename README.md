@@ -60,7 +60,7 @@ Bir örnek sohbet:
 
 | Çıktı | İçinde ne var |
 |---|---|
-| 🎬 **Derleme** | 1440p ve 1080p, kanal girişi ve YouTube bitiş ekranına uygun kapanışla |
+| 🎬 **Derleme** | 4K (1440p kayıt büyütülüp keskinleştirilir) ve 1080p, YouTube önerilen kodlama ayarlarıyla; kanal girişi ve YouTube bitiş ekranına uygun kapanışla |
 | 📱 **Shorts** | 9:16 dikey, 1080p60; ortadan kırpma, tam görüntü (siyah bantlı) ya da araç takibi; başta ve sonda üst yazı; ~10 sn'lik taslakla önce kontrol |
 | 💬 **Altyazı** | Kelime kelime vurgulanan altyazı, küfürlere otomatik bip |
 | 🔊 **Ses** | Mikrofon uğultusu temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
