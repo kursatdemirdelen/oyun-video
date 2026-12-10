@@ -69,7 +69,7 @@ def test_short_kapak_yazisi_short_basligindan_ya_da_adindan(tmp_path, ornek_vide
     import tools.yayin as yayin
     yazilar = []
     monkeypatch.setattr(yayin, "_arac_kutusu", lambda im, model, *a: (900, 600, 1700, 1100))
-    monkeypatch.setattr(yayin, "kapak_ciz_dikey", lambda a, satirlar, vurgu=0: yazilar.append(satirlar) or Image.new("RGB", (10, 10)))
+    monkeypatch.setattr(yayin, "kapak_ciz_dikey", lambda a, satirlar, vurgu=0, mim=None: yazilar.append(satirlar) or Image.new("RGB", (10, 10)))
     s = _seans(tmp_path, ornek_video, {"derleme": [], "shorts": [{"ad": "cop_kamyonu", "parcalar": [_p(3, 2)]},
                                                                  {"ad": "x", "baslik": "Takla", "parcalar": [_p(3, 2)]}]})
     yayin.kapak_uret(s, model=object())
@@ -233,3 +233,48 @@ def test_taslak_eski_otomatik_dosyanin_ustune_yazar(tmp_path, ornek_video):
     ilk = taslak_yaz(s).read_text("utf-8")
     assert TASLAK_ISARETI not in ilk
     assert taslak_yaz(s).read_text("utf-8") == ilk
+
+
+def _kapak_mimli_seans(tmp_path, ornek_video, kanal_yolu, monkeypatch, km_uzun, km_short):
+    import subprocess
+    import tools.yayin as yayin
+    from tools.ortak import FF
+    mimler = tmp_path / "mimler"
+    mimler.mkdir()
+    Image.new("RGB", (400, 400), (255, 0, 0)).save(mimler / "kirmizi.png")
+    subprocess.run([FF, "-v", "error", "-f", "lavfi", "-i", "color=c=lime:s=320x240:r=30:d=4", "-c:v", "libx264",
+                    "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mimler / "yesil.mp4")], check=True)
+    kanal_yolu(mimler=mimler)
+    monkeypatch.setattr(yayin, "_arac_kutusu", lambda im, model, *a: (900, 600, 1700, 1100))
+    sh = {"ad": "k", "kapak": ["K"], "parcalar": [_p(3, 2)], **({"kapak_mim": km_short} if km_short else {})}
+    return _seans(tmp_path, ornek_video, {"kapak": ["A"], "derleme": [_p(0, 3)], "shorts": [sh],
+                                          **({"kapak_mim": km_uzun} if km_uzun else {})})
+
+
+def _baskin(yol, xy, kanal):
+    r = Image.open(yol).convert("RGB").getpixel(xy)
+    return r[kanal] > 180 and all(r[i] < 90 for i in range(3) if i != kanal)
+
+
+def test_kapak_mim_sag_altta(tmp_path, ornek_video, kanal_yolu, monkeypatch):
+    import tools.yayin as yayin
+    s = _kapak_mimli_seans(tmp_path, ornek_video, kanal_yolu, monkeypatch,
+                           {"dosya": "kirmizi.png"}, {"dosya": "yesil.mp4", "zaman": 1.0})
+    uzun, short = yayin.kapak_uret(s, model=object())
+    assert _baskin(uzun, (1103, 558), 0)        # yatay: sağ altta kırmızı görsel mim
+    assert _baskin(short, (848, 1538), 1)       # dikey: görünür bandın sağ altında yeşil video karesi
+    assert not _baskin(uzun, (300, 558), 0)     # sol tarafa taşmaz
+
+
+def test_kapak_mim_yoksa_kapak_degismez(tmp_path, ornek_video, kanal_yolu, monkeypatch):
+    import tools.yayin as yayin
+    s = _kapak_mimli_seans(tmp_path, ornek_video, kanal_yolu, monkeypatch, None, None)
+    uzun, short = yayin.kapak_uret(s, model=object())
+    assert not _baskin(uzun, (1103, 558), 0) and not _baskin(short, (848, 1538), 1)
+
+
+def test_kapak_mim_dosyasi_yoksa_hata(tmp_path, ornek_video, kanal_yolu, monkeypatch):
+    import tools.yayin as yayin
+    s = _kapak_mimli_seans(tmp_path, ornek_video, kanal_yolu, monkeypatch, {"dosya": "yok.png"}, None)
+    with pytest.raises(ValueError, match="kapak_mim"):
+        yayin.kapak_uret(s, model=object())

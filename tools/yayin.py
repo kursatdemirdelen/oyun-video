@@ -6,6 +6,8 @@ Kullanım: python -m tools.yayin <seans>
 Kapak stili (seçilen: "etiket"): araba büyük, üstte siyah konturlu kalın kısa yazı, köşede logo.
 Kaynak kare: `ekran/` görüntüleri öncelikli, yoksa parçalardan en büyük/keskin araçlı kare.
 Kapak yazısı planda `"kapak": ["SATIR 1", "SATIR 2"]` (Short'ta da); yoksa başlıktan.
+Kapak mimi planda `"kapak_mim": {"dosya": "x.png"}` ya da video için `{"dosya": "x.mp4", "zaman": 2.5}`
+(Short'ta da): sağ altta beyaz çerçeveli, hafif eğik yapıştırma etiketi.
 Taslaktan Claude `yayin.md` yazar (başlık önerileri, açıklama, bölümler, etiketler, Shorts metinleri).
 """
 from __future__ import annotations
@@ -15,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageEnhance, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from tools import yollar as Y
 from tools.kapak import EGIM, _bahn, _golgeli, _metin_maske, _yapistir, amblem, arka_plan, kare_al, vurgu_rengi
@@ -139,12 +141,43 @@ def _yazi_katmani(boyut: tuple[int, int], satirlar: list[str], punto: float, y0:
     return _golgeli(k, punto * 0.09, 0.7, (0, round(punto * 0.045)))
 
 
-def kapak_ciz(a: Aday, satirlar: list[str], vurgu: int = 0) -> Image.Image:
+def mim_resmi(km: dict) -> Image.Image:
+    """Plandaki `kapak_mim`: kanal mim klasöründen görsel ya da video karesi (`zaman` yoksa videonun ortası)."""
+    from tools.kanal import kanal
+    from tools.ortak import incele
+    yol = kanal().mimler / km["dosya"]
+    if not yol.exists():
+        raise ValueError(f"kapak_mim dosyası yok: {km['dosya']}")
+    if yol.suffix.lower() in RESIM:
+        return Image.open(yol).convert("RGB")
+    z = km.get("zaman")
+    return kare_al(yol, float(z) if z is not None else incele(yol).sure / 2)
+
+
+def _mim_yapistir(im: Image.Image, mim: Image.Image | None, boy: int, sag: float, alt: float) -> None:
+    """Mimi `boy` yüksekliğinde (genişlik en çok 1.6 boy) beyaz çerçeveli, hafif eğik, gölgeli etiket olarak
+    sağ alt köşesi (sag, alt) olacak biçimde yapıştırır."""
+    if mim is None:
+        return
+    w = round(boy * min(mim.width / mim.height, 1.6))
+    c = round(boy * 0.04)
+    e = Image.new("RGBA", (w + 2 * c, boy + 2 * c), (250, 250, 250, 255))
+    e.paste(ImageOps.fit(mim, (w, boy), Image.LANCZOS), (c, c))
+    e = e.rotate(-4, resample=Image.BICUBIC, expand=True)
+    pay = round(boy * 0.06)
+    k = Image.new("RGBA", (e.width + 2 * pay, e.height + 2 * pay), (0, 0, 0, 0))
+    k.alpha_composite(e, (pay, pay))
+    k = _golgeli(k, boy * 0.03, 0.6, (0, round(boy * 0.02)))
+    im.alpha_composite(k, (round(sag - e.width - pay), round(alt - e.height - pay)))
+
+
+def kapak_ciz(a: Aday, satirlar: list[str], vurgu: int = 0, mim: Image.Image | None = None) -> Image.Image:
     """1280x720 kapak: araba büyük, üstte konturlu kısa yazı (`vurgu` numaralı satır sarı), sol altta logo."""
     W, H = CIZIM
     im = _arka(a).convert("RGBA")
     im.alpha_composite(_yazi_katmani(CIZIM, satirlar, H * 0.22, H * 0.05, vurgu))
     im.alpha_composite(amblem(round(H * 0.12)), (round(W * 0.04), round(H * 0.84)))
+    _mim_yapistir(im, mim, round(H * 0.35), W * 0.96, H * 0.95)
     return im.convert("RGB").resize(KAPAK, Image.LANCZOS)
 
 
@@ -176,7 +209,7 @@ def _canlandir(im: Image.Image) -> Image.Image:
     return Image.fromarray((np.asarray(im, float) * (vinyet * ust)[:, :, None]).clip(0, 255).astype("uint8"))
 
 
-def kapak_ciz_dikey(a: Aday, satirlar: list[str], vurgu: int = 0) -> Image.Image:
+def kapak_ciz_dikey(a: Aday, satirlar: list[str], vurgu: int = 0, mim: Image.Image | None = None) -> Image.Image:
     """1080x1920 Short kapağı: kare tüm kapağı kaplar (canlandırılmış), üstte konturlu yazı, sol altta logo.
     Yazı ve logo KISA_GORUNUR bandında: kanal sayfası Short kapağını 2:3 kırpar."""
     W, H = KAPAK_DIKEY
@@ -185,6 +218,7 @@ def kapak_ciz_dikey(a: Aday, satirlar: list[str], vurgu: int = 0) -> Image.Image
     im.alpha_composite(_yazi_katmani(KAPAK_DIKEY, satirlar, W * 0.21, g0 + 80, vurgu))
     lb, pay = round(W * 0.11), round(W * 0.04)
     im.alpha_composite(amblem(lb), (pay, g1 - lb - pay))
+    _mim_yapistir(im, mim, round(W * 0.35), W - pay, g1 - pay)
     return im.convert("RGB")
 
 
@@ -215,13 +249,15 @@ def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list
         kaynak = ([{"video": kk["video"], "bas": float(kk["zaman"]), "sure": 0.5}] if kk
                   else derleme_parcalari(plan, seans))
         a = en_iyi(adaylar(seans, kaynak, model, ekran=not kk))
-        sonuc.append(_kaydet(kapak_ciz(a, kapak_satirlari(plan)), Y.uzun(seans) / "kapak.jpg"))
+        mim = mim_resmi(plan["kapak_mim"]) if plan.get("kapak_mim") else None
+        sonuc.append(_kaydet(kapak_ciz(a, kapak_satirlari(plan), mim=mim), Y.uzun(seans) / "kapak.jpg"))
     for s in plan.get("shorts", []):
         if shorts and s["ad"] not in shorts:
             continue
         a = en_iyi(adaylar(seans, s["parcalar"], model, ekran=False, kare_sayisi=3))
         yazi = short_kapak_yazisi(s)
-        sonuc.append(_kaydet(kapak_ciz_dikey(a, yazi),
+        mim = mim_resmi(s["kapak_mim"]) if s.get("kapak_mim") else None
+        sonuc.append(_kaydet(kapak_ciz_dikey(a, yazi, mim=mim),
                              Y.short(seans, s["ad"]) / "kapak.jpg"))
     return sonuc
 
