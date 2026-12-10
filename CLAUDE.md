@@ -30,6 +30,8 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
 - `tools/kirpma.py` (durgun kenar kırpma, Shorts fragmanı), `tools/marka_video.py` (kanal girişi/bitişi),
   `tools/yayin.py` (video/Short kapakları, `3 - Yükle/yayın metinleri.md`). Derleme zamanlaması tek yerde:
   `kurgu.derleme_parcalari`.
+- `tools/altyazi_srt.py`: Shorts için YouTube'a yüklenecek `.tr.srt`/`.en.srt`; çeviriyi Claude şablona yazar
+  (`disa` → `altyazi_en.txt` → `ice`), `akis uret` Shorts'tan sonra `disa` çalıştırır.
 - `tools/altyazi_duzelt.py`: Shorts altyazısını düzenlenebilir metne döker (`disa`) ve düzeltmeleri
   `.arac/duzeltme.json`'a işler (`ice`).
 - `tools/ortak.py`: `kodlayici(tur)`, `nvenc_var()`, `cuda_var()`; NVIDIA yoksa CPU yolu.

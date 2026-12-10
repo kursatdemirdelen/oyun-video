@@ -55,11 +55,15 @@ def test_uret_derleme_shorts_ve_resolve(monkeypatch, tmp_path):
     monkeypatch.setattr(akis, "_kurgu", lambda s, sadece, sansursuz, **k: cagri.append(("kurgu", sadece)) or [])
     monkeypatch.setattr(akis, "_resolve", lambda s, sansursuz: cagri.append(("resolve", None)))
     monkeypatch.setattr(akis, "_yayin", lambda s, **k: cagri.append(("yayin", k.get("shorts"))))
+    monkeypatch.setattr(akis, "_srt", lambda s: cagri.append(("srt", None)))
     akis.uret(tmp_path)
-    assert cagri == [("kurgu", None), ("resolve", None), ("yayin", None)]
+    assert cagri == [("kurgu", None), ("resolve", None), ("srt", None), ("yayin", None)]
     cagri.clear()
     akis.uret(tmp_path, sadece="shorts")  # Resolve paketi derlemenin zaman çizelgesidir: yalnız Shorts'ta yok
-    assert cagri == [("kurgu", "shorts"), ("yayin", None)]
+    assert cagri == [("kurgu", "shorts"), ("srt", None), ("yayin", None)]
+    cagri.clear()
+    akis.uret(tmp_path, sadece="derleme")  # .srt yalnız Shorts için
+    assert cagri == [("kurgu", "derleme"), ("resolve", None), ("yayin", None)]
 
 
 def test_hazirla_kaynak_oyun_klasorunden(sahte, monkeypatch, tmp_path, kanal_klasoru):
@@ -95,8 +99,9 @@ def test_uret_tek_short_ve_taslak(monkeypatch, tmp_path):
     monkeypatch.setattr(akis, "_kurgu", lambda s, sadece, sansursuz, **k: cagri.append(("kurgu", sadece, k)) or [])
     monkeypatch.setattr(akis, "_resolve", lambda s, sansursuz: cagri.append(("resolve",)))
     monkeypatch.setattr(akis, "_yayin", lambda s, **k: cagri.append(("yayin", k.get("shorts"))))
+    monkeypatch.setattr(akis, "_srt", lambda s: cagri.append(("srt",)))
     akis.uret(tmp_path, shorts=["a"])
-    assert cagri == [("kurgu", "shorts", {"shorts": ["a"], "taslak": False}), ("yayin", ["a"])]
+    assert cagri == [("kurgu", "shorts", {"shorts": ["a"], "taslak": False}), ("srt",), ("yayin", ["a"])]
     cagri.clear()
     akis.uret(tmp_path, shorts=["a", "b"], taslak=True)
     assert cagri == [("kurgu", "shorts", {"shorts": ["a", "b"], "taslak": True})]

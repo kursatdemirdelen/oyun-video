@@ -146,6 +146,8 @@ Claude Code'da şunları demen yeterli:
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad> --taslak  # tek Short, 540x960 hızlı taslak
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad>         # tek Short, son kalite
 .venv\Scripts\python -m tools.akis uret <seans>                    # derleme, Shorts, Resolve paketi, kapaklar, taslak
+.venv\Scripts\python -m tools.altyazi_srt disa <seans>            # Shorts .tr.srt + İngilizce çeviri şablonu
+.venv\Scripts\python -m tools.altyazi_srt ice <seans>             # doldurulan şablondan .en.srt
 ```
 
 Claude Code olmadan kurmak için `ornek/kanal`'ı bir yere kopyala, `kanal.json`'u düzenle ve
