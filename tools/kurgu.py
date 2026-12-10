@@ -55,6 +55,9 @@ UST_BAS_SN, UST_SON_SN, UST_GECIS = 3.0, 2.0, 0.3  # üst yazı başta/sonda gö
 ARA_SES = ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]
 # Dikey ara parçalar kayıpsız: Shorts'ta video yalnız son geçişte bir kez kayıplı kodlanır
 ARA_VIDEO = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p", "-r", "60"]
+GECISLER = ("kes", "bulanik")  # parçadan sonraki kesim: sert ya da bulanık
+BULANIK_SN = 0.18  # bulanık geçişte kesimin her iki yanında bulanıklaşan süre (toplam ~0,35 sn; video kısalmaz)
+BULANIK_SIGMA = 40  # yatay bulanıklık (dikey çok hafif): hareketli kamera hissi
 MARKA_VARSAYILAN = True  # derlemeye kanal girişi/bitişi; planda "giris"/"bitis": false kapatır
 
 
@@ -109,6 +112,8 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
             video = Y.kayitlar(seans) / p["video"]
             if not video.exists():
                 raise FileNotFoundError(f"Video yok: {video}")
+            if p.get("gecis", "kes") not in GECISLER:
+                raise ValueError(f"Parça gecis {p.get('gecis')!r} geçersiz ({', '.join(GECISLER)}): {p}")
             if p.get("mim") and not (kanal().mimler / p["mim"]).exists():
                 raise FileNotFoundError(f"Mim yok: {kanal().mimler / p['mim']}")
             if p.get("muzik"):
@@ -137,7 +142,7 @@ def short_suresi(short: dict) -> float:
     for p in short["parcalar"]:
         if p.get("mim") and (kanal().mimler / p["mim"]).exists():
             sure += _mim_suresi(kanal().mimler / p["mim"])
-    return sure
+    return sure  # donma efektleri sayılmaz (planın efekt listesinde; uyarı için önemsiz)
 
 
 def plan_uyarilari(plan: dict, seans: Path) -> list[str]:
@@ -247,9 +252,11 @@ def ses_parca_uret(parca: dict, seans: Path, hedef: Path, sozluk: list[str] | No
 def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[str] | None,
                baslik: str | None, model, gecici: Path, giris_kararma: float = 0.0,
                cikis_kararma: float = 0.0, boyut: tuple[int, int] | None = None, duzen: str = "kes",
-               ust_yazi: str | None = None, ust_anlar: tuple[bool, bool] = (True, True)) -> Path:
+               ust_yazi: str | None = None, ust_anlar: tuple[bool, bool] = (True, True),
+               bulanik: tuple[float, float] = (0.0, 0.0)) -> Path:
     """Tek parçayı 60 fps'e, hedef çözünürlüğe (`boyut`; yoksa DIKEY/GENIS), alt yazı/bip/ses karışımıyla kodlar.
-    Dikeyde `duzen`: kes/sigdir ffmpeg filtresiyle, takip YOLO takibi + numpy kadrajıyla."""
+    Dikeyde `duzen`: kes/sigdir ffmpeg filtresiyle, takip YOLO takibi + numpy kadrajıyla. `bulanik`: baştan ve
+    sondan bulanıklaşan süreler (bulanık geçiş, `bulanik_araliklari`)."""
     seans, gecici = Path(seans), Path(gecici)
     kaynak = Y.kayitlar(seans) / parca["video"]
     bilgi = incele(kaynak)
@@ -333,6 +340,7 @@ def parca_uret(parca: dict, seans: Path, hedef: Path, dikey: bool, sozluk: list[
     if cikis_kararma:
         f.append(f"{son}fade=t=out:st={cikis_sure - cikis_kararma:.4f}:d={cikis_kararma}[fc]")
         son = "[fc]"
+    son = _bulanik_ekle(f, son, bulanik, cikis_sure)
     f.append(f"{son}format=yuv420p[v]")
 
     kapat = ef.kapat_araliklari(efektler, kel[0] + kel[1], bas, 2 if yavas else 1)
@@ -394,6 +402,34 @@ def _mim_suresi(mim: Path) -> float:
     return MIM_GORSEL_SN if mim.suffix.lower() in GORSEL_UZANTI else round(incele(mim).sure * 60) / 60
 
 
+def _ek_suresi(p: dict) -> float:
+    """Parçanın ardına giren kliplerin süresi: donmuş kare (`donma`) + mim."""
+    ek = round(float(p["donma"]["sure"]) * 60) / 60 if p.get("donma") else 0.0
+    return ek + (_mim_suresi(kanal().mimler / p["mim"]) if p.get("mim") else 0.0)
+
+
+def donma_uret(parca: Path, kelime: str, sure: float, hedef: Path, dikey: bool, boyut: tuple[int, int],
+               gecici: Path) -> Path:
+    """Üretilmiş parçanın son karesini `sure` boyunca dondurur; ortada pop girişli tek kelime, ses sessiz."""
+    W, H = boyut
+    gecici = Path(gecici)
+    kare = gecici / f"{Path(hedef).stem}_kare.png"
+    _ff(["-sseof", "-0.25", "-i", parca, "-an", "-update", "1", kare])  # son çözülen kare kalır
+    girdi = ["-loop", "1", "-framerate", "60", "-i", kare, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
+    f = f"[0:v]scale={W}:{H},setsar=1,fps=60"
+    if kelime.strip():
+        font = stil_fontu("ust") if stil_aktif() else Path(FONT)
+        img = ef._yazi_gorseli(ef.turkce_buyuk(kelime.strip()), round(W * (0.11 if dikey else 0.09)),
+                               (255, 255, 255, 255), 0, font)
+        mov, kw, kh = ef._sprite_uret(img, sure, "pop", gecici / f"{Path(hedef).stem}_kelime.mov")
+        y = round(H * sum(ef.DIKEY_BANT) / 2) if dikey else H // 2
+        girdi += ["-i", mov]
+        f += f"[dk];[dk][2:v]overlay=x={(W - kw) // 2}:y={y - kh // 2}:eof_action=pass"
+    _ff([*girdi, "-filter_complex", f + ",format=yuv420p[v]", "-map", "[v]", "-map", "1:a",
+         "-t", f"{round(sure * 60) / 60:.4f}", *(ARA_VIDEO if dikey else _video_kodla(dikey)), *ARA_SES, hedef])
+    return hedef
+
+
 def mim_uret(mim: Path, hedef: Path, dikey: bool, boyut: tuple[int, int] | None = None) -> Path:
     """Kullanıcının gorseller/mim/ klasöründeki görseli (1.5 sn) ya da videoyu tam ekran parçaya çevirir."""
     W, H = boyut or (DIKEY if dikey else GENIS)
@@ -422,8 +458,7 @@ def _konusma_zamani(seans: Path, parcalar: list[dict]) -> list[tuple[float, floa
                                                    if mikrofon_var(incele(kaynak)) else [])
         aralik += [(t0 + a, t0 + b) for a, b in _goreli(kel, float(p["bas"]), float(p["sure"]))]
         t0 += round(float(p["sure"]) * (2 if p.get("yavas") else 1) * 60) / 60
-        if p.get("mim"):
-            t0 += _mim_suresi(kanal().mimler / p["mim"])
+        t0 += _ek_suresi(p)
     birlesik: list[list[float]] = []
     for a, b in sorted(aralik):
         if birlesik and a - birlesik[-1][1] < 0.6:
@@ -512,8 +547,7 @@ def _susma_araliklari(parcalar: list[dict]) -> list[tuple[float, float]]:
             else:
                 out.append((round(t0, 3), round(t0 + sure, 3)))
         t0 += sure
-        if p.get("mim"):
-            t0 += _mim_suresi(kanal().mimler / p["mim"])
+        t0 += _ek_suresi(p)
     return out
 
 
@@ -621,6 +655,30 @@ def _katman_filtresi(katmanlar: list[dict], ilk_giris: int) -> tuple[str, str]:
     return ";".join(f), "[v]"
 
 
+def bulanik_araliklari(parcalar: list[dict]) -> list[tuple[float, float]]:
+    """Her parça için (baştan, sondan) bulanıklaşma süresi: `"gecis": "bulanik"` olan parçanın sonu ve sonraki
+    parçanın başı bulanıklaşır. Son parçadan sonra kesim olmadığından onun `gecis`'i yok sayılır."""
+    out = []
+    for i, p in enumerate(parcalar):
+        bas = BULANIK_SN if i > 0 and parcalar[i - 1].get("gecis") == "bulanik" else 0.0
+        son = BULANIK_SN if i < len(parcalar) - 1 and p.get("gecis") == "bulanik" else 0.0
+        out.append((bas, son))
+    return out
+
+
+def _bulanik_ekle(f: list[str], son: str, bulanik: tuple[float, float], cikis_sure: float) -> str:
+    """Parçanın başında bulanıktan nete, sonunda netten bulanığa yumuşak geçiş (süre değişmez). Döner: yeni etiket."""
+    bas, bit = bulanik
+    if not (bas or bit):
+        return son
+    t0 = cikis_sure - bit
+    k = "+".join(([f"clip(1-T/{bas:.4f},0,1)"] if bas else []) + ([f"clip((T-{t0:.4f})/{bit:.4f},0,1)"] if bit else []))
+    pencere = "+".join(([f"lt(t,{bas:.4f})"] if bas else []) + ([f"gte(t,{t0:.4f})"] if bit else []))
+    f.append(f"{son}split[bn][bk];[bk]gblur=sigma={BULANIK_SIGMA}:sigmaV=1:enable='{pencere}'[bb];"
+             f"[bn][bb]blend=all_expr='A+(B-A)*({k})':enable='{pencere}'[bl]")
+    return "[bl]"
+
+
 def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, sozluk, baslik, model,
                 gecici: Path, kararma: tuple[float, float] = (0.0, 0.0), muzik: dict | None = None,
                 katmanlar: list[dict] | None = None, boyut: tuple[int, int] | None = None,
@@ -632,13 +690,18 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
     bsn = incele(bitis).sure if bitis else 0.0
     dosyalar = [giris] if giris else []
     ilk = next((i for i, p in enumerate(parcalar) if not p.get("fragman")), 0)  # başlık fragmandan sonra
+    bulaniklar = bulanik_araliklari(parcalar)
     for i, p in enumerate(parcalar):
         d = gecici / f"p{i:03d}.mov"
         parca_uret(p, seans, d, dikey, sozluk, baslik if i == ilk else None, model, gecici,
                    kararma[0] if i == 0 else 0.0, kararma[1] if i == len(parcalar) - 1 else 0.0, boyut=boyut, duzen=duzen,
                    ust_yazi=ust_yazi if i in (ilk, len(parcalar) - 1) else None,
-                   ust_anlar=(i == ilk, i == len(parcalar) - 1))
+                   ust_anlar=(i == ilk, i == len(parcalar) - 1), bulanik=bulaniklar[i])
         dosyalar.append(d)
+        if p.get("donma"):
+            dd = gecici / f"p{i:03d}_donma.mov"
+            dosyalar.append(donma_uret(d, p["donma"]["kelime"], float(p["donma"]["sure"]), dd, dikey,
+                                       boyut or (DIKEY if dikey else GENIS), gecici))
         if p.get("mim"):
             m = gecici / f"p{i:03d}_mim.mov"
             dosyalar.append(mim_uret(kanal().mimler / p["mim"], m, dikey, boyut))
@@ -713,6 +776,7 @@ def derleme_parcalari(plan: dict, seans: Path) -> list[dict]:
         parcalar = olu_kirp(parcalar, seans)
     if (plan.get("muzik") or {}).get("bpm"):
         parcalar = beat_hizala(parcalar, float(plan["muzik"]["bpm"]))
+    parcalar = ef.donma_bol(parcalar, plan.get("efektler"), "derleme")
     return ef.dagit(parcalar, plan.get("efektler"), "derleme", seans)
 
 
@@ -794,6 +858,7 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                     parcalar = dongu_uygula(parcalar, seans)
                 if (muzik or {}).get("bpm"):
                     parcalar = beat_hizala(parcalar, float(muzik["bpm"]))
+                parcalar = ef.donma_bol(parcalar, plan.get("efektler"), "shorts")
                 parcalar = ef.dagit(parcalar, plan.get("efektler"), "shorts", seans)
                 kunyesiz = {k: v for k, v in muzik.items() if k != "kunye"} if muzik else None  # künye açıklamada
                 kat = _katmanlar({**plan, "muzik": kunyesiz}, parcalar, seans, boyut, gecici / f"katman_short_{i}", True)

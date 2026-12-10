@@ -7,8 +7,9 @@ parçanın içine düşen her çıktıda uygulanır (`yalniz`: "derleme" / "shor
     {"video": "...mp4", "zaman": 175.2, "tur": "ses", "ses": "hihiha"}            # kanal efektler/katalog.json
     {"video": "...mp4", "zaman": 175.2, "tur": "zoom", "sure": 0.8, "oran": 1.25}
     {"video": "...mp4", "zaman": 590.0, "tur": "gorsel", "dosya": "eclipse.jpg", "konum": "sag_alt",
-     "giris": "pop", "sure": 2.0}
+     "giris": "pop", "sure": 2.0}                                              # giris: pop/kay/sars/yay/yok
     {"video": "...mp4", "zaman": 176.0, "tur": "tekrar", "kelime": "hop"}           # transkriptteki tekrar dizisi
+    {"video": "...mp4", "zaman": 437.6, "tur": "donma", "kelime": "kitap gibi"}     # kare donar, ses susar, tek kelime
 
 Ses efekti katalogdan okunur: kesim (`bas`, `sure`), yükseklik (`lufs` → hedef LUFS'e getirilir, üstüne `seviye`).
 Türün varsayılanları (fon/konuşma kısma, yumuşatma) burada sabittir. `kapat: true`: ses bir küfrü kapatır; o kelimenin
@@ -26,9 +27,9 @@ from pathlib import Path
 from tools import yollar as Y
 from tools.ortak import FF, Kelime
 
-TURLER = ("ses", "zoom", "gorsel", "tekrar")
+TURLER = ("ses", "zoom", "gorsel", "tekrar", "donma")
 KONUMLAR = ("sag_alt", "sol_alt", "sag_ust", "sol_ust", "ust_orta", "alt_orta", "tam")
-GIRISLER = ("pop", "kay", "sars", "yok")
+GIRISLER = ("pop", "kay", "sars", "yay", "yok")
 HEDEF_LUFS = -16.0
 TEPE = 0.891  # −1 dBFS (alimiter doğrusal sınırı)
 KAPAT_ONCE = 0.05  # sn: küfrü kapatan ses kelimeden bu kadar önce başlar
@@ -53,6 +54,9 @@ ZOOM_VARSAYILAN = (0.8, 1.25)  # süre, oran
 GORSEL_SN = 2.0
 DIKEY_BANT = (0.36, 0.62)  # dikeyde görsel ve tekrar yazısı alanı (yüksekliğe oran): altyazının altı, arayüzün üstü
 POP_SN, KAY_SN, SARS_SN, CIKIS_SN = 0.25, 0.3, 0.35, 0.2
+YAY_SN, YAY_TEPE = 0.7, 1.28  # yaylı giriş: bu sürede yerine oturur; en çok bu orana taşar (sprite kutusu)
+
+DONMA_SN, DONMA_EN_COK = 0.7, 2.0  # sn: donma süresi (varsayılan, en çok); video bu kadar uzar
 
 TEKRAR_ARALIK = 1.6  # sn: bir tekrar dizisinde iki söyleyiş arası en fazla
 TEKRAR_EN_AZ = 3
@@ -173,6 +177,9 @@ def efektleri_dogrula(efektler: list, seans: Path) -> None:
         elif e["tur"] == "tekrar":
             if not str(e.get("kelime", "")).strip():
                 raise EfektHatasi(f"{ad}: tekrar için 'kelime' gerekli")
+        elif e["tur"] == "donma":
+            if not 0 < float(e.get("sure", DONMA_SN)) <= DONMA_EN_COK:
+                raise EfektHatasi(f"{ad}: donma süresi 0–{DONMA_EN_COK} sn olmalı")
 
 
 def efekt_uyarilari(efektler: list, hedef: str) -> list[str]:
@@ -212,7 +219,7 @@ def dagit(parcalar: list[dict], efektler: list | None, hedef: str, seans: Path |
             liste.append({"tur": "ses", "muzik": m["dosya"], "bas": float(m.get("bas", 0.0)), "sure": cikis,
                           **({"seviye": m["seviye"]} if "seviye" in m else {}), "t": 0.0})
         for e in efektler:
-            if e["video"] != p["video"]:
+            if e["video"] != p["video"] or e["tur"] == "donma":  # donma parçayı böler (donma_bol), katman değil
                 continue
             z = float(e["zaman"])
             if e["tur"] == "ses" and e.get("kapat"):
@@ -228,6 +235,30 @@ def dagit(parcalar: list[dict], efektler: list | None, hedef: str, seans: Path |
                 continue
             liste.append({**e, "t": round(max(z - bas, 0.0) * kat, 3)})
         out.append({**p, "efekt": liste, "_cikis": cikis} if liste else p)
+    return out
+
+
+def donma_bol(parcalar: list[dict], efektler: list | None, hedef: str) -> list[dict]:
+    """Donma efektlerinin düştüğü parçaları o anda ikiye böler; ilk yarıya `"donma": {"kelime", "sure"}` yazılır
+    (birleştirmede ardına donmuş kare klibi girer). Mim ve geçiş ikinci yarıda kalır. Ağır çekim parça bölünmez.
+    Girdiyi değiştirmez."""
+    donmalar = sorted((e for e in (efektler or []) if e.get("tur") == "donma" and e.get("yalniz") in (None, hedef)),
+                      key=lambda e: float(e["zaman"]))
+    if not donmalar:
+        return parcalar
+    out = []
+    for p in parcalar:
+        kalan = p
+        for e in donmalar:
+            bas, sure, z = float(kalan["bas"]), float(kalan["sure"]), float(e["zaman"])
+            if e["video"] != kalan["video"] or kalan.get("yavas") or not (bas + 0.1 < z < bas + sure - 0.1):
+                continue
+            ilk = {k: v for k, v in kalan.items() if k not in ("mim", "gecis")}
+            ilk.update(sure=round(z - bas, 3), donma={"kelime": str(e.get("kelime", "")),
+                                                     "sure": float(e.get("sure", DONMA_SN))})
+            out.append(ilk)
+            kalan = {**kalan, "bas": round(z, 3), "sure": round(bas + sure - z, 3)}
+        out.append(kalan)
     return out
 
 
@@ -451,20 +482,28 @@ def _pop_olcek(t: float) -> float:
     return 0.3 + (1.12 - 0.3) * t / a if t < a else 1.12 - 0.12 * (t - a) / (POP_SN - a)
 
 
+def _yay_olcek(t: float) -> float:
+    """Yaylı girişte ölçek: sıfırdan büyür, ~%25 taşar, sönümlenerek 1'e oturur (YAY_SN'den sonra tam 1)."""
+    if t >= YAY_SN:
+        return 1.0
+    return 1 - math.exp(-7 * t) * math.cos(16 * t)
+
+
 def _sprite_uret(img, sure: float, giris: str, hedef: Path) -> tuple[Path, int, int]:
-    """Görselin canlandırılmış hali (pop ölçeği + çıkış saydamlığı) şeffaf .mov olarak; kutu boyutu w, h."""
+    """Görselin canlandırılmış hali (pop/yay ölçeği + çıkış saydamlığı) şeffaf .mov olarak; kutu boyutu w, h."""
     from PIL import Image
     w, h = img.size
-    kw, kh = math.ceil(w * 1.12) // 2 * 2 + 2, math.ceil(h * 1.12) // 2 * 2 + 2
+    tepe = YAY_TEPE if giris == "yay" else 1.12
+    kw, kh = math.ceil(w * tepe) // 2 * 2 + 2, math.ceil(h * tepe) // 2 * 2 + 2
     kare = Path(hedef).with_suffix("")
     kare.mkdir(parents=True, exist_ok=True)
     n = max(1, round(sure * FPS))
     sabit = None
     for i in range(n):
         t = i / FPS
-        s = _pop_olcek(t) if giris == "pop" else 1.0
+        s = _pop_olcek(t) if giris == "pop" else _yay_olcek(t) if giris == "yay" else 1.0
         alfa = min(1.0, (sure - t) / CIKIS_SN) if sure - t < CIKIS_SN else 1.0
-        if giris != "pop" and t < 0.12:
+        if giris not in ("pop", "yay") and t < 0.12:
             alfa = min(alfa, t / 0.12)
         if s == 1.0 and alfa == 1.0 and sabit is not None:
             sabit.save(kare / f"{i:04d}.png")
