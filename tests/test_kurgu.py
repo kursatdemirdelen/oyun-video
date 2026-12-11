@@ -1041,6 +1041,16 @@ def test_susma_araliklari_bitisikleri_birlestirir():
     assert _susma_araliklari(p) == [(0.0, 15.0), (18.0, 22.0)]
 
 
+def test_susma_araliklari_mimde_de_susar(monkeypatch):
+    """Mim kendi sesiyle duyulur: fon müziği mim boyunca da susar (bölümün ardındaki mim bölüme eklenir)."""
+    import tools.kurgu as kurgu
+    monkeypatch.setattr(kurgu, "parca_mim_suresi", lambda p: 2.0 if p.get("mim") else 0.0)
+    p = [{"video": "a", "bas": 0, "sure": 10, "bolum": 1, "mim": "x.mp4"},
+         {"video": "a", "bas": 20, "sure": 3, "mim": "y.mp4"},
+         {"video": "a", "bas": 30, "sure": 4, "bolum": 2}]
+    assert kurgu._susma_araliklari(p) == [(0.0, 12.0), (15.0, 21.0)]
+
+
 def test_bulanik_gecis_araliklari():
     from tools.kurgu import BULANIK_SN, bulanik_araliklari
     p = [_p("a.mp4", gecis="bulanik"), _p("a.mp4"), _p("a.mp4", gecis="bulanik"), _p("a.mp4")]

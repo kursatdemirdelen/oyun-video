@@ -566,17 +566,26 @@ def _kisma_ifadesi(konusma: list[tuple[float, float]], kisma: float = MUZIK_KISM
 
 
 def _susma_araliklari(parcalar: list[dict]) -> list[tuple[float, float]]:
-    """Birleşik zaman çizgisinde `"bolum"` alanlı (konuşma bölümü) parçaların tam aralıkları."""
+    """Birleşik zaman çizgisinde `"bolum"` alanlı (konuşma bölümü) parçaların ve mimlerin tam aralıkları
+    (mim kendi sesiyle duyulur, altında fon müziği çalmaz)."""
     t0, out = 0.0, []
+
+    def ekle(a: float, b: float):
+        if out and abs(out[-1][1] - round(a, 3)) < 1e-6:  # bitişik aralıklar tek aralık
+            out[-1] = (out[-1][0], round(b, 3))
+        else:
+            out.append((round(a, 3), round(b, 3)))
+
     for p in parcalar:
         sure = round(float(p["sure"]) * (2 if p.get("yavas") else 1) * 60) / 60
         if p.get("bolum") is not None:
-            if out and abs(out[-1][1] - round(t0, 3)) < 1e-6:  # kısaltılmış bölümün bitişik parçaları tek aralık
-                out[-1] = (out[-1][0], round(t0 + sure, 3))
-            else:
-                out.append((round(t0, 3), round(t0 + sure, 3)))
+            ekle(t0, t0 + sure)
         t0 += sure
-        t0 += _ek_suresi(p)
+        mim = parca_mim_suresi(p)
+        t0 += _ek_suresi(p) - mim  # donmuş kare mimden önce gelir
+        if mim:
+            ekle(t0, t0 + mim)
+        t0 += mim
     return out
 
 
