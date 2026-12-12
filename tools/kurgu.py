@@ -1,7 +1,7 @@
-"""Kurgu planından (seans/kurgu.json) 4K derleme, 1080p hafif sürüm ve takipli dikey Shorts (1440x2560) üretir.
+"""Kurgu planından (seans/kurgu.json) 4K derleme ve takipli dikey Shorts (1440x2560) üretir.
 
 Kullanım: python -m tools.kurgu <seans> [--sansursuz] [--sadece derleme|shorts]
-Çıktı: 3 - Yükle/Uzun video/<baslik>.mp4 (+ _1080p), 3 - Yükle/Shorts/<ad>/<ad>.mp4 (sansürsüzde _sansursuz eki);
+Çıktı: 3 - Yükle/Uzun video/<baslik>.mp4, 3 - Yükle/Shorts/<ad>/<ad>.mp4 (sansürsüzde _sansursuz eki);
 taslak Shorts ve önizleme 2 - Seçim/ altında (düzen: tools/yollar.py)
 """
 from __future__ import annotations
@@ -26,6 +26,7 @@ from tools.marka_video import bitis_uret, giris_uret
 from tools.katman import KUNYE_DIKEY_UST, yazi_png
 from tools.dikey import (BANTLI, DUZENLER, SIGDIR_MERKEZ_ORAN, bant_yuksekligi, dikey_filtre, dikey_ham_uret,
                          sigdir_alt_bosluk)
+from tools.ilerleme import PARCA_PAYI, parca_sure, pencereler, sirala
 from tools.kanal import TAKIP_SINIFLARI, kanal, seans_oyunu
 from tools.ortak import (FF, FONT, Kelime, incele, kodlayici,
                          json_oku, mikrofon_var)
@@ -139,6 +140,13 @@ def plan_dogrula(plan: dict, seans: Path) -> None:
             raise ValueError(f"Geçersiz duzen: {s['duzen']!r} (short {s['ad']}; geçerli: {', '.join(DUZENLER)})")
     if plan.get("efektler"):
         ef.efektleri_dogrula(plan["efektler"], seans)
+    sureler: dict[str, float] = {}  # videolar en sonda açılır: ucuz denetimler önce
+    for _, parcalar in _bolumler(plan):
+        for p in parcalar:
+            if p["video"] not in sureler:
+                sureler[p["video"]] = incele(Y.kayitlar(seans) / p["video"]).sure
+            if p["bas"] + p["sure"] > sureler[p["video"]] + 0.1:
+                raise ValueError(f"Parça kaydın sonunu aşıyor ({sureler[p['video']]:.2f} sn): {p}")
 
 
 def short_suresi(short: dict) -> float:
@@ -731,7 +739,7 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
     dosyalar = [giris] if giris else []
     ilk = next((i for i, p in enumerate(parcalar) if not p.get("fragman")), 0)  # başlık fragmandan sonra
     bulaniklar = bulanik_araliklari(parcalar)
-    for i, p in enumerate(parcalar):
+    for i, p in enumerate(sirala(parcalar, lambda p: parca_sure([p]), "parça", PARCA_PAYI)):
         d = gecici / f"p{i:03d}.mov"
         parca_uret(p, seans, d, dikey, sozluk, baslik if i == ilk else None, model, gecici,
                    kararma[0] if i == 0 else 0.0, kararma[1] if i == len(parcalar) - 1 else 0.0, boyut=boyut, duzen=duzen,
@@ -831,7 +839,7 @@ def derleme_parcalari(plan: dict, seans: Path) -> list[dict]:
 
 def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizleme: bool = False,
          shorts: list[str] | None = None, taslak: bool = False) -> list[Path]:
-    """Kurgu planından derleme (+1080p) ve Shorts üretir. `onizleme=True`: yalnız derleme, 1280x720
+    """Kurgu planından derleme ve Shorts üretir. `onizleme=True`: yalnız derleme, 1280x720
     `cikti/onizleme_720p.mp4` (kurgu onayı için hızlı sürüm). `shorts`: yalnız bu adlı Shorts (derleme yok).
     `taslak`: Shorts 540x960 30 fps hızlı kodlamayla `cikti/taslak/`a (son çıktılara dokunmaz)."""
     if sadece not in (None, "derleme", "shorts"):
@@ -856,10 +864,16 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
     hedef = Y.secim(seans)  # önizleme ve taslaklar; son çıktılar Y.yukle altında
     hedef.mkdir(parents=True, exist_ok=True)
     sonuc: list[Path] = []
+    uzun_var = sadece in (None, "derleme") and bool(plan.get("derleme"))
+    isler = [("Uzun video", parca_sure(plan["derleme"]))] if uzun_var else []
+    if sadece in (None, "shorts"):
+        isler += [(f"Short: {s['ad']}", parca_sure(s["parcalar"])) for s in plan.get("shorts") or []]
+    ilerle = pencereler(isler)
     with tempfile.TemporaryDirectory(prefix="carx_kurgu_") as g:
         gecici = Path(g)
         shutil.copy(FONT, gecici / "font.ttf")
-        if sadece in (None, "derleme") and plan.get("derleme"):
+        if uzun_var:
+            ilerle(0)
             parcalar = derleme_parcalari(plan, seans)
             boyut = ONIZLEME if onizleme else GENIS
             baslik = None if plan.get("baslik_karti") is False else plan["baslik"]
@@ -884,9 +898,7 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                                     baslik, None, gecici, KARARMA_DERLEME, plan.get("muzik"), kat,
                                     kodla=kod4k[:kod4k.index("-c:a")], giris=giris, bitis=bitis,
                                     teslim=GENIS_TESLIM)
-                hafif = uzun / f"{ad}{ek}_1080p.mp4"
-                _ff(["-i", genis, "-vf", "scale=1920:1080", *kodlayici("hafif"), hafif])
-                sonuc += [genis, hafif]
+                sonuc.append(genis)
         if sadece in (None, "shorts") and plan.get("shorts"):
             takipli = any(s.get("duzen", "kes") == "takip" for s in plan["shorts"])
             model = model_yukle() if takipli else None  # YOLO yalnız takip düzeni için
@@ -896,6 +908,7 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
             tkod = kodlayici("taslak")
             vkod = tkod[:tkod.index("-c:a")] if taslak else None
             for i, s in enumerate(plan["shorts"]):
+                ilerle(i + uzun_var)
                 if taslak:
                     out = Y.taslak(seans) / f"short_{_dosya_adi(s['ad'])}{ek}.mp4"
                 else:

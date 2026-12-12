@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from tools import yollar as Y
+from tools.ilerleme import sirala
 from tools.kanal import TAKIP_SINIFLARI, seans_oyunu
 from tools.ortak import FF, incele, json_yaz, videolar
 
@@ -215,7 +216,7 @@ def tespit_et(seans: Path) -> None:
         return
     model = model_yukle()
     try:
-        for v in videolar(Y.kayitlar(seans)):
+        for v in sirala(videolar(Y.kayitlar(seans)), lambda v: incele(v).sure, "kayıt"):
             json_yaz(Y.arac(seans) / f"{v.stem}.arac.json",
                      {"adim": 1.0, "guven": arac_varligi(v, model, siniflar=siniflar, ust_kirp=o.ust_kirp)})
             print("tespit:", v.name, flush=True)

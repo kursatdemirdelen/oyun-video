@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from tools import yollar as Y
+from tools.ilerleme import sirala
 from tools.kanal import kanal
 from tools.ortak import FF, SES_HIZALA, Kelime, cuda_dll_ekle, cuda_var, incele, json_yaz, mikrofon_var, videolar
 
@@ -95,7 +96,7 @@ def transkript_et(seans: Path, model=None) -> None:
     try:
         from tools.kanal import seans_oyunu
         terimler = seans_oyunu(seans).terimler
-        for v in videolar(Y.kayitlar(seans)):
+        for v in sirala(videolar(Y.kayitlar(seans)), lambda v: incele(v).sure, "kayıt"):
             for iz in (0, 1) if mikrofon_var(incele(v)) else (0,):
                 wav = ses_cikar(v, iz, Y.arac(seans) / f"_{v.stem}.iz{iz}.wav", konusma_suzgeci=(iz == 0))
                 kel = transkript_cikar(wav, iz, model, kanal().dil, terimler)

@@ -192,6 +192,18 @@ def test_youtube_bolumleri_bolumsuz_plan(tmp_path, ornek_video):
     assert youtube_bolumleri({"derleme": [_p(0, 3)]}, s) == []
 
 
+def test_hazir_kapak_ezilmez(tmp_path, ornek_video):
+    import tools.yayin as yayin
+    s = _seans(tmp_path, ornek_video, {"derleme": [_p(0, 3)], "kapak_dosya": "elle.jpg",
+                                       "shorts": [{"ad": "ş", "kapak_dosya": "elle.jpg", "parcalar": [_p(3, 2)]}]})
+    (s / "elle.jpg").write_bytes(b"hazir")
+    yollar = yayin.kapak_uret(s, model=object())
+    assert [y.read_bytes() for y in yollar] == [b"hazir", b"hazir"]
+    (s / "elle.jpg").unlink()
+    with pytest.raises(ValueError, match="kapak_dosya yok"):
+        yayin.kapak_uret(s, model=object())
+
+
 def test_kapak_karesi_elle(tmp_path, ornek_video, monkeypatch):
     import tools.yayin as yayin
     kaynaklar = []

@@ -116,3 +116,9 @@ def test_orantili_bant_sigdirdan_yuksek():
     assert bant_yuksekligi("orantili", (2560, 1440), 0, 1080) == 810
     assert "crop='min(iw" in dikey_filtre("orantili", 0, (1080, 1920))
     assert sigdir_alt_bosluk((2560, 1440), 0, (1080, 1920), "orantili") < sigdir_alt_bosluk((2560, 1440), 0, (1080, 1920))
+
+
+def test_kare_bant_ekranin_yarisindan_fazla():
+    from tools.dikey import bant_yuksekligi, dikey_filtre
+    assert bant_yuksekligi("kare", (2560, 1440), 0, 1080) == 1080
+    assert "crop='min(iw" in dikey_filtre("kare", 0, (1080, 1920))

@@ -6,6 +6,7 @@ parçanın içine düşen her çıktıda uygulanır (`yalniz`: "derleme" / "shor
 
     {"video": "...mp4", "zaman": 175.2, "tur": "ses", "ses": "hihiha"}            # kanal efektler/katalog.json
     {"video": "...mp4", "zaman": 175.2, "tur": "zoom", "sure": 0.8, "oran": 1.25}
+    # zoom'a isteğe bağlı "merkez": [x, y] (çıktı karesine oranla 0–1; varsayılan orta)
     {"video": "...mp4", "zaman": 590.0, "tur": "gorsel", "dosya": "eclipse.jpg", "konum": "sag_alt",
      "giris": "pop", "sure": 2.0}                                              # giris: pop/kay/sars/yay/yok
     {"video": "...mp4", "zaman": 176.0, "tur": "tekrar", "kelime": "hop"}           # transkriptteki tekrar dizisi
@@ -174,6 +175,9 @@ def efektleri_dogrula(efektler: list, seans: Path) -> None:
         elif e["tur"] == "zoom":
             if float(e.get("oran", ZOOM_VARSAYILAN[1])) <= 1:
                 raise EfektHatasi(f"{ad}: zoom oranı 1'den büyük olmalı")
+            m = e.get("merkez", [0.5, 0.5])
+            if not (isinstance(m, list) and len(m) == 2 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in m)):
+                raise EfektHatasi(f"{ad}: zoom merkezi [x, y] 0–1 arasında olmalı")
         elif e["tur"] == "tekrar":
             if not str(e.get("kelime", "")).strip():
                 raise EfektHatasi(f"{ad}: tekrar için 'kelime' gerekli")
@@ -426,7 +430,13 @@ def zoom_filtresi(efektler: list[dict], cikis: float, son: str, boyut: tuple[int
     if z is None:
         return None, son
     W, H = boyut
-    return (f"{son}zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={FPS},"
+    x, y = "iw/2", "ih/2"  # merkezli zoom yalnız kendi süresinde hedefe bakar
+    for e in efektler:
+        if e["tur"] == "zoom" and e.get("merkez"):
+            ara = f"between(in_time,{e['t']:.3f},{e['t'] + float(e.get('sure', ZOOM_VARSAYILAN[0])):.3f})"
+            mx, my = e["merkez"]
+            x, y = f"if({ara},iw*{mx:.3f},{x})", f"if({ara},ih*{my:.3f},{y})"
+    return (f"{son}zoompan=z='{z}':x='clip({x}-iw/zoom/2,0,iw-iw/zoom)':y='clip({y}-ih/zoom/2,0,ih-ih/zoom)':d=1:s={W}x{H}:fps={FPS},"
             f"setsar=1[zm]"), "[zm]"
 
 

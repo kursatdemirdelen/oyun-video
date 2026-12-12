@@ -46,6 +46,13 @@ def test_yavas_siniri(tmp_path, ornek_video):
         plan_dogrula(plan, s)
 
 
+def test_parca_kayit_sonunu_asamaz(tmp_path, ornek_video):
+    s = _seans(tmp_path)
+    ornek_video(sure=2, ad="a.mp4", klasor=s / Y.KAYIT)
+    with pytest.raises(ValueError, match="kaydın sonunu aşıyor"):
+        plan_dogrula({"baslik": "x", "derleme": [_p("a.mp4", 1, 2)], "shorts": []}, s)
+
+
 def test_eksik_dosya(tmp_path):
     s = _seans(tmp_path)
     with pytest.raises(FileNotFoundError):
@@ -58,6 +65,7 @@ def test_genis_cikti(tmp_path, ornek_video):
     ornek_video(sure=5, ad="a.mp4", klasor=s / Y.KAYIT)
     _kurgu(s, derleme=[_p("a.mp4", 0, 2), _p("a.mp4", 3, 2)])
     cikti = uret(s, sadece="derleme")
+    assert len(cikti) == 1
     b = incele(cikti[0])
     assert (b.genislik, b.yukseklik) == (3840, 2160)  # teslim 4K (GENIS_TESLIM)
     assert abs(b.fps - 60) < 0.01 and abs(b.sure - 4) < 0.1
@@ -76,17 +84,6 @@ def test_dikey_cikti(tmp_path, ornek_video):
 
 
 @pytest.mark.gpu
-def test_hafif_surum_boyut(tmp_path, ornek_video):
-    s = _seans(tmp_path)
-    ornek_video(sure=7, ad="a.mp4", klasor=s / Y.KAYIT)
-    _kurgu(s, derleme=[_p("a.mp4", 0, 6)])
-    hafif = [p for p in uret(s, sadece="derleme") if p.name.endswith("_1080p.mp4")][0]
-    b = incele(hafif)
-    assert (b.genislik, b.yukseklik) == (1920, 1080)
-    assert hafif.stat().st_size <= 7.5 * 1024 * 1024
-
-
-@pytest.mark.gpu
 def test_bosluk_turkce_yol(tmp_path, ornek_video):
     s = _seans(tmp_path, "şehir gecesi")
     v = ornek_video(sure=4, ad="CarX Drift 02.15.mp4", klasor=s / Y.KAYIT)
@@ -95,7 +92,7 @@ def test_bosluk_turkce_yol(tmp_path, ornek_video):
     _kurgu(s, derleme=[_p(v.name, 0, 3)], shorts=[{"ad": "ş", "parcalar": [_p(v.name, 0, 3)]}],
            baslik="Şehir 'gecesi'")
     cikti = uret(s)
-    assert len(cikti) == 3 and all(p.exists() for p in cikti)
+    assert len(cikti) == 2 and all(p.exists() for p in cikti)
 
 
 @pytest.mark.gpu
@@ -117,7 +114,7 @@ def test_mikrofonsuz_kurgu(tmp_path, ornek_video):
     ornek_video(sure=3, iz=1, ad="a.mp4", klasor=s / Y.KAYIT)
     json_yaz(s / Y.ARAC / "a.iz0.kelimeler.json", [Kelime("selam", 0.5, 0.9, 0)])
     _kurgu(s, derleme=[_p("a.mp4", 0, 2)], shorts=[{"ad": "m", "parcalar": [_p("a.mp4", 0, 2)]}])
-    assert len(uret(s)) == 3
+    assert len(uret(s)) == 2
 
 
 @pytest.mark.gpu

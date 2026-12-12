@@ -6,6 +6,8 @@ Kullanım: python -m tools.yayin <seans>
 Kapak stili (seçilen: "etiket"): araba büyük, üstte siyah konturlu kalın kısa yazı, köşede logo.
 Kaynak kare: `ekran/` görüntüleri öncelikli, yoksa parçalardan en büyük/keskin araçlı kare.
 Kapak yazısı planda `"kapak": ["SATIR 1", "SATIR 2"]` (Short'ta da); yoksa başlıktan.
+Elle seçilmiş hazır kapak planda `"kapak_dosya": "2 - Seçim/kapak/x.jpg"` (seans klasörüne göre; Short'ta da): yeniden
+üretimde otomatik kapak onun üstüne yazmaz.
 Kapak mimi planda `"kapak_mim": {"dosya": "x.png"}` ya da video için `{"dosya": "x.mp4", "zaman": 2.5}`
 (Short'ta da): sağ altta beyaz çerçeveli, hafif eğik yapıştırma etiketi.
 Taslaktan Claude `yayin.md` yazar (başlık önerileri, açıklama, bölümler, etiketler, Shorts metinleri).
@@ -13,6 +15,7 @@ Taslaktan Claude `yayin.md` yazar (başlık önerileri, açıklama, bölümler, 
 from __future__ import annotations
 
 import argparse
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -233,6 +236,18 @@ def short_kapak_yazisi(s: dict) -> list[str]:
     return kapak_satirlari({**s, "baslik": s.get("ust_yazi") or s.get("baslik") or s["ad"].replace("_", " ")})
 
 
+def _hazir_kapak(seans: Path, bolum: dict, hedef: Path) -> Path | None:
+    """Planda `kapak_dosya` varsa onu hedefe kopyalar; yoksa None."""
+    if not bolum.get("kapak_dosya"):
+        return None
+    kaynak = seans / bolum["kapak_dosya"]
+    if not kaynak.exists():
+        raise ValueError(f"kapak_dosya yok: {bolum['kapak_dosya']}")
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(kaynak, hedef)
+    return hedef
+
+
 def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list[Path]:
     """Derleme (varsa) ve her Short için kapak yazar; `shorts` verilirse yalnız o Shorts. Döner: yazılan dosyalar."""
     import tools.kurgu as kurgu
@@ -244,7 +259,9 @@ def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list
         model = model_yukle()
     plan = json_oku(seans / "kurgu.json")
     sonuc = []
-    if plan.get("derleme") and not shorts:
+    if plan.get("derleme") and not shorts and (hazir := _hazir_kapak(seans, plan, Y.uzun(seans) / "kapak.jpg")):
+        sonuc.append(hazir)
+    elif plan.get("derleme") and not shorts:
         kk = plan.get("kapak_kare")  # {"video", "zaman"}: kapak karesi elle (otomatik seçim yanlış aracı bulursa)
         kaynak = ([{"video": kk["video"], "bas": float(kk["zaman"]), "sure": 0.5}] if kk
                   else derleme_parcalari(plan, seans))
@@ -253,6 +270,9 @@ def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list
         sonuc.append(_kaydet(kapak_ciz(a, kapak_satirlari(plan), mim=mim), Y.uzun(seans) / "kapak.jpg"))
     for s in plan.get("shorts", []):
         if shorts and s["ad"] not in shorts:
+            continue
+        if hazir := _hazir_kapak(seans, s, Y.short(seans, s["ad"]) / "kapak.jpg"):
+            sonuc.append(hazir)
             continue
         a = en_iyi(adaylar(seans, s["parcalar"], model, ekran=False, kare_sayisi=3))
         yazi = short_kapak_yazisi(s)

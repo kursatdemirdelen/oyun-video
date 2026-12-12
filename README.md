@@ -60,8 +60,8 @@ Bir örnek sohbet:
 
 | Çıktı | İçinde ne var |
 |---|---|
-| 🎬 **Derleme** | 4K (1440p kayıt büyütülüp keskinleştirilir) ve 1080p, YouTube önerilen kodlama ayarlarıyla; kanal girişi ve YouTube bitiş ekranına uygun kapanışla |
-| 📱 **Shorts** | 9:16 dikey, 1080p60; ortadan kırpma, tam görüntü (siyah bantlı) ya da araç takibi; başta ve sonda üst yazı; ~10 sn'lik taslakla önce kontrol |
+| 🎬 **Derleme** | 4K (1440p kayıt büyütülüp keskinleştirilir), YouTube önerilen kodlama ayarlarıyla; kanal girişi ve YouTube bitiş ekranına uygun kapanışla |
+| 📱 **Shorts** | 9:16 dikey, 1080p60; ortadan kırpma, tam görüntü (siyah bantlı), kare kesim ya da araç takibi; başta ve sonda üst yazı; ~10 sn'lik taslakla önce kontrol |
 | 💬 **Altyazı** | Kelime kelime vurgulanan altyazı, küfürlere otomatik bip |
 | 🔊 **Ses** | Mikrofon uğultusu temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
 | ✨ **Katmanlar** | Belirli kelimeler söylenince ekrana gelen görseller ve sayaçlar |
@@ -73,6 +73,8 @@ Bir örnek sohbet:
 
 Yarış ve araç oyunlarında araç takibi, karakterli oyunlarda kişi takibi, ikisi de yoksa hareket analizi kullanılır.
 Hangisinin kullanılacağını oyunu eklerken seçersin.
+
+Uzun işlerde yüzde ve kalan süre: `python -m tools.ilerleme`.
 
 ## Hızlı başlangıç
 

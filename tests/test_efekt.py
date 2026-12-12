@@ -74,6 +74,13 @@ def test_dagit_tekrar_anlari():
     assert out[0]["efekt"][0]["anlar"] == [1.0, 1.5, 2.0]
 
 
+def test_zoom_merkezi():
+    f, _ = efekt.zoom_filtresi([{"tur": "zoom", "t": 1.0, "merkez": [0.3, 0.4]}], 5.0, "[s]", (1080, 1920))
+    assert "if(between(in_time,1.000,1.800),iw*0.300,iw/2)" in f and "ih*0.400" in f
+    f, _ = efekt.zoom_filtresi([{"tur": "zoom", "t": 1.0}], 5.0, "[s]", (1080, 1920))
+    assert "between" not in f
+
+
 def test_zoom_ifadesi():
     assert efekt.zoom_ifadesi([{"tur": "ses", "t": 1.0}], 5.0) is None
     z = efekt.zoom_ifadesi([{"tur": "zoom", "t": 1.0, "oran": 1.3, "sure": 0.5}], 5.0)

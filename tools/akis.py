@@ -8,7 +8,7 @@ hazirla: kayıtları oyun profilinin klasöründen (kanal.json) kanalın seansla
 Var olan bir seans klasörü verilirse taşıma atlanır (yarıda kalan akışı sürdürmek için).
 uret: derleme + Shorts (tools.kurgu), DaVinci Resolve paketi (tools.resolve), kapaklar ve yayın metinleri
 (tools.yayin).
-Her adımın süresi <seans>/.arac/sureler.json'a eklenir. Klasör düzeni: tools/yollar.py.
+Her adımın süresi <seans>/.arac/sureler.json'a eklenir; canlı yüzde: `python -m tools.ilerleme`. Klasör düzeni: tools/yollar.py.
 """
 from __future__ import annotations
 
@@ -17,8 +17,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from tools import ilerleme
 from tools import yollar as Y
-from tools.ortak import json_oku, json_yaz
+from tools.ortak import incele, json_oku, json_yaz, videolar
 from tools.kanal import KanalHatasi, kanal
 from tools.kanal import oyun as oyun_profili
 from tools.seans import seans_olustur, steam_klasoru
@@ -51,12 +52,15 @@ HAZIRLA = [("transkript", _transkript), ("analiz", _analiz), ("tespit", _tespit)
 def _sure_yaz(seans: Path, adim: str, sn: float) -> None:
     yol = Y.arac(Path(seans)) / "sureler.json"
     kayit = json_oku(yol) if yol.exists() else []
-    kayit.append({"adim": adim, "sn": round(sn, 1), "zaman": datetime.now().isoformat(timespec="seconds")})
+    birim = ilerleme.birim()  # işlenen videonun saniyesi: sonraki işin kalan süresi bundan tahmin edilir
+    kayit.append({"adim": adim, "sn": round(sn, 1), "zaman": datetime.now().isoformat(timespec="seconds"),
+                  **({"birim": round(birim, 1)} if birim else {})})
     json_yaz(yol, kayit)
     print(f"[{adim}] {sn / 60:.1f} dk", flush=True)
 
 
 def _olc(seans: Path, adim: str, fn) -> None:
+    ilerleme.adim(adim)
     t = time.perf_counter()
     fn(seans)
     _sure_yaz(seans, adim, time.perf_counter() - t)
@@ -76,9 +80,22 @@ def hazirla(hedef: str, oyun: str | None = None, kaynak: Path | None = None, kok
             raise KanalHatasi(f"kanal.json: 'oyunlar.{ad}.klasor' (kayıt klasörü) yok; --kaynak ver ya da ayara ekle")
         seans = seans_olustur(hedef, Path(kaynak), steam=steam_klasoru(o), kok=kok, oyun=ad)
         _sure_yaz(seans, "seans", time.perf_counter() - t)
-    for adim, fn in HAZIRLA:
-        _olc(seans, adim, fn)
+    toplam = sum(incele(v).sure for v in videolar(Y.kayitlar(seans)))
+    with ilerleme.calis(seans, f"{seans.name} hazırlanıyor", [a for a, _ in HAZIRLA], toplam):
+        for adim, fn in HAZIRLA:
+            _olc(seans, adim, fn)
     return seans
+
+
+def _plan_suresi(seans: Path, sadece: str | None, shorts: list[str] | None) -> float:
+    """Üretilecek videoların toplam saniyesi (kurgu.json)."""
+    yol = Path(seans) / "kurgu.json"
+    plan = json_oku(yol) if yol.exists() else {}
+    sn = ilerleme.parca_sure(plan.get("derleme")) if sadece != "shorts" else 0.0
+    if sadece != "derleme":
+        sn += sum(ilerleme.parca_sure(s["parcalar"]) for s in plan.get("shorts") or []
+                  if not shorts or s["ad"] in shorts)
+    return sn
 
 
 def _kurgu(s: Path, sadece: str | None, sansursuz: bool = False, shorts: list[str] | None = None,
@@ -87,9 +104,12 @@ def _kurgu(s: Path, sadece: str | None, sansursuz: bool = False, shorts: list[st
     return kurgu_uret(s, sansursuz, sadece, shorts=shorts, taslak=taslak)
 
 
-def _resolve(s: Path, sansursuz: bool = False) -> Path:
+def _resolve(s: Path, sansursuz: bool = False) -> Path | str:
     from tools.resolve import paket_uret
-    return paket_uret(s, sansursuz)
+    try:
+        return paket_uret(s, sansursuz)
+    except ValueError as e:  # araya giren mim klibi desteklenmiyor: kapak ve yayın adımını durdurmasın
+        return f"UYARI: Resolve paketi atlandı: {e}"
 
 
 def _srt(s: Path) -> None:
@@ -114,14 +134,17 @@ def uret(seans: Path, sadece: str | None = None, sansursuz: bool = False, shorts
         sadece = "shorts"
     ek = {"shorts": shorts, "taslak": taslak} if shorts or taslak else {}
     adim = f"kurgu{'_' + sadece if sadece else ''}{'_taslak' if taslak else ''}"
-    _olc(seans, adim, lambda s: [print(p) for p in _kurgu(s, sadece, sansursuz, **ek)])
-    if taslak:
-        return
-    if sadece != "shorts":  # Resolve paketi derlemenin zaman çizelgesidir
-        _olc(seans, "resolve", lambda s: print(_resolve(s, sansursuz)))
-    if sadece != "derleme":  # Shorts'un .tr.srt'si ve İngilizce çeviri şablonu (tools.altyazi_srt)
-        _olc(seans, "altyazi_srt", _srt)
-    _olc(seans, "yayin", (lambda s: _yayin(s, shorts=shorts)) if shorts else _yayin)
+    isler = [(adim, lambda s: [print(p) for p in _kurgu(s, sadece, sansursuz, **ek)])]
+    if not taslak:
+        if sadece != "shorts":  # Resolve paketi derlemenin zaman çizelgesidir
+            isler.append(("resolve", lambda s: print(_resolve(s, sansursuz))))
+        if sadece != "derleme":  # Shorts'un .tr.srt'si ve İngilizce çeviri şablonu (tools.altyazi_srt)
+            isler.append(("altyazi_srt", _srt))
+        isler.append(("yayin", (lambda s: _yayin(s, shorts=shorts)) if shorts else _yayin))
+    with ilerleme.calis(seans, f"{seans.name} {'taslağı' if taslak else 'videoları'} üretiliyor", [a for a, _ in isler],
+                        _plan_suresi(seans, sadece, shorts)):
+        for ad, fn in isler:
+            _olc(seans, ad, fn)
 
 
 if __name__ == "__main__":

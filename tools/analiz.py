@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from tools import yollar as Y
+from tools.ilerleme import sirala
 from tools.ortak import FF, SES_HIZALA, incele, json_yaz, mikrofon_var, videolar
 
 SR = 16000
@@ -56,7 +57,7 @@ def hareket(video: Path, adim: float = 0.5) -> list[float]:
 
 def analiz_et(seans: Path) -> None:
     seans = Path(seans)
-    for v in videolar(Y.kayitlar(seans)):
+    for v in sirala(videolar(Y.kayitlar(seans)), lambda v: incele(v).sure, "kayıt"):
         oz = ses_ozellikleri(v, 0)
         mik = ses_ozellikleri(v, 1)["loud"] if mikrofon_var(incele(v)) else None
         json_yaz(Y.arac(seans) / f"{v.stem}.ozellik.json",

@@ -82,34 +82,36 @@ def dikey_ham_uret(kaynak: Path, bas: float, sure: float, takip: dict, hedef: Pa
 
 # --- Takipsiz düzenler: tamamen ffmpeg filtresi, Python'da kare işlemi yok ---------------------------------------
 
-DUZENLER = ("kes", "sigdir", "orantili", "takip")
-BANTLI = ("sigdir", "orantili")  # görüntü siyah zeminde bant olarak durur
-ORANTILI_ORAN = 4 / 3  # orantili: yanlardan kırpılıp 4:3 gösterilir (araç sığdır'dan büyük, bağlam kes'ten geniş)
+DUZENLER = ("kes", "sigdir", "orantili", "kare", "takip")
+BANTLI = ("sigdir", "orantili", "kare")  # görüntü siyah zeminde bant olarak durur
+# Ortadan kırpılıp bantta gösterilen en-boy oranı: orantili 4:3 (araç sığdır'dan büyük, bağlam kes'ten geniş),
+# kare 1:1 (ekranın yarısından fazlası; sabit kadraj, takip yok)
+KIRPMA_ORANI = {"orantili": 4 / 3, "kare": 1.0}
 SIGDIR_MERKEZ_ORAN = 0.45  # sigdir'de görüntü merkezinin yükseklikteki yeri; üst bant yazıya, alt bant arayüze
 
 
 def dikey_filtre(duzen: str, ust_kirp: int, boyut: tuple[int, int]) -> str:
     """`[0:v]`den `[s]` üreten dikey kadraj filtresi. kes: HUD kırpılmış görüntünün ortasından 9:16 kesim;
     sigdir: görüntü kırpılmadan genişliğe ölçeklenir, siyah zemine (merkez yüksekliğin %45'inde) yerleşir;
-    orantili: önce ortadan 4:3 kırpılır, sonra sigdir gibi yerleşir."""
+    orantili / kare: önce ortadan 4:3 / 1:1 kırpılır, sonra sigdir gibi yerleşir."""
     W, H = boyut
     hud = f"fps=60,crop=iw:ih-{2 * ust_kirp}:0:{ust_kirp}"
     if duzen == "kes":
         return f"[0:v]{hud},crop=trunc(ih*{W}/{H}/2)*2:ih,scale={W}:{H}:flags=lanczos,setsar=1[s]"
     if duzen in BANTLI:
-        if duzen == "orantili":
-            hud += f",crop='min(iw,trunc(ih*{ORANTILI_ORAN:.6f}/2)*2)':ih"
+        if oran := KIRPMA_ORANI.get(duzen):
+            hud += f",crop='min(iw,trunc(ih*{oran:.6f}/2)*2)':ih"
         return (f"[0:v]{hud},scale={W}:-2:flags=lanczos,"
                 f"pad={W}:{H}:0:trunc((oh*{SIGDIR_MERKEZ_ORAN}-ih/2)/2)*2:black,setsar=1[s]")
-    raise ValueError(f"Geçersiz duzen: {duzen!r} (filtreli düzenler: kes, sigdir, orantili)")
+    raise ValueError(f"Geçersiz duzen: {duzen!r} (filtreli düzenler: kes, sigdir, orantili, kare)")
 
 
 def bant_yuksekligi(duzen: str, kaynak_boyut: tuple[int, int], ust_kirp: int, genislik: int) -> int:
     """Bantlı düzende görüntü bandının yüksekliği (px, `genislik` ölçüsünde; ffmpeg scale=W:-2 yuvarlaması)."""
     kw, kh = kaynak_boyut
     kh -= 2 * ust_kirp
-    if duzen == "orantili":
-        kw = min(kw, int(kh * ORANTILI_ORAN / 2) * 2)
+    if oran := KIRPMA_ORANI.get(duzen):
+        kw = min(kw, int(kh * oran / 2) * 2)
     return int(genislik * kh / (kw * 2) + 0.5) * 2
 
 
