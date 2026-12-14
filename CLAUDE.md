@@ -34,6 +34,8 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
   (`disa` → `altyazi_en.txt` → `ice`), `akis uret` Shorts'tan sonra `disa` çalıştırır.
 - `tools/dongu.py`: Shorts döngü noktası (ilk parçanın başı son kareye benzeyen kareye kayar; `kanal.json`
   `dongu`, Short'ta `dongu` ezer).
+- `tools/mim.py`: mim ve ses kataloglarındaki `kelime`leri Short konuşmasında arayıp önerir (`kullanma: true` dışarıda).
+- `tools/ilerleme.py`: süren işin yüzdesi ve kalan süresi (`.arac/ilerleme.json`); `akis` yazar, terminal gösterir.
 - `tools/altyazi_duzelt.py`: Shorts altyazısını düzenlenebilir metne döker (`disa`) ve düzeltmeleri
   `.arac/duzeltme.json`'a işler (`ice`).
 - `tools/ortak.py`: `kodlayici(tur)` (genis ara parça, 4k derleme teslimi, dikey Shorts teslimi, hafif, taslak; YouTube

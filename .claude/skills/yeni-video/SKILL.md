@@ -7,6 +7,7 @@ description: Yeni oyun kaydından Shorts (öncelikli), derleme ve DaVinci Resolv
 
 Kayıtlar, `kanal.json`'daki oyun profilinin `klasor` alanında durur; seanslar kanal klasörünün `seanslar/` altına
 gider. Komutlar repo kökünde, `.venv\Scripts\python` ile. Uzun adımları arka planda çalıştır; bitişte bildirilir.
+Kullanıcı yüzdeyi ve kalan süreyi görmek isterse: `.venv\Scripts\python -m tools.ilerleme`.
 Kanal kurulmamışsa (`KanalHatasi: Kanal kurulmamış`) önce `kanal-kur` skill'i.
 
 Öncelik Shorts: kısa, tek olaylı videolar. Derleme yalnız gece genel olarak iyiyse ve kullanıcı isterse.
@@ -61,7 +62,8 @@ Kullanıcı Short yapılacak adayları söyler. Her biri için öner, kullanıc�
 - **Üst yazı** (`ust_yazi`): 2–3 seçenek. Gecenin konusundan, olayı merak ettiren kısa bir cümle; espri serbest.
   En fazla 3 satır (Anton, büyük harf); uzunsa `plan_dogrula` hata verir. Videonun ilk 3 ve son 2 saniyesinde görünür.
 - **Düzen** (`duzen`): `kes` (varsayılan, 9:16 ortadan kırpma, araç ortadaysa), `sigdir` (yatay görüntü tam,
-  üstte/altta siyah bant; geniş açılı anlar), `takip` (araç kadrajda geziniyorsa; yavaş).
+  üstte/altta siyah bant; geniş açılı anlar), `orantili` (ortadan 4:3, bantlı; araç `sigdir`'dan büyük), `kare`
+  (ortadan 1:1, bantlı; araç daha da büyük), `takip` (araç kadrajda geziniyorsa; yavaş).
 - **Süre**: 30 sn altı ya da 45–60 sn. 30–45 sn "ölü bölge", 60 sn üstü ve 5 sn altı için `uret` uyarı basar.
 - **Müzik**: Short'un kendi `muzik`'i planınkini ezer, `null` müziksiz. Künye videoya değil açıklamaya yazılır.
 
@@ -73,7 +75,8 @@ seansların `kurgu.json`'u). Short adları benzersiz olmalı.
 Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sevilen/sevilmeyen editler). Öneri akışı:
 
 1. Short'a ve derlemeye giren anların kelimelerini (`.arac/*.kelimeler.json`) tara: yanlış söyleyiş, benzetme,
-   abartı, şaşırma, küfür, ani olay. Tekrar edilen kelimeler: `.venv\Scripts\python -m tools.efekt tekrarlar <seans>`.
+   abartı, şaşırma, küfür, ani olay. Short'larda katalog kelimesi geçen mim ve sesler:
+   `.venv\Scripts\python -m tools.mim oner <seans> [--short <ad>]` (katalogda `"kullanma": true` olan önerilmez). Tekrar edilen kelimeler: `.venv\Scripts\python -m tools.efekt tekrarlar <seans>`.
 2. `2 - Seçim/edit_listesi.md` yaz: an (kayıt · zaman), edit türü, görsel (konum, giriş, süre), ses (katalog adı),
    nerede (D derleme, S Shorts). Görsel ve sesi kullanıcı sağlar (`gorseller/mim/`, `efektler/katalog.json`); eksikleri sor.
 3. Kullanıcı onaylayınca `kurgu.json`'a üst düzey `efektler` listesi (biçim: `docs/kurgu-ornegi.json`):
@@ -81,7 +84,8 @@ Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sev
      `yalniz: "derleme" | "shorts"` sınırlar.
    - `ses`: katalog adı; `bas`/`sure`/`seviye` katalogu ezer. Mim ve kısa müzik çalarken fon müziği, konuşmalı
      mimde konuşma kısılır. `kapat: true`: ses küfrü kapatır (bip çalmaz, ses kelimeden 0,05 sn önce başlar).
-   - `zoom`: `sure` (0,8), `oran` (1,25). Altyazı büyümez.
+   - `zoom`: `sure` (0,8), `oran` (1,25), `merkez` ([x, y], karenin 0–1 oranı; varsayılan orta). Altyazı büyümez.
+   - Araya giren mim: parçada `"mim": "x.mp4"`, video mimde `"mim_kesit": [bas, son]` ile yalnız o saniyeler.
    - `gorsel`: `gorseller/mim/` dosyası; `konum` sag_alt, sol_alt, sag_ust, sol_ust, ust_orta, alt_orta, tam (tam: arka
      plan kararır); `giris` pop, kay, sars, yay (esneyerek oturur), yok; `sure` (2). Dikeyde altyazı bandının üstünde durur.
    - `tekrar`: `kelime`; her söyleyişte büyüyen, renk değiştiren yazı (öncekiler kalır).
@@ -148,9 +152,18 @@ Son çıktılar yükleme düzeninde: `3 - Yükle/Uzun video/` (video + `kapak.jp
 .venv\Scripts\python -m tools.akis uret <seans> [--sadece derleme|shorts]
 ```
 
-Derleme (4K + 1080p), Shorts, `4 - Resolve/` paketi (FCPXML + sesler + altyazı + OKU.md), kapaklar ve
+Derleme (4K), Shorts, `4 - Resolve/` paketi (FCPXML + sesler + altyazı + OKU.md), kapaklar ve
 `3 - Yükle/yayın metinleri.md`. Hızlı kontrol: `.venv\Scripts\python -m tools.kurgu <seans> --onizleme` (720p derleme).
 Bitince süreleri `.arac/sureler.json`'dan kısaca bildir.
+
+## Kapak seçenekleri (`kurgu.json`)
+
+Kapak otomatik üretilir; gerekirse elle:
+
+- `kapak_kare`: `{"video", "zaman"}`; yalnız derleme. Otomatik seçim yanlış kareyi bulursa.
+- `kapak_mim`: `{"dosya": "x.png"}` ya da `{"dosya": "x.mp4", "zaman": 2.5}`; kapağa küçük mim. Derleme ve Short.
+- `kapak_dosya`: seans klasörüne göre yol (ör. `"2 - Seçim/kapak/x.jpg"`); hazır kapak aynen kullanılır, yeniden
+  üretimde ezilmez. Derleme ve Short.
 
 ## Kanal yazı stili
 

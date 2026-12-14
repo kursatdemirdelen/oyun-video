@@ -61,7 +61,7 @@ Bir örnek sohbet:
 | Çıktı | İçinde ne var |
 |---|---|
 | 🎬 **Derleme** | 4K (1440p kayıt büyütülüp keskinleştirilir), YouTube önerilen kodlama ayarlarıyla; kanal girişi ve YouTube bitiş ekranına uygun kapanışla |
-| 📱 **Shorts** | 9:16 dikey, 1080p60; ortadan kırpma, tam görüntü (siyah bantlı), kare kesim ya da araç takibi; başta ve sonda üst yazı; ~10 sn'lik taslakla önce kontrol |
+| 📱 **Shorts** | 9:16 dikey, 1440x2560 60 fps; ortadan kırpma, tam görüntü (siyah bantlı), 4:3 ya da kare kesim, araç takibi; başta ve sonda üst yazı; ~10 sn'lik taslakla önce kontrol |
 | 💬 **Altyazı** | Kelime kelime vurgulanan altyazı, küfürlere otomatik bip |
 | 🔊 **Ses** | Mikrofon uğultusu temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
 | ✨ **Katmanlar** | Belirli kelimeler söylenince ekrana gelen görseller ve sayaçlar |
@@ -91,13 +91,13 @@ py -3.13 -m venv .venv
 NVIDIA ekran kartın varsa (transkript ve takip çok daha hızlı olur):
 
 ```powershell
-.venv\Scripts\python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+.venv\Scripts\python -m pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
 ```
 
 NVIDIA ekran kartın yoksa:
 
 ```powershell
-.venv\Scripts\python -m pip install torch torchvision
+.venv\Scripts\python -m pip install torch==2.11.0 torchvision==0.26.0
 ```
 
 Ardından:
@@ -152,6 +152,8 @@ Claude Code'da şunları demen yeterli:
 .venv\Scripts\python -m tools.altyazi_duzelt ice <seans>           # düzeltmeleri işle
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad> --taslak  # tek Short, 540x960 hızlı taslak
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad>         # tek Short, son kalite
+.venv\Scripts\python -m tools.mim oner <seans> [--short <ad>]      # konuşmada geçen kelimeye göre mim/ses önerisi
+.venv\Scripts\python -m tools.ilerleme [<seans>]                  # süren işin yüzdesi ve kalan süresi
 .venv\Scripts\python -m tools.akis uret <seans>                    # derleme, Shorts, Resolve paketi, kapaklar, taslak
 .venv\Scripts\python -m tools.altyazi_srt disa <seans>            # Shorts .tr.srt + İngilizce çeviri şablonu
 .venv\Scripts\python -m tools.altyazi_srt ice <seans>             # doldurulan şablondan .en.srt

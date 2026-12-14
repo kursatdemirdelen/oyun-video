@@ -37,13 +37,13 @@ Ekran kartını öğrenmek için: Görev Yöneticisi → Performans → GPU.
 **NVIDIA ekran kartı varsa** (önerilen; transkript ve araç takibi kat kat hızlı, ~3 GB indirme):
 
 ```powershell
-.venv\Scripts\python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+.venv\Scripts\python -m pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
 ```
 
 **NVIDIA yoksa** (AMD, Intel ya da dizüstü dahili kart):
 
 ```powershell
-.venv\Scripts\python -m pip install torch torchvision
+.venv\Scripts\python -m pip install torch==2.11.0 torchvision==0.26.0
 ```
 
 NVIDIA kartta sürücünün güncel olması yeter (NVIDIA app → Sürücüler); ayrıca CUDA kurman gerekmez.

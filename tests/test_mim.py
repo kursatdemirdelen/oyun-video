@@ -1,7 +1,8 @@
 import pytest
 
 from tools import mim
-from tools.ortak import Kelime, json_yaz
+from tools.kanal import kanal
+from tools.ortak import Kelime, json_oku, json_yaz
 
 
 def _k(metin, bas):
@@ -53,3 +54,12 @@ def test_short_disindaki_ve_dosyasi_olmayan_elenir(ortam):
 def test_bilinmeyen_short(ortam):
     with pytest.raises(ValueError, match="Short yok"):
         mim.oneriler(ortam, "Yok")
+
+
+def test_kullanma_isaretli_onerilmez(ortam, monkeypatch):
+    yol = kanal().mimler / "katalog.json"
+    k = json_oku(yol)
+    k["mimler"][0]["kullanma"] = True
+    json_yaz(yol, k)
+    monkeypatch.setattr(mim, "_ses_katalogu", lambda: {"neden_kirmizi": {"kelime": ["kırmızı"], "kullanma": True}})
+    assert [x["kaynak"] for x in mim.oneriler(ortam)] == ["nardo.jpg"]

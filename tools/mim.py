@@ -2,7 +2,7 @@
 
 Görsel/video mimler `gorseller/mim/katalog.json` (`{"mimler": [{"dosya", "tur", "olay", "kelime"}]}`), sesler
 `efektler/katalog.json` (`sesler.{ad}.kelime`). Eşleşme `tools.tetik.eslesen` ile (ek ve büyük/küçük harf
-önemsiz). Hiçbir dosyayı değiştirmez; seçimi kullanıcı yapar.
+önemsiz). `"kullanma": true` olan kayıt önerilmez. Hiçbir dosyayı değiştirmez; seçimi kullanıcı yapar.
 
     python -m tools.mim oner <seans> [--short AD]
 """
@@ -22,14 +22,14 @@ def _ses_katalogu() -> dict:
 
 
 def _kaynaklar() -> list[dict]:
-    """Kelimesi olan ve dosyası duran mimler + kelimesi olan sesler."""
+    """Kelimesi olan ve dosyası duran mimler + kelimesi olan sesler; `kullanma` işaretliler dışarıda."""
     from tools.kanal import kanal
     yol = kanal().mimler / "katalog.json"
     mimler = json_oku(yol).get("mimler", []) if yol.exists() else []
     sonuc = [{"kaynak": m["dosya"], "tur": m.get("tur", "gorsel"), "olay": m.get("olay", []), "kelime": m["kelime"]}
-             for m in mimler if m.get("kelime") and (kanal().mimler / m["dosya"]).exists()]
+             for m in mimler if m.get("kelime") and not m.get("kullanma") and (kanal().mimler / m["dosya"]).exists()]
     sonuc += [{"kaynak": ad, "tur": "ses", "olay": s.get("olay", []), "kelime": s["kelime"]}
-              for ad, s in _ses_katalogu().items() if s.get("kelime")]
+              for ad, s in _ses_katalogu().items() if s.get("kelime") and not s.get("kullanma")]
     return sonuc
 
 

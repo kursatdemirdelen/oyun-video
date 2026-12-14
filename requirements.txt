@@ -1,9 +1,11 @@
-# torch/torchvision CUDA indeksinden kurulur:
-#   .venv\Scripts\python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-faster-whisper
-ultralytics
-opencv-python
-numpy
-imageio-ffmpeg
-pytest
-fonttools>=4.40
+# Sürümler birlikte denenmiştir; yükseltirken tam test takımını çalıştır.
+# Önce torch/torchvision (README "Hızlı başlangıç"). NVIDIA kart varsa CUDA indeksinden:
+#   .venv\Scripts\python -m pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+faster-whisper==1.2.1
+ultralytics==8.4.228
+opencv-python==5.1.0.95
+numpy==2.5.4
+pillow==13.0.0
+imageio-ffmpeg==0.8.2
+fonttools==4.69.1
+pytest==9.2.0
