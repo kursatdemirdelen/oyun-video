@@ -116,6 +116,20 @@ def test_yogunluk_dusukse_yedek(tmp_path, ornek_video):
     assert (s / Y.SECIM / "adaylar.md").exists()
 
 
+def test_gece_cevabi_yogunluk_tahminini_ezer(tmp_path, monkeypatch):
+    from tools import adaylar, tercih
+    monkeypatch.setattr(adaylar, "adaylari_bul", lambda s, sadece=None: [])
+    monkeypatch.setattr(adaylar, "onizleme_uret", lambda s, a: None)
+    az = {"az.mp4": (60, [_k("tek", 1, 1.5)])}
+    cok = {"cok.mp4": (60, [_k(f"k{i}", i, i + 0.5) for i in range(1, 50)])}
+    s = _seans(tmp_path / "1", None, az)
+    tercih.yaz(s, gece="sohbet")
+    assert hazirla_bolumler(s)["yedek"] == []
+    s = _seans(tmp_path / "2", None, cok)
+    tercih.yaz(s, gece="surus")
+    assert hazirla_bolumler(s)["yedek"] == ["cok.mp4"]
+
+
 def _bolumlu_seans(tmp_path, bolumler, gercek=False, ornek_video=None):
     """Paragraflar: 1–3 a.mp4 (0–20, 21–40, 41–60), 4–5 b.mp4 (0–20, 21–40)."""
     s = tmp_path / "s"

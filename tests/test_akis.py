@@ -1,6 +1,6 @@
 import pytest
 
-from tools import akis
+from tools import akis, tercih
 from tools.ortak import json_oku
 from tools import yollar as Y
 
@@ -56,14 +56,34 @@ def test_uret_derleme_shorts_ve_resolve(monkeypatch, tmp_path):
     monkeypatch.setattr(akis, "_resolve", lambda s, sansursuz: cagri.append(("resolve", None)))
     monkeypatch.setattr(akis, "_yayin", lambda s, **k: cagri.append(("yayin", k.get("shorts"))))
     monkeypatch.setattr(akis, "_srt", lambda s: cagri.append(("srt", None)))
-    akis.uret(tmp_path)
+    akis.uret(tmp_path)  # Resolve paketi yalnız istenince
+    assert cagri == [("kurgu", None), ("srt", None), ("yayin", None)]
+    cagri.clear()
+    akis.uret(tmp_path, resolve=True)
     assert cagri == [("kurgu", None), ("resolve", None), ("srt", None), ("yayin", None)]
     cagri.clear()
-    akis.uret(tmp_path, sadece="shorts")  # Resolve paketi derlemenin zaman çizelgesidir: yalnız Shorts'ta yok
+    akis.uret(tmp_path, sadece="shorts", resolve=True)  # Resolve paketi derlemenin zaman çizelgesidir: yalnız Shorts'ta yok
     assert cagri == [("kurgu", "shorts"), ("srt", None), ("yayin", None)]
     cagri.clear()
     akis.uret(tmp_path, sadece="derleme")  # .srt yalnız Shorts için
-    assert cagri == [("kurgu", "derleme"), ("resolve", None), ("yayin", None)]
+    assert cagri == [("kurgu", "derleme"), ("yayin", None)]
+
+
+def test_uret_seans_cevaplarina_uyar(monkeypatch, tmp_path):
+    cagri = []
+    monkeypatch.setattr(akis, "_kurgu", lambda s, sadece, sansursuz, **k: cagri.append(sadece) or [])
+    monkeypatch.setattr(akis, "_resolve", lambda s, sansursuz: cagri.append("resolve"))
+    monkeypatch.setattr(akis, "_yayin", lambda s, **k: None)
+    monkeypatch.setattr(akis, "_srt", lambda s: None)
+    tercih.yaz(tmp_path, cikti="derleme", resolve=True)
+    akis.uret(tmp_path)
+    assert cagri == ["derleme", "resolve"]
+    cagri.clear()
+    akis.uret(tmp_path, sadece="shorts")  # komuttaki seçim cevabı ezer
+    assert cagri == ["shorts"]
+    cagri.clear()
+    akis.uret(tmp_path, shorts=["a"])
+    assert cagri == ["shorts"]
 
 
 def test_hazirla_kaynak_oyun_klasorunden(sahte, monkeypatch, tmp_path, kanal_klasoru):

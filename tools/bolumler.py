@@ -348,11 +348,14 @@ def _konusma_md(paragraflar: list[Paragraf], yedek: list[str]) -> str:
 
 def hazirla_bolumler(seans: Path) -> dict:
     """Kayıtları sırayla paragraflara böler; `onizleme/paragraflar.json`, `nefes.json`, `konusma.md` yazar.
-    Konuşma yoğunluğu YOGUNLUK_ESIK altındaki kayıtlar için eski aday listesi üretilir."""
+    Konuşma yoğunluğu YOGUNLUK_ESIK altındaki kayıtlar için eski aday listesi üretilir; seans
+    cevabı (tools.tercih `gece`) sohbet ya da sürüş ise yoğunluğa bakılmaz."""
     from tools.adaylar import adaylari_bul, onizleme_uret
     from tools.kanal import kanal
+    from tools.tercih import oku as tercih_oku
     seans = Path(seans)
     a = Y.arac(seans)
+    gece = tercih_oku(seans)["gece"]
     paragraflar: list[Paragraf] = []
     nefesler: list[dict] = []
     yedek: list[str] = []
@@ -368,7 +371,7 @@ def hazirla_bolumler(seans: Path) -> dict:
             if p.exists():
                 izler.append(iz)
                 kel += [Kelime(**d) for d in json_oku(p)]
-        if konusma_yogunlugu(kel, sure) < YOGUNLUK_ESIK:
+        if gece == "surus" or (gece == "karisik" and konusma_yogunlugu(kel, sure) < YOGUNLUK_ESIK):
             yedek.append(v.name)
             continue
         mik = kanal().mikrofon_izi

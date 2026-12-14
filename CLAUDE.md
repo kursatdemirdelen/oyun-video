@@ -26,7 +26,8 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
 - `tools/kanal.py`: kanal klasörü (`yerel.json` ya da `OYUN_VIDEO_KANAL`) ve `kanal.json` okuma, doğrulama;
   `kanal()`, `oyun(ad)`, `seans_oyunu(seans)`. Modüller ayarı çağrı anında buradan okur.
 - `tools/akis.py`: tek komutluk akış. `hazirla` (seans → transkript → analiz → tespit → adaylar) ve `uret`
-  (derleme + Shorts + Resolve paketi + yayın paketi). Adım süreleri seansın `.arac/sureler.json`'una yazılır.
+  (derleme + Shorts + yayın paketi; istenirse Resolve). Adım süreleri seansın `.arac/sureler.json`'una yazılır.
+- `tools/tercih.py`: seans başı sorularının cevapları (`.arac/seans.json`); `hazirla` ve `uret` bunlara uyar.
 - `tools/kirpma.py` (durgun kenar kırpma, Shorts fragmanı), `tools/marka_video.py` (kanal girişi/bitişi),
   `tools/yayin.py` (video/Short kapakları, `3 - Yükle/yayın metinleri.md`). Derleme zamanlaması tek yerde:
   `kurgu.derleme_parcalari`.

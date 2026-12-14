@@ -2,12 +2,12 @@
 
 Kullanım:
     python -m tools.akis hazirla <ad | seans klasörü> [--oyun <oyun>] [--kaynak <kayıt klasörü>]
-    python -m tools.akis uret <seans> [--sadece derleme|shorts] [--sansursuz]
+    python -m tools.akis uret <seans> [--sadece derleme|shorts] [--resolve] [--sansursuz]
 
 hazirla: kayıtları oyun profilinin klasöründen (kanal.json) kanalın seanslar/<tarih>_<ad>/ klasörüne taşır → transkript → analiz → araç tespiti → aday önizlemeleri.
 Var olan bir seans klasörü verilirse taşıma atlanır (yarıda kalan akışı sürdürmek için).
-uret: derleme + Shorts (tools.kurgu), DaVinci Resolve paketi (tools.resolve), kapaklar ve yayın metinleri
-(tools.yayin).
+uret: derleme + Shorts (tools.kurgu), istenirse DaVinci Resolve paketi (tools.resolve), kapaklar ve yayın metinleri
+(tools.yayin). Seçenek verilmezse seans cevaplarına (tools.tercih) uyar.
 Her adımın süresi <seans>/.arac/sureler.json'a eklenir; canlı yüzde: `python -m tools.ilerleme`. Klasör düzeni: tools/yollar.py.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from tools import ilerleme
+from tools import ilerleme, tercih
 from tools import yollar as Y
 from tools.ortak import incele, json_oku, json_yaz, videolar
 from tools.kanal import KanalHatasi, kanal
@@ -125,18 +125,23 @@ def _yayin(s: Path, shorts: list[str] | None = None) -> None:
 
 
 def uret(seans: Path, sadece: str | None = None, sansursuz: bool = False, shorts: list[str] | None = None,
-         taslak: bool = False) -> None:
-    """Derleme ve/veya Shorts'u üretir; derleme de üretildiyse Resolve paketini yazar; sonda kapaklar ve
-    yükleme metni taslağı (tools.yayin). `shorts`: yalnız bu Shorts (kapak da yalnız onlara);
+         taslak: bool = False, resolve: bool | None = None) -> None:
+    """Derleme ve/veya Shorts'u üretir; derleme de üretildiyse ve istendiyse Resolve paketini yazar; sonda
+    kapaklar ve yükleme metni taslağı (tools.yayin). `sadece`/`resolve` verilmezse seans cevapları geçerli. `shorts`: yalnız bu Shorts (kapak da yalnız onlara);
     `taslak`: hızlı Short taslağı, kapak/yayın yok."""
     seans = Path(seans)
     if shorts or taslak:
         sadece = "shorts"
+    cevap = tercih.oku(seans)
+    if sadece is None and cevap["cikti"] != "hepsi":
+        sadece = cevap["cikti"]
+    if resolve is None:
+        resolve = cevap["resolve"]
     ek = {"shorts": shorts, "taslak": taslak} if shorts or taslak else {}
     adim = f"kurgu{'_' + sadece if sadece else ''}{'_taslak' if taslak else ''}"
     isler = [(adim, lambda s: [print(p) for p in _kurgu(s, sadece, sansursuz, **ek)])]
     if not taslak:
-        if sadece != "shorts":  # Resolve paketi derlemenin zaman çizelgesidir
+        if resolve and sadece != "shorts":  # Resolve paketi derlemenin zaman çizelgesidir
             isler.append(("resolve", lambda s: print(_resolve(s, sansursuz))))
         if sadece != "derleme":  # Shorts'un .tr.srt'si ve İngilizce çeviri şablonu (tools.altyazi_srt)
             isler.append(("altyazi_srt", _srt))
@@ -154,9 +159,10 @@ if __name__ == "__main__":
     h.add_argument("hedef", help="yeni seans adı ya da var olan seans klasörü")
     h.add_argument("--oyun", help="kanal.json'daki oyun profili (varsayılan: varsayilan_oyun)")
     h.add_argument("--kaynak", type=Path)
-    u = alt.add_parser("uret", help="kurgu.json → derleme, Shorts, Resolve paketi")
+    u = alt.add_parser("uret", help="kurgu.json → derleme, Shorts, kapaklar")
     u.add_argument("seans", type=Path)
     u.add_argument("--sadece", choices=["derleme", "shorts"])
+    u.add_argument("--resolve", action="store_true", default=None, help="DaVinci Resolve paketini de yaz")
     u.add_argument("--sansursuz", action="store_true")
     u.add_argument("--short", action="append", dest="shorts", metavar="AD",
                    help="yalnız bu Short (tekrarlanabilir); derleme ve Resolve paketi üretilmez")
@@ -165,4 +171,4 @@ if __name__ == "__main__":
     if a.komut == "hazirla":
         print(hazirla(a.hedef, a.oyun, a.kaynak))
     else:
-        uret(a.seans, a.sadece, a.sansursuz, a.shorts, a.taslak)
+        uret(a.seans, a.sadece, a.sansursuz, a.shorts, a.taslak, a.resolve)

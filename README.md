@@ -132,12 +132,12 @@ Claude Code'da şunları demen yeterli:
 
 | Ne dersin | Ne olur |
 |---|---|
-| `yeni seans: <ad>` | Kayıtları seans klasörüne taşır, aday anları ve önizlemeleri hazırlar |
+| `yeni seans: <ad>` | Kayıtları taşır, hazırlığı başlatır; beklerken geceyi ve ne istediğini seçenekli sorar |
 | anları, başlığı ve müziği söylersin | Kurgu planını (`kurgu.json`) yazar |
 | `altyazı tamam` | Düzelttiğin altyazıları işler |
 | `<ad> short'unun taslağı` | Tek Short'u küçük boyutta hızlıca üretir (kontrol için) |
 | `<ad> short'unu üret` | Yalnız o Short'u son kalitede üretir |
-| `üret` | Derlemeyi, Shorts'u, kapakları ve Resolve paketini üretir |
+| `üret` | Derlemeyi, Shorts'u ve kapakları üretir; istersen Resolve paketini de yazar |
 | `yeni oyun ekle` | Kanalına başka bir oyun ekler |
 
 <details>
@@ -145,6 +145,7 @@ Claude Code'da şunları demen yeterli:
 
 ```powershell
 .venv\Scripts\python -m tools.akis hazirla <ad> [--oyun <oyun>]   # kayıt → seans → konuşma paragrafları / aday önizlemeleri
+.venv\Scripts\python -m tools.tercih <seans> --gece sohbet --cikti shorts  # seans cevapları; hazırlık ve üretim uyar
 # 2 - Seçim/adaylar.md'den anları seç, kurgu.json yaz (örnek: docs/kurgu-ornegi.json)
 .venv\Scripts\python -m tools.bolumler onizle <seans>             # bolumler.json'dan bölüm önizlemeleri
 .venv\Scripts\python -m tools.bolumler derleme <seans> 3 1 5      # seçilen bölümlerden uzun video planı
@@ -154,7 +155,7 @@ Claude Code'da şunları demen yeterli:
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad>         # tek Short, son kalite
 .venv\Scripts\python -m tools.mim oner <seans> [--short <ad>]      # konuşmada geçen kelimeye göre mim/ses önerisi
 .venv\Scripts\python -m tools.ilerleme [<seans>]                  # süren işin yüzdesi ve kalan süresi
-.venv\Scripts\python -m tools.akis uret <seans>                    # derleme, Shorts, Resolve paketi, kapaklar, taslak
+.venv\Scripts\python -m tools.akis uret <seans>                    # derleme, Shorts, kapaklar, taslak (--resolve: Resolve paketi)
 .venv\Scripts\python -m tools.altyazi_srt disa <seans>            # Shorts .tr.srt + İngilizce çeviri şablonu
 .venv\Scripts\python -m tools.altyazi_srt ice <seans>             # doldurulan şablondan .en.srt
 ```
