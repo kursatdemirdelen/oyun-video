@@ -7,7 +7,7 @@ Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sev
    `.venv\Scripts\python -m tools.mim oner <seans> [--short <ad> | --uzun]` (katalogda `"kullanma": true` olan önerilmez). Tekrar edilen kelimeler: `.venv\Scripts\python -m tools.efekt tekrarlar <seans>`.
 2. `2 - Seçim/edit_listesi.md` yaz: an (kayıt · zaman), edit türü, görsel (konum, giriş, süre), ses (katalog adı),
    nerede (D derleme, S Shorts). Görsel ve sesi kullanıcı sağlar (`gorseller/mim/`, `efektler/katalog.json`); eksikleri sor.
-3. Kullanıcı onaylayınca `kurgu.json`'a üst düzey `efektler` listesi (biçim: `docs/kurgu-ornegi.json`):
+3. Kullanıcı onaylayınca `kurgu.json`'a üst düzey `efektler` listesi (alanlar: `docs/kurgu-plani.md`):
    - `zaman` kaydın kendi saniyesidir; efekt, o an hangi parçaya düşerse orada (derleme ve Shorts) uygulanır.
      `yalniz: "derleme" | "shorts"` sınırlar.
    - `ses`: katalog adı; `bas`/`sure`/`seviye` katalogu ezer. Mim ve kısa müzik çalarken fon müziği, konuşmalı

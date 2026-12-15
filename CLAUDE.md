@@ -55,7 +55,7 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
   `DIKEY_TESLIM` (1440x2560) boyutuna büyütülüp hafif keskinleştirilir (`tools/klip.py`).
 - Kanal klasörü (repo dışında): `kanal.json`, `seanslar/<tarih>_<ad>/` (`1 - Kayıtlar`, `2 - Seçim`, `3 - Yükle`,
   `4 - Resolve`, gizli `.arac/`; düzen `tools/yollar.py`, eski seans `python -m tools.yollar tasi <seans>`;
-  `kurgu.json` kurgu planıdır, örnek `docs/kurgu-ornegi.json`), `muzik/`, `gorseller/mim/` (mim görselleri), `sozluk/sansur.txt`,
+  `kurgu.json` kurgu planıdır, bütün alanlar `docs/kurgu-plani.md`), `muzik/`, `gorseller/mim/` (mim görselleri), `sozluk/sansur.txt`,
   `gorseller/`.
 - `ornek/kanal/`: yeni kanal için şablon (`kanal-kur` kopyalar).
 

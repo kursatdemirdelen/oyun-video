@@ -146,7 +146,7 @@ Claude Code'da şunları demen yeterli:
 ```powershell
 .venv\Scripts\python -m tools.akis hazirla <ad> [--oyun <oyun>]   # kayıt → seans → konuşma paragrafları / aday önizlemeleri
 .venv\Scripts\python -m tools.tercih <seans> --gece sohbet --cikti shorts  # seans cevapları; hazırlık ve üretim uyar
-# 2 - Seçim/adaylar.md'den anları seç, kurgu.json yaz (örnek: docs/kurgu-ornegi.json)
+# 2 - Seçim/adaylar.md'den anları seç, kurgu.json yaz (alanlar: docs/kurgu-plani.md)
 .venv\Scripts\python -m tools.bolumler onizle <seans>             # bolumler.json'dan bölüm önizlemeleri
 .venv\Scripts\python -m tools.bolumler derleme <seans> 3 1 5      # seçilen bölümlerden uzun video planı
 .venv\Scripts\python -m tools.altyazi_duzelt disa <seans>          # altyazıyı düzenlenebilir metne dök

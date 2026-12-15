@@ -62,7 +62,7 @@ Kullanıcı Short yapılacak adayları söyler. `anlar` cevabındakilerle başla
 - **Müzik**: Short'un kendi `muzik`'i planınkini ezer, `null` müziksiz. Künye videoya değil açıklamaya yazılır.
 
 Sohbette bölümün paragraflarından 10–30 sn'lik tek olaylı anı kelime zamanlarıyla (`.arac/*.kelimeler.json`),
-sürüşte `2 - Seçim/adaylar.json`'dan seçip `kurgu.json` yaz (biçim: `docs/kurgu-ornegi.json`; varsa önceki
+sürüşte `2 - Seçim/adaylar.json`'dan seçip `kurgu.json` yaz (alanlar: `docs/kurgu-plani.md`; varsa önceki
 seansların `kurgu.json`'u). Short adları benzersiz olmalı.
 
 ## 4. Altyazı düzeltme
