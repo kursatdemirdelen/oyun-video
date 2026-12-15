@@ -112,16 +112,16 @@ Taslaktan 2–3 kare çıkarıp (başta üst yazı, ortada altyazı) bak; kadraj
 
 ## 6. İngilizce altyazı (.srt)
 
-Son üretim her Short'un klasörüne `<ad>.tr.srt` ve seansa `altyazi_en.txt` şablonunu yazar. İngilizce altyazı yalnız
-esprisi konuşmada olan Short'lara: onların `EN:` satırlarını Claude doldurur, diğerlerini boş bırak (`.en.srt` çıkmaz).
+Son üretim uzun videonun ve her Short'un klasörüne `<ad>.tr.srt`, seansa `altyazi_en.txt` şablonunu yazar. İngilizce altyazı uzun videoya
+(`## Uzun video` bölümü) ve esprisi konuşmada olan Short'lara: onların `EN:` satırlarını Claude doldurur, diğerlerini boş bırak (`.en.srt` çıkmaz).
 Satırlar: (kısa, konuşma dili; argoya argo karşılık, küfür yıldızlı kalır; araç ve parça adları
 çevrilmez). Sonra:
 
 ```powershell
-.venv\Scripts\python -m tools.altyazi_srt ice <seans>             # 3 - Yükle/Shorts/<ad>/<ad>.en.srt
+.venv\Scripts\python -m tools.altyazi_srt ice <seans>             # 3 - Yükle/.../<ad>.en.srt
 ```
 
-Kullanıcı `.srt`'leri YouTube'da Short'a altyazı olarak yükler (Türkçe ve İngilizce). YouTube'da dil: düz
+Kullanıcı `.srt`'leri YouTube'da videoya altyazı olarak yükler (Türkçe ve İngilizce). YouTube'da dil: düz
 "İngilizce"; videonun dili Türkçe kalır.
 
 Son çıktılar yükleme düzeninde: `3 - Yükle/Uzun video/` (video + `kapak.jpg`), `3 - Yükle/Shorts/<ad>/` (video +

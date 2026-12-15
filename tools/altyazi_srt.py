@@ -1,11 +1,11 @@
-"""Shorts için ayrı altyazı dosyaları (YouTube'a yüklenir): Türkçe `.tr.srt` ve İngilizce `.en.srt`.
+"""Uzun video ve Shorts için ayrı altyazı dosyaları (YouTube'a yüklenir): Türkçe `.tr.srt` ve İngilizce `.en.srt`.
 
 Çeviriyi araç yapmaz: `disa` zamanlı Türkçe satırları <seans>/altyazi_en.txt şablonuna yazar, `EN:` satırlarını
 Claude (ya da kullanıcı) doldurur, `ice` İngilizce `.srt`'yi yazar. Boş bırakılan satır Türkçe kalır.
 
 Kullanım:
-    python -m tools.altyazi_srt disa <seans>   → 3 - Yükle/Shorts/<ad>/<ad>.tr.srt + <seans>/altyazi_en.txt
-    python -m tools.altyazi_srt ice <seans>    → 3 - Yükle/Shorts/<ad>/<ad>.en.srt
+    python -m tools.altyazi_srt disa <seans>   → 3 - Yükle/.../<ad>.tr.srt + <seans>/altyazi_en.txt
+    python -m tools.altyazi_srt ice <seans>    → 3 - Yükle/.../<ad>.en.srt
 """
 from __future__ import annotations
 
@@ -17,7 +17,11 @@ from tools import yollar as Y
 from tools.altyazi_duzelt import _ifadeler
 from tools.efekt import donma_bol
 from tools.cizelge import ek_suresi
+from tools.kurgu import MARKA_VARSAYILAN
+from tools.marka_video import GIRIS_SN
 from tools.ortak import Kelime, json_oku
+from tools.plan import derleme_parcalari
+from tools.yollar import dosya_adi
 from tools.sansur import sansurlenecek, sozluk_oku, yildizla
 
 SABLON = "altyazi_en.txt"
@@ -83,50 +87,60 @@ def _ceviriler(yol: Path) -> dict[tuple[str, str], str]:
     return sonuc
 
 
-def ceviri_disa(seans: Path) -> Path:
-    """Her Short için `.tr.srt` yazar; çeviri şablonunu (var olan çevirileri koruyarak) yeniden yazar."""
-    seans = Path(seans)
+def uzun_ifadeleri(seans: Path, plan: dict, sozluk: list[str] | None = None) -> list[tuple[float, float, str]]:
+    """Uzun videonun altyazı ifadeleri (kanal girişi dahil zaman). Videoya altyazı yakılmasa da .srt'ye girer."""
+    parcalar = [{**p, "altyazi": True} for p in derleme_parcalari(plan, seans)]
+    t0 = GIRIS_SN if plan.get("giris", MARKA_VARSAYILAN) else 0.0
+    return [(t0 + b, t0 + e, m) for b, e, m in short_ifadeleri(seans, {"parcalar": parcalar}, sozluk)]
+
+
+def _videolar(seans: Path):
+    """Altyazısı yazılacak videolar: (şablon başlığı, klasör, dosya adı, ifadeler). Uzun video ve her Short."""
     plan, sozluk = json_oku(seans / "kurgu.json"), _sozluk()
+    if plan.get("derleme"):
+        yield Y.UZUN, Y.uzun(seans), dosya_adi(plan["baslik"]), uzun_ifadeleri(seans, plan, sozluk)
+    for s in plan.get("shorts", []):
+        yield s["ad"], Y.short(seans, s["ad"]), s["ad"], short_ifadeleri(seans, s, sozluk, efektler=plan.get("efektler"))
+
+
+def ceviri_disa(seans: Path) -> Path:
+    """Her video için `.tr.srt` yazar; çeviri şablonunu (var olan çevirileri koruyarak) yeniden yazar."""
+    seans = Path(seans)
     yol = seans / SABLON
     eski = _ceviriler(yol)
     satirlar = ["# Her EN: satırına İngilizce çeviriyi yaz (kısa, konuşma dili, argo karşılığıyla).",
                 "# Boş bırakılan satır İngilizce altyazıda Türkçe kalır. TR: satırlarını değiştirme.", ""]
-    for s in plan.get("shorts", []):
-        ifadeler = short_ifadeleri(seans, s, sozluk, efektler=plan.get("efektler"))
-        klasor = Y.short(seans, s["ad"])
+    for ad, klasor, dosya, ifadeler in _videolar(seans):
         klasor.mkdir(parents=True, exist_ok=True)
-        (klasor / f"{s['ad']}.tr.srt").write_text(srt_metni(ifadeler), encoding="utf-8")
-        satirlar.append(f"## {s['ad']}")
+        (klasor / f"{dosya}.tr.srt").write_text(srt_metni(ifadeler), encoding="utf-8")
+        satirlar.append(f"## {ad}")
         for i, (b, e, m) in enumerate(ifadeler, 1):
-            satirlar += [f"[{i} {b:.2f}-{e:.2f}]", f"TR: {m}", f"EN: {eski.get((s['ad'], m), '')}", ""]
+            satirlar += [f"[{i} {b:.2f}-{e:.2f}]", f"TR: {m}", f"EN: {eski.get((ad, m), '')}", ""]
     yol.write_text("\n".join(satirlar), encoding="utf-8")
     return yol
 
 
 def ceviri_ice(seans: Path) -> int:
-    """Şablondaki çevirilerle `.en.srt` yazar; en az bir satırı çevrilmiş Short sayısını döner."""
+    """Şablondaki çevirilerle `.en.srt` yazar; en az bir satırı çevrilmiş video sayısını döner."""
     seans = Path(seans)
-    plan, sozluk = json_oku(seans / "kurgu.json"), _sozluk()
     ceviri = _ceviriler(seans / SABLON)
     yazilan = 0
-    for s in plan.get("shorts", []):
-        ifadeler = short_ifadeleri(seans, s, sozluk, efektler=plan.get("efektler"))
-        en = [(b, e, ceviri.get((s["ad"], m), m)) for b, e, m in ifadeler]
-        if not any((s["ad"], m) in ceviri for _, _, m in ifadeler):
+    for ad, klasor, dosya, ifadeler in _videolar(seans):
+        if not any((ad, m) in ceviri for _, _, m in ifadeler):
             continue
-        klasor = Y.short(seans, s["ad"])
+        en = [(b, e, ceviri.get((ad, m), m)) for b, e, m in ifadeler]
         klasor.mkdir(parents=True, exist_ok=True)
-        (klasor / f"{s['ad']}.en.srt").write_text(srt_metni(en), encoding="utf-8")
+        (klasor / f"{dosya}.en.srt").write_text(srt_metni(en), encoding="utf-8")
         yazilan += 1
     return yazilan
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Shorts için TR/EN .srt altyazı dosyaları")
+    ap = argparse.ArgumentParser(description="TR/EN .srt altyazı dosyaları")
     ap.add_argument("komut", choices=["disa", "ice"])
     ap.add_argument("seans", type=Path)
     a = ap.parse_args()
     if a.komut == "disa":
         print(ceviri_disa(a.seans))
     else:
-        print(f"{ceviri_ice(a.seans)} Short için .en.srt yazıldı")
+        print(f"{ceviri_ice(a.seans)} video için .en.srt yazıldı")

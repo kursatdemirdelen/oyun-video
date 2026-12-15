@@ -83,3 +83,17 @@ def test_disa_var_olan_ceviriyi_korur(seans):
                       encoding="utf-8")
     ceviri_disa(seans)
     assert "EN: Exactly" in sablon.read_text(encoding="utf-8")
+
+
+def test_uzun_video_srt_giris_kaydirmali_ve_cevrilir(seans):
+    plan = {"baslik": "Gece", "shorts": [], "olu_kirp": False,
+            "derleme": [{"video": "a.mp4", "bas": 9.0, "sure": 4.0}]}  # uzun videoda altyazı yakılmaz, .srt yine çıkar
+    json_yaz(seans / "kurgu.json", plan)
+    sablon = ceviri_disa(seans)
+    tr = (Y.uzun(seans) / "Gece.tr.srt").read_text(encoding="utf-8")
+    assert "00:00:03,000 --> 00:00:04,200" in tr and "Kitap gibi döndük" in tr  # 2 sn kanal girişi
+    metin = sablon.read_text(encoding="utf-8")
+    assert "## Uzun video" in metin
+    sablon.write_text(metin.replace("TR: Aynen\nEN: ", "TR: Aynen\nEN: Exactly"), encoding="utf-8")
+    assert ceviri_ice(seans) == 1
+    assert "Exactly" in (Y.uzun(seans) / "Gece.en.srt").read_text(encoding="utf-8")

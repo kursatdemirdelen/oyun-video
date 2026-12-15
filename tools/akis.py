@@ -159,8 +159,7 @@ def uret(seans: Path, sadece: str | None = None, sansursuz: bool = False, shorts
     if not taslak:
         if resolve and sadece != "shorts":  # Resolve paketi derlemenin zaman çizelgesidir
             isler.append(("resolve", lambda s: print(_resolve(s, sansursuz))))
-        if sadece != "derleme":  # Shorts'un .tr.srt'si ve İngilizce çeviri şablonu (tools.altyazi_srt)
-            isler.append(("altyazi_srt", _srt))
+        isler.append(("altyazi_srt", _srt))  # .tr.srt ve İngilizce çeviri şablonu (tools.altyazi_srt)
         isler.append(("yayin", (lambda s: _yayin(s, shorts=shorts)) if shorts else _yayin))
     with ilerleme.calis(seans, f"{seans.name} {'taslağı' if taslak else 'videoları'} üretiliyor", [a for a, _ in isler],
                         _plan_suresi(seans, sadece, shorts)):

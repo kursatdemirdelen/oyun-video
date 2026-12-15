@@ -108,8 +108,8 @@ def test_uret_derleme_shorts_ve_resolve(monkeypatch, tmp_path):
     akis.uret(tmp_path, sadece="shorts", resolve=True)  # Resolve paketi derlemenin zaman çizelgesidir: yalnız Shorts'ta yok
     assert cagri == [("kurgu", "shorts"), ("srt", None), ("yayin", None)]
     cagri.clear()
-    akis.uret(tmp_path, sadece="derleme")  # .srt yalnız Shorts için
-    assert cagri == [("kurgu", "derleme"), ("yayin", None)]
+    akis.uret(tmp_path, sadece="derleme")  # uzun videonun da .srt'si yazılır
+    assert cagri == [("kurgu", "derleme"), ("srt", None), ("yayin", None)]
 
 
 def test_uret_seans_cevaplarina_uyar(monkeypatch, tmp_path):
