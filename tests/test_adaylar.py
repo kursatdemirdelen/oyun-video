@@ -24,11 +24,11 @@ def test_drift_en_yuksek_pencere():
     for i in range(40, 56):
         oz["hi"][i], oz["loud"][i], oz["motion"][i] = 0.6, -15.0, 8.0
     a = drift_adaylari(oz, sure_sn=8, k=2)
-    assert a[0].tur == "drift" and a[0].bas == pytest.approx(20.0)
+    assert a[0].tur == "aksiyon" and a[0].bas == pytest.approx(20.0)
 
 
 def test_menu_elenir():
-    adaylar = [Aday("a", "v.mp4", 0.0, 4, "drift", 1.0), Aday("b", "v.mp4", 10.0, 4, "drift", 0.9)]
+    adaylar = [Aday("a", "v.mp4", 0.0, 4, "aksiyon", 1.0), Aday("b", "v.mp4", 10.0, 4, "aksiyon", 0.9)]
     guven = [0.0] * 5 + [0.0] * 5 + [0.8] * 5
     assert [x.id for x in menu_filtresi(adaylar, guven)] == ["b"]
 
@@ -75,8 +75,9 @@ def test_adaylar_md_bicimi(tmp_path, ornek_video):
 
 def test_aday_adlari(kanal_degistir):
     from tools.adaylar import tur_adi
-    assert tur_adi("drift") == "drift"
+    assert tur_adi("aksiyon") == "drift"  # profildeki eski `drift` anahtarı aksiyona sayılır
+    assert tur_adi("drift") == "drift"    # eski seansın türü
     kanal_degistir(oyun={"aday_adlari": {}})
-    assert tur_adi("drift") == "aksiyon" and tur_adi("konusma") == "konuşma"
+    assert tur_adi("aksiyon") == "aksiyon" and tur_adi("drift") == "aksiyon" and tur_adi("konusma") == "konuşma"
     kanal_degistir(oyun={"aday_adlari": {"temas": "çarpışma"}})
     assert tur_adi("temas") == "çarpışma"

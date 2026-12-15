@@ -4,7 +4,7 @@ Kanal klasöründe `stil.md` varsa önce onu oku (kanalın tarzı, sıklık, sev
 
 1. Short'a ve derlemeye giren anların kelimelerini (`.arac/*.kelimeler.json`) tara: yanlış söyleyiş, benzetme,
    abartı, şaşırma, küfür, ani olay. Short'larda katalog kelimesi geçen mim ve sesler:
-   `.venv\Scripts\python -m tools.mim oner <seans> [--short <ad>]` (katalogda `"kullanma": true` olan önerilmez). Tekrar edilen kelimeler: `.venv\Scripts\python -m tools.efekt tekrarlar <seans>`.
+   `.venv\Scripts\python -m tools.mim oner <seans> [--short <ad> | --uzun]` (katalogda `"kullanma": true` olan önerilmez). Tekrar edilen kelimeler: `.venv\Scripts\python -m tools.efekt tekrarlar <seans>`.
 2. `2 - Seçim/edit_listesi.md` yaz: an (kayıt · zaman), edit türü, görsel (konum, giriş, süre), ses (katalog adı),
    nerede (D derleme, S Shorts). Görsel ve sesi kullanıcı sağlar (`gorseller/mim/`, `efektler/katalog.json`); eksikleri sor.
 3. Kullanıcı onaylayınca `kurgu.json`'a üst düzey `efektler` listesi (biçim: `docs/kurgu-ornegi.json`):

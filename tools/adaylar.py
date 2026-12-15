@@ -1,4 +1,4 @@
-"""Aday anları bulma (drift, temas, konuşma, sinematik) ve önizleme üretimi.
+"""Aday anları bulma (aksiyon, temas, konuşma, sinematik) ve önizleme üretimi.
 
 Kullanım: python -m tools.adaylar <seans>
 Çıktı: onizleme/adaylar.json, onizleme/NN_<tur>.jpg/.mp4, onizleme/adaylar.md
@@ -14,15 +14,18 @@ import numpy as np
 from tools import yollar as Y
 from tools.ortak import FF, Aday, Kelime, json_oku, json_yaz, videolar
 
-TURLER = ("drift", "temas", "konusma", "sinematik")
-VARSAYILAN_ADLAR = {"drift": "aksiyon", "temas": "temas", "konusma": "konuşma", "sinematik": "sinematik"}
+TURLER = ("aksiyon", "temas", "konusma", "sinematik")
+VARSAYILAN_ADLAR = {"aksiyon": "aksiyon", "temas": "temas", "konusma": "konuşma", "sinematik": "sinematik"}
 
 
 def tur_adi(tur: str, seans: Path | None = None) -> str:
-    """Aday türünün görünen adı: oyun profilindeki `aday_adlari`, yoksa genel ad (iç kimlik değişmez)."""
+    """Aday türünün görünen adı: oyun profilindeki `aday_adlari`, yoksa genel ad (iç kimlik değişmez).
+    Eski seanslardaki `drift` türü ve profildeki `drift` anahtarı `aksiyon` sayılır."""
     from tools.kanal import oyun, seans_oyunu
     o = seans_oyunu(seans) if seans else oyun()
-    return o.aday_adlari.get(tur, VARSAYILAN_ADLAR.get(tur, tur))
+    tur = "aksiyon" if tur == "drift" else tur
+    ad = o.aday_adlari.get(tur) or (o.aday_adlari.get("drift") if tur == "aksiyon" else None)
+    return ad or VARSAYILAN_ADLAR.get(tur, tur)
 
 
 def _z(a) -> np.ndarray:
@@ -54,8 +57,8 @@ def drift_adaylari(oz: dict, sure_sn: float = 8, k: int = 8) -> list[Aday]:
     if n < w:
         return []
     roll = np.convolve(s, np.ones(w) / w, mode="valid")
-    return [Aday(_kimlik("drift", oz["video"], i * oz["adim"]), oz["video"], i * oz["adim"], sure_sn,
-                 "drift", round(float(roll[i]), 3)) for i in _cakismasiz(roll, w, k)]
+    return [Aday(_kimlik("aksiyon", oz["video"], i * oz["adim"]), oz["video"], i * oz["adim"], sure_sn,
+                 "aksiyon", round(float(roll[i]), 3)) for i in _cakismasiz(roll, w, k)]
 
 
 def temas_adaylari(oz: dict, esik_db: float = 6, k: int = 6) -> list[Aday]:

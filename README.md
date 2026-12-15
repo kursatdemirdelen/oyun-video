@@ -153,7 +153,7 @@ Claude Code'da şunları demen yeterli:
 .venv\Scripts\python -m tools.altyazi_duzelt ice <seans>           # düzeltmeleri işle
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad> --taslak  # tek Short, 540x960 hızlı taslak
 .venv\Scripts\python -m tools.akis uret <seans> --short <ad>         # tek Short, son kalite
-.venv\Scripts\python -m tools.mim oner <seans> [--short <ad>]      # konuşmada geçen kelimeye göre mim/ses önerisi
+.venv\Scripts\python -m tools.mim oner <seans> [--short <ad> | --uzun]  # konuşmada geçen kelimeye göre mim/ses önerisi
 .venv\Scripts\python -m tools.ilerleme [<seans>]                  # süren işin yüzdesi ve kalan süresi
 .venv\Scripts\python -m tools.akis uret <seans>                    # derleme, Shorts, kapaklar, taslak (--resolve: Resolve paketi)
 .venv\Scripts\python -m tools.altyazi_srt disa <seans>            # Shorts .tr.srt + İngilizce çeviri şablonu

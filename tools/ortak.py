@@ -41,7 +41,7 @@ class Aday:
     video: str
     bas: float
     sure: float
-    tur: str  # "drift" | "temas" | "konusma" | "sinematik"
+    tur: str  # "aksiyon" | "temas" | "konusma" | "sinematik"
     puan: float
     metin: str = ""
 

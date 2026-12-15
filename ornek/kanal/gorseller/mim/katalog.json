@@ -1,0 +1,43 @@
+{
+  "aciklama": "Mim görselleri/videoları. dosya: bu klasördeki ad; tur: gorsel | video; kelime: konuşmada geçince `tools.mim oner` önerir (ek ve büyük/küçük harf önemsiz); olay/duygu/yer: seçerken yardımcı etiketler; kullanma: true önerilmez. Dosyası olmayan kayıt önerilmez; bu iki kayıt örnektir, kendi mimlerinle değiştir.",
+  "mimler": [
+    {
+      "dosya": "ornek_saskin.png",
+      "tur": "gorsel",
+      "duygu": [
+        "saskinlik"
+      ],
+      "yer": [
+        "tepki"
+      ],
+      "olay": [
+        "kaza"
+      ],
+      "sertlik": "hafif",
+      "aciklama": "beklenmedik bir şey olunca",
+      "kelime": [
+        "ne oldu",
+        "nasıl yani"
+      ]
+    },
+    {
+      "dosya": "ornek_alkis.mp4",
+      "tur": "video",
+      "duygu": [
+        "sevinc"
+      ],
+      "yer": [
+        "tepki"
+      ],
+      "olay": [
+        "basari"
+      ],
+      "sertlik": "hafif",
+      "aciklama": "iyi bir hareketten sonra",
+      "kelime": [
+        "helal",
+        "süper"
+      ]
+    }
+  ]
+}

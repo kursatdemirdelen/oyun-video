@@ -43,7 +43,8 @@ yoksa 0.
 
 ### 3. Klasörü ve ayarları yaz
 
-1. `ornek/kanal/` içeriğini kanal klasörüne kopyala (klasör doluysa üzerine yazmadan önce sor).
+1. `ornek/kanal/` içeriğini kanal klasörüne kopyala (klasör doluysa üzerine yazmadan önce sor). Mim ve ses
+   kataloglarındaki (`gorseller/mim/katalog.json`, `efektler/katalog.json`) iki kayıt örnektir; dosyası olmadıkça önerilmez.
 2. `kanal.json`'u cevaplarla doldur. Oyun anahtarı küçük harf, boşluksuz (ör. `"valorant"`); `varsayilan_oyun` o.
    Oyunun `klasor`'üne kayıt klasörünü yaz. Steam kullanıyorsa ekran görüntüleri için
    `"steam": {"kullanici": <id>, "oyun": <appid>}`: `C:\Program Files (x86)\Steam\userdata\<id>\760\remote\<appid>`

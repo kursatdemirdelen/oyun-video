@@ -1,0 +1,34 @@
+{
+  "surum": 1,
+  "hedef_lufs": -16.0,
+  "aciklama": "Ses efektleri. Anahtar kurgudaki `ses` adıdır; dosya: bu klasöre göre yol; tur: vurgu | mim | kisa_muzik; bas/sure: dosyadan kesit (sn); seviye: dB ince ayar; lufs yazılmazsa ölçülür; kelime: `tools.mim oner` için. Dosyası olmayan kayıt önerilmez; bu iki kayıt örnektir.",
+  "sesler": {
+    "ornek_vurgu": {
+      "dosya": "ornek_vurgu.wav",
+      "tur": "vurgu",
+      "bas": 0.0,
+      "seviye": 0,
+      "durum": "sahne geçişi, vurgu",
+      "olay": [
+        "genel"
+      ],
+      "sertlik": "hafif"
+    },
+    "ornek_tepki": {
+      "dosya": "ornek_tepki.wav",
+      "tur": "mim",
+      "bas": 0.0,
+      "sure": 1.5,
+      "seviye": -2,
+      "durum": "yanlış bir hamleden sonra",
+      "olay": [
+        "yanlis"
+      ],
+      "sertlik": "hafif",
+      "kelime": [
+        "olmadı",
+        "eyvah"
+      ]
+    }
+  }
+}
