@@ -1,5 +1,5 @@
 from tools.altyazi_duzelt import disa, ice
-from tools.kurgu import _kelimeler
+from tools.kelimeler import kelimeleri_oku
 from tools.ortak import json_oku, json_yaz
 from tools import yollar as Y
 
@@ -40,7 +40,7 @@ def test_ice_yalniz_degisen_satirlari_isler_ve_bosu_siler(tmp_path):
     assert ice(s) == 2
     duz = json_oku(Y.arac(s) / "duzeltme.json")
     assert {(d["iz"], d["metin"], d["video"]) for d in duz} == {(1, "Merhaba dünya!", "v"), (1, "", "v")}
-    assert [k.metin for k in _kelimeler(s, "v", 1)] == ["Merhaba", "dünya!", "baska"]
+    assert [k.metin for k in kelimeleri_oku(s, "v", 1)] == ["Merhaba", "dünya!", "baska"]
 
 
 def test_ice_iki_kez_calisinca_cift_kayit_olmaz(tmp_path):

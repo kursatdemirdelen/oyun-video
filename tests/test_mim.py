@@ -27,7 +27,7 @@ def ortam(kanal_yolu, tmp_path, monkeypatch):
         "kelimesiz": {"olay": []}})
     kel = [_k("GLi'ler", 10.0), _k("geldi", 10.5), _k("kırmızı", 12.0), _k("nardo", 20.0), _k("gri", 20.4),
            _k("corolla", 50.0)]
-    monkeypatch.setattr(mim, "_kelimeler", lambda seans, stem, iz: kel if iz == 0 else [])
+    monkeypatch.setattr(mim, "kelimeleri_oku", lambda seans, stem, iz: kel if iz == 0 else [])
     s = tmp_path / "seans"
     s.mkdir()
     json_yaz(s / "kurgu.json", {"baslik": "x", "derleme": [], "shorts": [

@@ -86,7 +86,7 @@ def test_altyazi_ios_vurgusu_ve_konumu(stilli_kanal, tmp_path):
 
 
 def test_ust_pencereleri():
-    from tools.kurgu import ust_pencereleri
+    from tools.parca import ust_pencereleri
     assert ust_pencereleri(10, True, True) == [(0.0, 3.0), (8.0, 10)]
     assert ust_pencereleri(10, True, False) == [(0.0, 3.0)]
     assert ust_pencereleri(10, False, True) == [(8.0, 10)]

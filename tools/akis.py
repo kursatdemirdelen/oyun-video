@@ -13,6 +13,8 @@ Her adımın süresi <seans>/.arac/sureler.json'a eklenir; canlı yüzde: `pytho
 from __future__ import annotations
 
 import argparse
+import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -30,9 +32,17 @@ def _transkript(s: Path) -> None:
     transkript_et(s)
 
 
-def _analiz(s: Path) -> None:
-    from tools.analiz import analiz_et
-    analiz_et(s)
+def _analiz_baslat(s: Path) -> subprocess.Popen:
+    """Analizi ayrı süreçte başlatır: işlemciyi kullanır, transkript ekran kartını; ikisi birlikte yürür."""
+    return subprocess.Popen([sys.executable, "-m", "tools.analiz", str(Path(s).resolve())],
+                            cwd=Path(__file__).resolve().parents[1], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                            text=True, encoding="utf-8", errors="replace")
+
+
+def _analiz_bekle(surec: subprocess.Popen) -> None:
+    hata = surec.communicate()[1]
+    if surec.returncode:
+        raise RuntimeError(f"Ses ve hareket analizi hata verdi:\n{hata[-3000:]}")
 
 
 def _tespit(s: Path) -> None:
@@ -46,7 +56,7 @@ def _bolumler(s: Path) -> None:
     print(sonuc["paragraf"], "paragraf;", f"yedek aday listesi: {', '.join(sonuc['yedek'])}" if sonuc["yedek"] else "")
 
 
-HAZIRLA = [("transkript", _transkript), ("analiz", _analiz), ("tespit", _tespit), ("bolumler", _bolumler)]
+HAZIRLA = [("transkript", _transkript), ("tespit", _tespit), ("bolumler", _bolumler)]
 
 
 def _sure_yaz(seans: Path, adim: str, sn: float) -> None:
@@ -81,9 +91,15 @@ def hazirla(hedef: str, oyun: str | None = None, kaynak: Path | None = None, kok
         seans = seans_olustur(hedef, Path(kaynak), steam=steam_klasoru(o), kok=kok, oyun=ad)
         _sure_yaz(seans, "seans", time.perf_counter() - t)
     toplam = sum(incele(v).sure for v in videolar(Y.kayitlar(seans)))
-    with ilerleme.calis(seans, f"{seans.name} hazırlanıyor", [a for a, _ in HAZIRLA], toplam):
-        for adim, fn in HAZIRLA:
-            _olc(seans, adim, fn)
+    analiz = _analiz_baslat(seans)
+    adimlar = [HAZIRLA[0], ("analiz", lambda s: _analiz_bekle(analiz)), *HAZIRLA[1:]]  # analizin yalnız kalanı beklenir
+    try:
+        with ilerleme.calis(seans, f"{seans.name} hazırlanıyor", [a for a, _ in adimlar], toplam):
+            for adim, fn in adimlar:
+                _olc(seans, adim, fn)
+    finally:
+        if analiz.poll() is None:
+            analiz.kill()
     return seans
 
 

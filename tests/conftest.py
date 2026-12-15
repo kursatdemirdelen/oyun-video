@@ -130,3 +130,16 @@ def pytest_collection_modifyitems(config, items):
         if not (cuda_var() or nvenc_var()):
             for i in gpulu:
                 i.add_marker(pytest.mark.skip(reason="NVIDIA GPU yok (CUDA ve NVENC bulunamadı)"))
+
+
+@pytest.fixture
+def yama(monkeypatch):
+    """Bir fonksiyonu, onu `from ... import` ile alan bütün tools modüllerinde değiştirir."""
+    import sys
+
+    def degistir(modul, ad: str, yeni) -> None:
+        eski = getattr(modul, ad)
+        for m in [m for n, m in list(sys.modules.items()) if n.startswith("tools.")]:
+            if getattr(m, ad, None) is eski:
+                monkeypatch.setattr(m, ad, yeni)
+    return degistir

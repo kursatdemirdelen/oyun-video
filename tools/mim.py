@@ -1,7 +1,7 @@
 """Mim önerisi: kanal kataloglarındaki `kelime` alanlarını Short'ların konuşmasında arar.
 
 Görsel/video mimler `gorseller/mim/katalog.json` (`{"mimler": [{"dosya", "tur", "olay", "kelime"}]}`), sesler
-`efektler/katalog.json` (`sesler.{ad}.kelime`). Eşleşme `tools.tetik.eslesen` ile (ek ve büyük/küçük harf
+`efektler/katalog.json` (`sesler.{ad}.kelime`). Eşleşme `tools.kelimeler.eslesen` ile (ek ve büyük/küçük harf
 önemsiz). `"kullanma": true` olan kayıt önerilmez. Hiçbir dosyayı değiştirmez; seçimi kullanıcı yapar.
 
     python -m tools.mim oner <seans> [--short AD]
@@ -11,13 +11,14 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from tools.kurgu import _kelimeler
+from tools.kelimeler import kelimeleri_oku
 from tools.ortak import json_oku
-from tools.tetik import _yerlesim, eslesen
+from tools.cizelge import cizelge_yerlesimi
+from tools.kelimeler import eslesen
 
 
 def _ses_katalogu() -> dict:
-    from tools.efekt import katalog
+    from tools.efekt_ses import katalog
     return katalog().get("sesler", {})
 
 
@@ -45,10 +46,10 @@ def oneriler(seans: Path, short: str | None = None) -> list[dict]:
     kaynaklar = _kaynaklar()
     sonuc = []
     for s in shortlar:
-        yerlesim, _ = _yerlesim(s["parcalar"])
+        yerlesim, _ = cizelge_yerlesimi(s["parcalar"])
         for video in {p["video"] for p in s["parcalar"]}:
             stem = Path(video).stem
-            kel = [k for iz in (0, 1) for k in _kelimeler(seans, stem, iz)]
+            kel = [k for iz in (0, 1) for k in kelimeleri_oku(seans, stem, iz)]
             for kay in kaynaklar:
                 for k in eslesen(kel, kay["kelime"]):
                     for p, t0, kat in yerlesim:

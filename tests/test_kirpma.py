@@ -59,31 +59,3 @@ def test_kisa_parca_en_az_1_sn_kalir(tmp_path):
     s = _seans(tmp_path, [1.0] * 40)
     [p] = olu_kirp([_p(0.0, 2.0)], s)
     assert p["sure"] >= 1.0
-
-
-def test_fragman_ilk_3_sn_disindaki_tepeden(tmp_path):
-    from tools.kirpma import fragman_sec
-    loud = [-30.0] * 40
-    loud[2] = -2.0   # 1.0–1.5 sn: Short'un ilk 3 sn'sinde, sayılmaz
-    loud[24] = -5.0  # 12.0–12.5 sn
-    s = _seans(tmp_path, [5.0] * 40, loud=loud)
-    f = fragman_sec([_p(0.0, 6.0), _p(10.0, 4.0)], s)
-    assert f["video"] == "v.mp4" and f["sure"] == pytest.approx(1.2)
-    assert f["bas"] == pytest.approx(12.25 - 0.6)
-    assert f["altyazi"] is False and f["hizala"] is False and f["fragman"] is True
-
-
-def test_fragman_parca_icinde_kalir(tmp_path):
-    from tools.kirpma import fragman_sec
-    loud = [-30.0] * 40
-    loud[29] = -3.0  # 14.5–15 sn: parçanın son penceresi
-    s = _seans(tmp_path, [5.0] * 40, loud=loud)
-    f = fragman_sec([_p(0.0, 4.0), _p(10.0, 5.0)], s)
-    assert 10.0 <= f["bas"] and f["bas"] + f["sure"] <= 15.0 + 1e-9
-
-
-def test_fragman_veri_yoksa_none(tmp_path):
-    from tools.kirpma import fragman_sec
-    s = tmp_path / "bos"
-    (s / Y.ARAC).mkdir(parents=True)
-    assert fragman_sec([_p(0.0, 6.0)], s) is None

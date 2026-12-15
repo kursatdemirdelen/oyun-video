@@ -29,5 +29,5 @@ giriş/bitişte duyulur; sakin müzik için). Yayın taslağına YouTube bölüm
 `.venv\Scripts\python -m tools.kurgu <seans> --onizleme` (720p).
 
 `resolve: True` ise üretim `4 - Resolve/` paketini de yazar (FCPXML + sesler + altyazı + OKU.md). Ses efektleri ayrı
-iz (A3), görseller sabit kare (V3); zoom, giriş canlandırmaları, bulanık geçiş ve donma pakete girmez. Araya giren mim
-ya da ağır çekim varsa paket atlanır ve uyarı basılır.
+iz (A3), görseller sabit kare (V3); araya giren mim, donma ve ağır çekim hazır klip olarak (`klip/`) girer. Zoom,
+giriş canlandırmaları ve bulanık geçiş pakete girmez.

@@ -32,10 +32,10 @@ def test_bitis_ogeleri_kadrajda_ve_cakismaz():
 
 @pytest.mark.gpu
 def test_giris_bitis_klipleri(tmp_path):
-    from tools.kurgu import _video_kodla
+    from tools.klip import video_kodla
     from tools.marka_video import bitis_uret, giris_uret
-    g = incele(giris_uret(tmp_path / "giris.mov", B, _video_kodla(False)))
-    b = incele(bitis_uret(tmp_path / "bitis.mov", B, _video_kodla(False)))
+    g = incele(giris_uret(tmp_path / "giris.mov", B, video_kodla(False)))
+    b = incele(bitis_uret(tmp_path / "bitis.mov", B, video_kodla(False)))
     assert g.sure == pytest.approx(2.0, abs=0.05) and b.sure == pytest.approx(12.0, abs=0.05)
     assert g.ses_iz == 1 and b.ses_iz == 1
 

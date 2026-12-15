@@ -7,6 +7,7 @@ kareyi dolduracak kadar büyüttüğü için görseller kayıt çözünürlüğ�
 from __future__ import annotations
 
 import argparse
+import tempfile
 import wave
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -16,8 +17,18 @@ from urllib.parse import quote
 import numpy as np
 from PIL import Image
 
+from tools import kurgu
 from tools import yollar as Y
+from tools.efekt_gorsel import resolve_gorselleri
+from tools.efekt_ses import efekt_wav_uret, fon_araliklari
+from tools.kanal import kanal, seans_oyunu
+from tools.kelimeler import kelimeleri_oku
+from tools.klip import ARA_SES, GENIS, ff_calistir, video_kodla
+from tools.marka_video import bitis_uret, giris_uret
+from tools.muzik import muzik_araliklari, muzik_wav_uret
 from tools.ortak import Kelime, incele, json_oku
+from tools.parca import donma_uret, mim_uret, parca_uret, ses_parca_uret
+from tools.plan import derleme_parcalari, plan_dogrula
 from tools.sansur import sansurlenecek, sozluk_oku, yildizla
 from tools.transkript import srt_yaz
 
@@ -163,7 +174,6 @@ def _cizelge_baslari(parcalar: list[dict], fps: int = FPS) -> list[float]:
 def altyazi_srt(parcalar: list[dict], seans: Path, sozluk: list[str] | None, hedef: Path) -> Path:
     """Parçalardaki (düzeltmeli) kelimeleri zaman çizelgesine taşıyıp SRT yazar; sözlükteki kelimeler yıldızlanır.
     Parçanın `altyazi` ayarı önizlemeyle aynı: True iki iz, 0/1 yalnız o iz, False/None yok."""
-    from tools.kurgu import _kelimeler
     seans = Path(seans)
     tum: list[Kelime] = []
     for p, t0 in zip(parcalar, _cizelge_baslari(parcalar)):
@@ -172,7 +182,7 @@ def altyazi_srt(parcalar: list[dict], seans: Path, sozluk: list[str] | None, hed
             continue
         bas, sure = float(p["bas"]), float(p["sure"])
         for iz in ((0, 1) if alt is True else (int(alt),)):
-            kel = [k for k in _kelimeler(seans, Path(p["video"]).stem, iz) if k.son > bas and k.bas < bas + sure]
+            kel = [k for k in kelimeleri_oku(seans, Path(p["video"]).stem, iz) if k.son > bas and k.bas < bas + sure]
             maske = {id(k) for k in sansurlenecek(kel, sozluk)} if sozluk else set()
             tum += [Kelime(yildizla(k.metin) if id(k) in maske else k.metin, round(t0 + max(k.bas - bas, 0), 3),
                            round(t0 + min(k.son - bas, sure), 3), k.iz) for k in kel]
@@ -207,9 +217,8 @@ OKU = """# {baslik}: DaVinci Resolve paketi
 
 | İz | İçerik |
 |----|--------|
-| V1 | Kayıt parçaları (yalnız görüntü; üst/alt {kirp} px kırpılmış: Inspector › Transform › Zoom Y) |
-| V2 | Sayaç kartları (×1, ×2…) |
-| V3 | Tetik görselleri ve efekt görselleri/tekrar yazıları (sabit kare; pop/kay/sars girişi burada yok) |
+| V1 | Kayıt parçaları, araya giren hazır klipler (yalnız görüntü; üst/alt {kirp} px kırpılmış: Inspector › Transform › Zoom Y) |
+| V3 | Efekt görselleri/tekrar yazıları (sabit kare; pop/kay/sars girişi burada yok) |
 | V4 | Müzik künyesi |
 | A1 | Parça sesi: oyun + Discord + mikrofon, bip'li. Her WAV'da parçanın iki yanında 2 sn pay var: kesimi uzatabilirsin. |
 | A2 | Müzik (döngülü, konuşmalarda kısık, başı/sonu fade'li; kısa müzik efekti çalarken susar) |
@@ -219,6 +228,7 @@ OKU = """# {baslik}: DaVinci Resolve paketi
 
 - Kayıt kopyalanmadı; orijinal dosyadan okunur. Kayıt taşınırsa Media Pool'da **Relink**.
 - Önizlemedeki açılış (0.5 sn) ve kapanış (0.8 sn) kararması burada yok; istersen başa/sona **Dip to Color** ekle.
+- Araya giren mim, donma ve ağır çekim hazır kliptir (`klip/`); sesi A1'de.
 - Yakınlaşma (zoom) efektleri pakete girmez: önizlemede görülen yerlere Inspector › Zoom ile anahtar kare ekle.
 - Paketi yeniden üretmek mevcut klasörü silmez, `.arac/yedek/resolve_eski_<zaman>` olarak kenara alır.
 
@@ -230,28 +240,17 @@ OKU = """# {baslik}: DaVinci Resolve paketi
 
 def paket_uret(seans: Path, sansursuz: bool = False, kirp: float | None = None) -> Path:
     """`kurgu.json` derlemesinden `<seans>/resolve/` paketini üretir: zaman_cizelgesi.fcpxml, ses/pNNN.wav,
-    muzik.wav, gorsel/*.png, altyazi.srt, OKU.md. Zamanlama önizlemeyle birebir (aynı beat_hizala ve katmanlar).
+    muzik.wav, gorsel/*.png, altyazi.srt, OKU.md. Zamanlama önizlemeyle birebir (aynı parça listesi ve katmanlar).
     Var olan paket `.arac/yedek/resolve_eski_<zaman>/` olarak kenara alınır."""
-    import tools.kurgu as kurgu
-    from tools import efekt
-    from tools.kurgu import (GENIS, _katmanlar, _video_kodla, muzik_araliklari, muzik_wav_uret,
-                             plan_dogrula, ses_parca_uret)
-    from tools.marka_video import bitis_uret, giris_uret
     seans = Path(seans).resolve()
     if kirp is None:
-        from tools.kanal import seans_oyunu
         kirp = seans_oyunu(seans).ust_kirp
     plan = json_oku(seans / "kurgu.json")
     plan_dogrula(plan, seans)
     parcalar = plan.get("derleme") or []
     if not parcalar:
         raise ValueError("Derlemede parça yok")
-    for p in parcalar:
-        if p.get("yavas"):
-            raise ValueError(f"Resolve paketinde ağır çekim yok (Resolve'da Retime ile yapılır): {p}")
-        if p.get("mim"):
-            raise ValueError(f"Resolve paketinde araya mim klibi yok (görsel tetikleri kullan): {p}")
-    parcalar = kurgu.derleme_parcalari(plan, seans)  # derlemeyle aynı (kırpılmış, vuruşa hizalı) liste
+    parcalar = derleme_parcalari(plan, seans)  # derlemeyle aynı (kırpılmış, donmada bölünmüş) liste
     muzik = plan.get("muzik")
     sozluk = None if sansursuz else sozluk_oku()
 
@@ -261,29 +260,59 @@ def paket_uret(seans: Path, sansursuz: bool = False, kirp: float | None = None) 
         eski.parent.mkdir(parents=True, exist_ok=True)
         hedef.rename(eski)
     cizelge = []
-    for i, p in enumerate(parcalar):
-        ses = ses_parca_uret(p, seans, hedef / "ses" / f"p{i:03d}.wav", sozluk)
-        cizelge.append({**p, **ses, "video": Y.kayitlar(seans) / p["video"]})
-    ref = _ort_db([(p["ses"], p["ses_bas"], p["sure"]) for p in cizelge]) if muzik else None
+    vkod = video_kodla(False)
+
+    def hazir(klip: Path) -> dict:
+        """Üretilmiş klibin çizelge öğesi: kayıttan değil kendi dosyasından okunur, sesi ayrı WAV."""
+        ses = hedef / "ses" / f"{klip.stem}.wav"
+        ff_calistir(["-i", klip, "-map", "0:a", *ARA_SES, ses])
+        sure = _kare(incele(klip).sure) / FPS
+        return {"video": klip, "bas": 0.0, "sure": sure, "altyazi": False, "marka": True, "ses": ses, "ses_bas": 0.0,
+                "ses_sure": sure}
+
+    (hedef / "ses").mkdir(parents=True, exist_ok=True)
+    (hedef / "klip").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="carx_resolve_") as g:
+        gecici = Path(g)
+
+        def kayittan(p: dict, yol: Path, **degisen) -> Path:  # efektler ayrı izlerde: klibe yakılmaz
+            return parca_uret({**p, "efekt": [], **degisen}, seans, yol, False, sozluk, None, None, gecici, vkod=vkod)
+
+        for i, p in enumerate(parcalar):
+            if p.get("yavas"):
+                cizelge.append(hazir(kayittan(p, hedef / "klip" / f"p{i:03d}_yavas.mov")))
+            else:
+                ses = ses_parca_uret(p, seans, hedef / "ses" / f"p{i:03d}.wav", sozluk)
+                cizelge.append({**p, **ses, "video": Y.kayitlar(seans) / p["video"]})
+            if p.get("donma"):
+                kuyruk = min(float(p["sure"]), 0.3)  # donan kare parçanın son karesi
+                son = kayittan(p, gecici / f"d{i:03d}.mov", bas=float(p["bas"]) + float(p["sure"]) - kuyruk,
+                               sure=kuyruk, altyazi=False)
+                cizelge.append(hazir(donma_uret(son, p["donma"]["kelime"], float(p["donma"]["sure"]),
+                                                hedef / "klip" / f"p{i:03d}_donma.mov", False, GENIS, gecici, vkod=vkod)))
+            if p.get("mim"):
+                cizelge.append(hazir(mim_uret(kanal().mimler / p["mim"], hedef / "klip" / f"p{i:03d}_mim.mov", False,
+                                              GENIS, p.get("mim_kesit"), vkod=vkod)))
+    ref = _ort_db([(p["ses"], p["ses_bas"], p["sure"]) for p in cizelge if not p.get("marka")]) if muzik else None
     gsn = 0.0  # kanal girişi/bitişi: derlemeyle aynı klipler, kayıt kırpması uygulanmaz
     if plan.get("giris", kurgu.MARKA_VARSAYILAN):
-        g = giris_uret(hedef / "marka" / "giris.mov", GENIS, _video_kodla(False))
+        g = giris_uret(hedef / "marka" / "giris.mov", GENIS, vkod)
         gsn = _kare(incele(g).sure) / FPS
         cizelge.insert(0, {"video": g, "bas": 0.0, "sure": gsn, "altyazi": False, "marka": True})
     if plan.get("bitis", kurgu.MARKA_VARSAYILAN):
-        b = bitis_uret(hedef / "marka" / "bitis.mov", GENIS, _video_kodla(False))
+        b = bitis_uret(hedef / "marka" / "bitis.mov", GENIS, vkod)
         cizelge.append({"video": b, "bas": 0.0, "sure": _kare(incele(b).sure) / FPS, "altyazi": False, "marka": True})
     katmanlar = [{**k, "zaman": k["zaman"] + gsn}
-                 for k in _katmanlar(plan, parcalar, seans, GENIS, hedef / "gorsel", False)]
-    katmanlar += efekt.resolve_gorselleri(parcalar, GENIS, gsn, hedef / "gorsel" / "efekt")
+                 for k in kurgu.kunye_katmani(plan, GENIS, hedef / "gorsel")]
+    katmanlar += resolve_gorselleri(parcalar, GENIS, gsn, hedef / "gorsel" / "efekt")
     sure = sum(_kare(p["sure"]) for p in cizelge) / FPS
-    ew = efekt.efekt_wav_uret(parcalar, sure, gsn, hedef / "efektler.wav")
+    ew = efekt_wav_uret(parcalar, sure, gsn, hedef / "efektler.wav")
     es = {"dosya": ew, "sure": sure} if ew else None
     mz = None
     if muzik:
         aralik, kisma = muzik_araliklari(muzik, seans, parcalar)
         konusma = [(a + gsn, b + gsn) for a, b in aralik]
-        fon = [(a + gsn, b + gsn, o) for a, b, o in efekt.fon_araliklari(parcalar)]
+        fon = [(a + gsn, b + gsn, o) for a, b, o in fon_araliklari(parcalar)]
         mz = {"dosya": muzik_wav_uret(muzik, konusma, sure, ref, hedef / "muzik.wav", kisma, fon), "sure": sure}
     videolar = {p["video"]: incele(p["video"]).sure for p in cizelge}
     fcpxml_yaz(hedef / "zaman_cizelgesi.fcpxml", cizelge, videolar, katmanlar, mz, ad=plan["baslik"], kirp=kirp,

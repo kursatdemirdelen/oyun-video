@@ -15,9 +15,8 @@ from pathlib import Path
 
 from tools import yollar as Y
 from tools.altyazi_duzelt import _ifadeler
-from tools.kirpma import fragman_sec
 from tools.efekt import donma_bol
-from tools.kurgu import _ek_suresi
+from tools.cizelge import ek_suresi
 from tools.ortak import Kelime, json_oku
 from tools.sansur import sansurlenecek, sozluk_oku, yildizla
 
@@ -34,23 +33,20 @@ def _sansurle(metin: str, sozluk: list[str]) -> str:
 
 
 def short_ifadeleri(seans: Path, short: dict, sozluk: list[str] | None = None,
-                    fragman: bool = True, efektler: list | None = None) -> list[tuple[float, float, str]]:
-    """Short'un çıkış zaman çizgisinde altyazı ifadeleri: (bas, son, metin). Ağır çekim ×2, mim, donma
-    (`efektler`) ve fragman süresi sayılır; altyazısız parça atlanır."""
+                    efektler: list | None = None) -> list[tuple[float, float, str]]:
+    """Short'un çıkış zaman çizgisinde altyazı ifadeleri: (bas, son, metin). Ağır çekim ×2, mim ve donma
+    (`efektler`) süresi sayılır; altyazısız parça atlanır."""
     seans = Path(seans)
-    parcalar = list(short["parcalar"])
-    if fragman and short.get("fragman") and (f := fragman_sec(parcalar, seans)):
-        parcalar = [f, *parcalar]
-    parcalar = donma_bol(parcalar, efektler, "shorts")
+    parcalar = donma_bol(list(short["parcalar"]), efektler, "shorts")
     t0, sonuc = 0.0, []
     for p in parcalar:
         bas, sure = float(p["bas"]), float(p["sure"])
         kat = 2 if p.get("yavas") else 1
-        if p.get("altyazi", True) and not p.get("fragman"):
+        if p.get("altyazi", True):
             for _, b, e, m in _ifadeler(seans, Path(p["video"]).stem, bas, bas + sure):
                 m = _sansurle(m, sozluk) if sozluk else m
                 sonuc.append((t0 + (max(b, bas) - bas) * kat, t0 + (min(e, bas + sure) - bas) * kat, m))
-        t0 += round(sure * kat * 60) / 60 + _ek_suresi(p)
+        t0 += round(sure * kat * 60) / 60 + ek_suresi(p)
     return sonuc
 
 

@@ -14,6 +14,7 @@ Eski düzendeki (kayitlar/, analiz/, onizleme/, cikti/, resolve/ ...) bir seans�
 """
 from __future__ import annotations
 
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -25,6 +26,7 @@ YUKLE = "3 - Yükle"
 UZUN = "Uzun video"
 SHORTS = "Shorts"
 RESOLVE = "4 - Resolve"
+PARCA = "parca"  # .arac/ altında: uzun video parça önbelleği (tools.onbellek)
 ARAC = ".arac"
 YAYIN = "yayın metinleri.md"
 
@@ -54,8 +56,11 @@ def uzun(seans: Path) -> Path:
 
 
 def short(seans: Path, ad: str) -> Path:
-    from tools.kurgu import _dosya_adi
-    return yukle(seans) / SHORTS / _dosya_adi(ad)
+    return yukle(seans) / SHORTS / dosya_adi(ad)
+
+
+def dosya_adi(s: str) -> str:
+    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", s).strip(" .") or "video"
 
 
 def resolve(seans: Path) -> Path:
@@ -96,7 +101,6 @@ def _tasi(kaynak: Path, hedef: Path) -> None:
 
 def tasi(seans: Path) -> list[str]:
     """Eski düzendeki seansı yeni düzene taşır (hiçbir dosya silinmez). Yapılanları döner."""
-    from tools.kurgu import _dosya_adi
     from tools.ortak import json_oku
     s = Path(seans)
     yapilan: list[str] = []
@@ -130,7 +134,7 @@ def tasi(seans: Path) -> list[str]:
         t(c / "kapak.jpg", uzun(s) / "kapak.jpg")
         plan = json_oku(s / "kurgu.json") if (s / "kurgu.json").exists() else {}
         if plan.get("baslik"):
-            for f in sorted(c.glob(f"{_dosya_adi(plan['baslik'])}*.mp4")):
+            for f in sorted(c.glob(f"{dosya_adi(plan['baslik'])}*.mp4")):
                 t(f, uzun(s) / f.name)
         if not any(c.iterdir()):
             c.rmdir()

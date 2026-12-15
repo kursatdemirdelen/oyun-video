@@ -212,10 +212,8 @@ def paket_seans(tmp_path, ornek_video, monkeypatch, kanal_yolu):
     json_yaz(s / Y.ARAC / "a b.iz0.kelimeler.json", [Kelime("kartoncu", 2.0, 2.4, 0)])
     json_yaz(s / "kurgu.json", {
         "baslik": "Paket", "shorts": [], "baslik_karti": False,
-        "derleme": [_p("a b.mp4", 1.0, 3.0, hizala=False), _p("a b.mp4", 6.0, 1.8)],
-        "muzik": {"dosya": "m.wav", "bpm": 120, "kunye": "Müzik: Deneme"},
-        "tetikler": [{"ad": "k", "tur": "gorsel", "kaliplar": ["kartoncu"], "izler": [0], "gorsel": "yesil.png",
-                      "sure": 1.0, "iz": 3}]})
+        "derleme": [_p("a b.mp4", 1.0, 3.0), _p("a b.mp4", 6.0, 1.8)],
+        "muzik": {"dosya": "m.wav", "kunye": "Müzik: Deneme"}})
     return s
 
 
@@ -236,12 +234,12 @@ def test_paket_dosyalari_ve_referanslar(paket_seans):
     kok = ET.parse(out / "zaman_cizelgesi.fcpxml").getroot()
     for rep in kok.iter("media-rep"):
         assert Path(unquote(rep.get("src")[len("file:///"):])).is_file(), rep.get("src")
-    assert sorted(p.name for p in (out / "gorsel").glob("*.png")) == ["k.png", "kunye.png"]
+    assert sorted(p.name for p in (out / "gorsel").glob("*.png")) == ["kunye.png"]
     seq = kok.find("library/event/project/sequence")
-    assert seq.get("duration") == "300/60s"  # 3.0 sn (hizasız) + vuruşa yuvarlanan 2.0 sn
-    assert _wav_sure(out / "muzik.wav") == pytest.approx(5.0, abs=0.01)
+    assert seq.get("duration") == "288/60s"  # 3.0 + 1.8 sn
+    assert _wav_sure(out / "muzik.wav") == pytest.approx(4.8, abs=0.01)
     lanes = sorted(v.get("lane") for v in kok.iter("video"))
-    assert lanes == ["2", "3"]  # Corolla/üzgün araba V3, künye V4
+    assert lanes == ["3"]  # künye V4
     assert all(list(k)[0].tag == "adjust-transform" for k in _spine(kok))
     assert "kartoncu" in (out / "altyazi.srt").read_text("utf-8")
 
@@ -257,19 +255,6 @@ def test_paket_var_olani_ezmez(paket_seans):
     assert (Y.resolve(paket_seans) / "zaman_cizelgesi.fcpxml").is_file()
 
 
-def test_paket_agir_cekim_reddedilir(paket_seans):
-    import json
-
-    from tools.ortak import json_yaz
-    from tools.resolve import paket_uret
-    plan = json.loads((paket_seans / "kurgu.json").read_text("utf-8"))
-    plan["derleme"][1]["yavas"] = True
-    json_yaz(paket_seans / "kurgu.json", plan)
-    with pytest.raises(ValueError, match="ağır çekim"):
-        paket_uret(paket_seans)
-    assert not (Y.resolve(paket_seans)).exists()
-
-
 @pytest.mark.gpu
 def test_paket_giris_bitis_cizelgede(paket_seans):
     from tools.ortak import json_oku, json_yaz
@@ -278,10 +263,33 @@ def test_paket_giris_bitis_cizelgede(paket_seans):
     json_yaz(paket_seans / "kurgu.json", {**plan, "giris": True, "bitis": True})
     out = paket_uret(paket_seans)
     kok = ET.parse(out / "zaman_cizelgesi.fcpxml").getroot()
-    assert kok.find("library/event/project/sequence").get("duration") == "1140/60s"  # 2 + 5 + 12 sn
+    assert kok.find("library/event/project/sequence").get("duration") == "1128/60s"  # 2 + 4.8 + 12 sn
     klipler = list(_spine(kok))
     assert "giris" in klipler[0].get("name") and "bitis" in klipler[-1].get("name")
     assert klipler[1].get("offset") == "120/60s"
     assert not any(c.tag == "adjust-transform" for k in (klipler[0], klipler[-1]) for c in k)
-    assert _wav_sure(out / "muzik.wav") == pytest.approx(19.0, abs=0.01)
+    assert _wav_sure(out / "muzik.wav") == pytest.approx(18.8, abs=0.01)
     assert "00:00:03,000 -->" in (out / "altyazi.srt").read_text("utf-8")  # kelime 1 sn + giriş 2 sn
+
+
+def test_paket_mim_donma_ve_agir_cekim_hazir_klip(paket_seans):
+    """Araya giren klipler çizelgeye girer; sonraki parça ve efektler videodaki yerinde kalır."""
+    from tools.kanal import kanal
+    from tools.ortak import json_oku, json_yaz
+    from tools.resolve import paket_uret
+    plan = json_oku(paket_seans / "kurgu.json")
+    plan["derleme"][0]["mim"] = "yesil.png"  # 1,5 sn
+    plan["derleme"].append(_p("a b.mp4", 9.0, 1.0, yavas=True))  # çizelgede 2 sn
+    plan["efektler"] = [{"video": "a b.mp4", "zaman": 2.0, "tur": "donma", "kelime": "dur", "sure": 0.7},
+                        {"video": "a b.mp4", "zaman": 6.5, "tur": "gorsel", "dosya": "yesil.png", "sure": 1.0}]
+    json_yaz(paket_seans / "kurgu.json", plan)
+    assert (kanal().mimler / "yesil.png").exists()
+    out = paket_uret(paket_seans)
+    kok = ET.parse(out / "zaman_cizelgesi.fcpxml").getroot()
+    klipler = list(_spine(kok))
+    sureler = [60, 42, 120, 90, 108, 120]  # 1,0 · donma 0,7 · 2,0 · mim 1,5 · 1,8 · ağır çekim 2,0 sn
+    assert [k.get("duration") for k in klipler] == [f"{n}/60s" for n in sureler]
+    assert [k.get("name").split("_")[-1] for k in klipler if "_" in k.get("name")] == ["donma", "mim", "yavas"]
+    gorsel = next(v for v in klipler[4].iter("video") if v.get("lane") == "2")  # 6,5 sn kayıtta: parçanın 0,5. sn'si
+    assert gorsel.get("offset") == f"{round(6.5 * 60)}/60s"
+    assert _wav_sure(out / "muzik.wav") == pytest.approx(sum(sureler) / 60, abs=0.01)

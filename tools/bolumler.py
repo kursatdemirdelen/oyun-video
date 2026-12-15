@@ -11,6 +11,7 @@ import numpy as np
 
 from tools import yollar as Y
 from tools.ortak import Kelime, json_oku, json_yaz, videolar
+from tools.kelimeler import kayit_kelimeleri
 
 DURAKLAMA = 0.8  # sn: paragraf bu boşlukta bölünür (paragraf PARAGRAF_MIN'i doldurduysa)
 PARAGRAF_MIN = 20
@@ -209,16 +210,6 @@ def _nefes(nefesler: list[dict], onceki: Bolum, sonraki: Bolum) -> float | None:
     return None
 
 
-def _kayit_kelimeleri(seans: Path, video: str) -> list[Kelime]:
-    a = Y.arac(Path(seans))
-    kel: list[Kelime] = []
-    for iz in (0, 1):
-        p = a / f"{Path(video).stem}.iz{iz}.kelimeler.json"
-        if p.exists():
-            kel += [Kelime(**d) for d in json_oku(p)]
-    return kel
-
-
 def _bolum_parcalari(b: Bolum, kelimeler: list[Kelime] | None) -> list[dict]:
     """Bölümün derleme parçaları; `kelimeler` verilirse içindeki SESSIZ_KISALT'tan uzun konuşmasız yerler
     SESSIZ_KALAN'a kısaltılır (parçalar aynı `bolum` no'sunu taşır)."""
@@ -231,8 +222,8 @@ def _bolum_parcalari(b: Bolum, kelimeler: list[Kelime] | None) -> list[dict]:
                 sinirlar += [son + yari, k.bas - yari]
             son = k.son if son is None else max(son, k.son)
     sinirlar.append(b.son)
-    return [{"video": b.video, "bas": round(a, 3), "sure": round(c - a, 3), "altyazi": False, "hizala": False,
-             "bolum": b.no} for a, c in zip(sinirlar[::2], sinirlar[1::2])]  # vuruşa hizalama son heceyi keserdi
+    return [{"video": b.video, "bas": round(a, 3), "sure": round(c - a, 3), "altyazi": False,
+             "bolum": b.no} for a, c in zip(sinirlar[::2], sinirlar[1::2])]
 
 
 def derleme_kur(seans: Path, nolar: list[int], sessiz_kisalt: bool = True) -> list[dict]:
@@ -255,7 +246,7 @@ def derleme_kur(seans: Path, nolar: list[int], sessiz_kisalt: bool = True) -> li
             if t is not None:
                 out.append({"video": b.video, "bas": t, "sure": NEFES_SN, "altyazi": False})
         if sessiz_kisalt and b.video not in kelimeler:
-            kelimeler[b.video] = _kayit_kelimeleri(seans, b.video)
+            kelimeler[b.video] = kayit_kelimeleri(seans, b.video)
         out += _bolum_parcalari(b, kelimeler.get(b.video))
         onceki = b
     return out
@@ -278,12 +269,13 @@ KESIM_SATIR = 4  # satır başına kesim (önce + sonra = 8 kare)
 
 def kesim_anlari(plan: dict, seans: Path) -> list[float]:
     """Son derleme videosunda parçadan parçaya geçiş anları (sn; giriş dahil zaman çizgisi)."""
-    import tools.kurgu as kurgu
+    from tools.kurgu import MARKA_VARSAYILAN
+    from tools.plan import derleme_parcalari
     from tools.marka_video import GIRIS_SN
     from tools.yayin import _sure
-    t = GIRIS_SN if plan.get("giris", kurgu.MARKA_VARSAYILAN) else 0.0
+    t = GIRIS_SN if plan.get("giris", MARKA_VARSAYILAN) else 0.0
     out = []
-    for i, p in enumerate(kurgu.derleme_parcalari(plan, seans)):
+    for i, p in enumerate(derleme_parcalari(plan, seans)):
         if i:
             out.append(round(t, 3))
         t += _sure(p)
@@ -398,9 +390,9 @@ if __name__ == "__main__":
         elif sys.argv[1] == "onizle":
             print(bolum_onizleme_uret(s))
         elif sys.argv[1] == "kesimler":
-            from tools.kurgu import _dosya_adi
+            from tools.yollar import dosya_adi
             plan = json_oku(s / "kurgu.json")
-            print(kesim_seridi(s, Y.uzun(s) / f"{_dosya_adi(plan['baslik'])}.mp4"))
+            print(kesim_seridi(s, Y.uzun(s) / f"{dosya_adi(plan['baslik'])}.mp4"))
         else:
             nolar = [x for x in sys.argv[3:] if x != "--sessiz-kalsin"]
             if not nolar or not all(x.isdigit() for x in nolar):

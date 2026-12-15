@@ -6,6 +6,8 @@ import pytest
 from PIL import Image
 
 from tools import efekt
+from tools import efekt_gorsel as m_gorsel
+from tools import efekt_ses as m_ses
 from tools.ortak import FF, Kelime
 from tools import yollar as Y
 
@@ -75,15 +77,15 @@ def test_dagit_tekrar_anlari():
 
 
 def test_zoom_merkezi():
-    f, _ = efekt.zoom_filtresi([{"tur": "zoom", "t": 1.0, "merkez": [0.3, 0.4]}], 5.0, "[s]", (1080, 1920))
+    f, _ = m_gorsel.zoom_filtresi([{"tur": "zoom", "t": 1.0, "merkez": [0.3, 0.4]}], 5.0, "[s]", (1080, 1920))
     assert "if(between(in_time,1.000,1.800),iw*0.300,iw/2)" in f and "ih*0.400" in f
-    f, _ = efekt.zoom_filtresi([{"tur": "zoom", "t": 1.0}], 5.0, "[s]", (1080, 1920))
+    f, _ = m_gorsel.zoom_filtresi([{"tur": "zoom", "t": 1.0}], 5.0, "[s]", (1080, 1920))
     assert "between" not in f
 
 
 def test_zoom_ifadesi():
-    assert efekt.zoom_ifadesi([{"tur": "ses", "t": 1.0}], 5.0) is None
-    z = efekt.zoom_ifadesi([{"tur": "zoom", "t": 1.0, "oran": 1.3, "sure": 0.5}], 5.0)
+    assert m_gorsel.zoom_ifadesi([{"tur": "ses", "t": 1.0}], 5.0) is None
+    z = m_gorsel.zoom_ifadesi([{"tur": "zoom", "t": 1.0, "oran": 1.3, "sure": 0.5}], 5.0)
     assert z.startswith("1+") and "0.300" in z and "1.500" in z
 
 
@@ -135,18 +137,18 @@ def test_fon_araliklari(kanal_klasoru):
                              "vur": {"dosya": "v.wav", "tur": "vurgu", "lufs": -10, "sure": 1}})
     p = [{**_p(sure=5.0), "efekt": [{"tur": "ses", "ses": "vur", "t": 0.5}]},
          {**_p(sure=4.0), "efekt": [{"tur": "ses", "ses": "trap", "t": 1.0}]}]
-    assert efekt.fon_araliklari(p) == [(6.0, 9.0, 1.0)]  # trap 3 sn ama parça 4-1 = 3 sn kalıyor
+    assert m_ses.fon_araliklari(p) == [(6.0, 9.0, 1.0)]  # trap 3 sn ama parça 4-1 = 3 sn kalıyor
 
 
 def test_tekrar_yerlesimi_buyur():
-    y = efekt._tekrar_yerlesim(4, (1080, 1920), True)
+    y = m_gorsel._tekrar_yerlesim(4, (1080, 1920), True)
     assert [p for _, _, p, _ in y] == sorted(p for _, _, p, _ in y)
     assert all(1920 * 0.36 < cy < 1920 * 0.62 for _, cy, _, _ in y)  # altyazının altında
 
 
 def test_merkez_dikey_altyazi_ustu():
     for konum in efekt.KONUMLAR:
-        x, y = efekt._merkez(konum, 300, 200, (1080, 1920), True)
+        x, y = m_gorsel._merkez(konum, 300, 200, (1080, 1920), True)
         assert 0 < x < 1080 and 1920 * 0.36 - 1 <= y - 100 and y + 100 <= 1920 * 0.62 + 1
 
 
@@ -154,8 +156,8 @@ def test_merkez_dikey_altyazi_ustu():
 def test_ses_efekti_karisir(kanal_klasoru, tmp_path):
     k = _katalog(kanal_klasoru, {"bip": {"dosya": "b.wav", "tur": "vurgu", "lufs": -16, "sure": 0.5}})
     _ses_dosyasi(k / "b.wav", 1.0)
-    sesler = efekt.ses_efektleri([{"tur": "ses", "ses": "bip", "t": 1.0}], 3.0)
-    girdi, f = efekt.ses_filtresi(sesler, "[0:a]", 1, "[o]")
+    sesler = m_ses.ses_efektleri([{"tur": "ses", "ses": "bip", "t": 1.0}], 3.0)
+    girdi, f = m_ses.ses_filtresi(sesler, "[0:a]", 1, "[o]")
     out = tmp_path / "o.wav"
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-t", "3", "-i", "anullsrc=r=48000:cl=stereo",
                     *map(str, girdi), "-filter_complex", ";".join(f), "-map", "[o]", str(out)], check=True)
@@ -167,9 +169,9 @@ def test_ses_efekti_karisir(kanal_klasoru, tmp_path):
 @pytest.mark.yavas
 def test_gorsel_katmani_ciziliyor(kanal_klasoru, tmp_path):
     Image.new("RGB", (400, 300), (255, 0, 0)).save(kanal_klasoru / "gorseller" / "mim" / "k.png")
-    kat = efekt.katman_ogeleri([{"tur": "gorsel", "dosya": "k.png", "konum": "sag_alt", "giris": "kay", "t": 0.5,
+    kat = m_gorsel.katman_ogeleri([{"tur": "gorsel", "dosya": "k.png", "konum": "sag_alt", "giris": "kay", "t": 0.5,
                                  "sure": 1.0}], 2.0, (640, 360), False, tmp_path, "p0")
-    girdi, f, son = efekt.katman_filtresi(kat, "[0:v]", 1, (640, 360), 2.0)
+    girdi, f, son = m_gorsel.katman_filtresi(kat, "[0:v]", 1, (640, 360), 2.0)
     out = tmp_path / "v.png"
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=640x360:r=60:d=2",
                     *map(str, girdi), "-filter_complex", ";".join(f) + f";{son}null[v]", "-map", "[v]",
@@ -221,7 +223,7 @@ def test_parca_muzigi_fonu_susturur(kanal_klasoru):
     assert "efekt" not in out[1]
     b = efekt.ses_bilgisi(m)
     assert b["fon"] == 1.0 and b["tur"] == "kisa_muzik"
-    assert efekt.fon_araliklari(out) == [(0.0, 4.0, 1.0)]
+    assert m_ses.fon_araliklari(out) == [(0.0, 4.0, 1.0)]
 
 
 @pytest.mark.yavas
@@ -229,33 +231,33 @@ def test_resolve_gorselleri_sabit_kare(kanal_klasoru, tmp_path):
     Image.new("RGB", (400, 300), (255, 0, 0)).save(kanal_klasoru / "gorseller" / "mim" / "k.png")
     p = [{**_p(sure=4.0), "efekt": [{"tur": "gorsel", "dosya": "k.png", "konum": "tam", "t": 1.0, "sure": 1.5},
                                     {"tur": "tekrar", "kelime": "hop", "t": 2.0, "anlar": [2.0, 2.4, 2.8]}]}]
-    out = efekt.resolve_gorselleri(p, (640, 360), 3.0, tmp_path / "g")
+    out = m_gorsel.resolve_gorselleri(p, (640, 360), 3.0, tmp_path / "g")
     assert len(out) == 4 and out[0]["zaman"] == 4.0 and out[0]["iz"] == 3
     assert all(Image.open(o["dosya"]).size == (640, 360) for o in out)
 
 
 def test_turkce_buyuk_ve_sigdir_bandi():
-    assert efekt.turkce_buyuk("çinli ılık") == "ÇİNLİ ILIK"
+    assert m_gorsel.tr_buyuk("çinli ılık") == "ÇİNLİ ILIK"
     bant = (0.30, 0.60)
     for konum in efekt.KONUMLAR:
         if konum == "tam":
             continue
-        w, h = efekt._kutu(konum, (1080, 1920), True, bant)
-        x, y = efekt._merkez(konum, w, h, (1080, 1920), True, bant)
+        w, h = m_gorsel._kutu(konum, (1080, 1920), True, bant)
+        x, y = m_gorsel._merkez(konum, w, h, (1080, 1920), True, bant)
         assert 1920 * 0.30 - 1 <= y - h / 2 and y + h / 2 <= 1920 * 0.60 + 1
 
 
 def test_yay_olcek_tasip_yerine_oturur():
-    olcekler = [efekt._yay_olcek(i / 60) for i in range(60)]
+    olcekler = [m_gorsel._yay_olcek(i / 60) for i in range(60)]
     assert olcekler[0] < 0.1
-    assert 1.05 < max(olcekler) <= efekt.YAY_TEPE  # taşar ama kutudan çıkmaz
-    assert efekt._yay_olcek(efekt.YAY_SN) == 1.0
+    assert 1.05 < max(olcekler) <= m_gorsel.YAY_TEPE  # taşar ama kutudan çıkmaz
+    assert m_gorsel._yay_olcek(m_gorsel.YAY_SN) == 1.0
 
 
 def test_yay_girisli_sprite_kutusu_tasmaya_yer_birakir(tmp_path):
     img = Image.new("RGBA", (100, 80), (255, 0, 0, 255))
-    mov, kw, kh = efekt._sprite_uret(img, 1.0, "yay", tmp_path / "y.mov")
-    assert mov.exists() and kw >= 100 * efekt.YAY_TEPE and kh >= 80 * efekt.YAY_TEPE
+    mov, kw, kh = m_gorsel.sprite_uret(img, 1.0, "yay", tmp_path / "y.mov")
+    assert mov.exists() and kw >= 100 * m_gorsel.YAY_TEPE and kh >= 80 * m_gorsel.YAY_TEPE
 
 
 def test_donma_parcayi_boler():

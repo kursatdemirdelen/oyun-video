@@ -2,8 +2,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from tools.kapak import (BOYUT, GUVENLI, SADE_STILLER, amblem, arka_plan, filigran, foto_kapak,
-                         kanal_kapagi, kapak_ciz, kontrol_ciz, profil_resmi, sade_kapak, serit_renkleri)
+from tools.kapak import (BOYUT, GUVENLI, SADE_STILLER, arka_plan, foto_kapak, kanal_kapagi,
+                         kapak_ciz, kontrol_ciz, sade_kapak)
+from tools.marka import amblem, filigran, profil_resmi, serit_renkleri
 
 
 def _icinde(kutu, alan):
@@ -208,7 +209,7 @@ def test_kontrol_cizgileri():
 
 
 def test_renkler_kanaldan(kanal_degistir):
-    from tools.kapak import vurgu_rengi
+    from tools.marka import vurgu_rengi
     assert serit_renkleri() == [(0, 157, 224), (30, 52, 128), (226, 0, 26)] and vurgu_rengi() == (255, 196, 0)
     kanal_degistir(renkler={"serit": ["#ff0000", "#00ff00", "#0000ff"], "vurgu": "#00ffff"})
     assert serit_renkleri() == [(255, 0, 0), (0, 255, 0), (0, 0, 255)] and vurgu_rengi() == (0, 255, 255)

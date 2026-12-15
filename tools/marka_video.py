@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
 
-from tools.kapak import _golgeli, _marka_blok, duman, grafik_zemin, lastik_izi, serit_renkleri
+from tools.marka import golgeli, marka_blok, duman, grafik_zemin, lastik_izi, serit_renkleri
 from tools.ortak import FF
 
 GIRIS_SN = 2.0
@@ -44,8 +44,8 @@ def _blok_ciz(boyut: tuple[int, int], olcek: float, cy_oran: float, ad: str, slo
     w, h = boyut
     k = Image.new("RGBA", boyut, (0, 0, 0, 0))
     o = w / 2560 * olcek
-    _marka_blok(k, None, h * cy_oran, round(240 * o), 150 * o, 90 * o, ad, slogan)
-    return _golgeli(k, 18 * w / 2560, 0.8, (0, round(10 * w / 2560)))
+    marka_blok(k, None, h * cy_oran, round(240 * o), 150 * o, 90 * o, ad, slogan)
+    return golgeli(k, 18 * w / 2560, 0.8, (0, round(10 * w / 2560)))
 
 
 def _alfa(im: Image.Image, a: float) -> Image.Image:
@@ -108,11 +108,16 @@ def bitis_kare(boyut: tuple[int, int] = (1920, 1080), kilavuz: bool = False) -> 
     return im.convert("RGB")
 
 
-def _kodla(girdi: list, hedef: Path, kodla: list[str], vf: str | None = None) -> Path:
+def _sessiz(sure: float) -> list[str]:
+    """Görüntüyle örneği örneğine aynı uzunlukta sessiz iz."""
+    return ["-af", f"atrim=end_sample={round(sure * 48000)}", *SESSIZ]
+
+
+def _kodla(girdi: list, hedef: Path, kodla: list[str], sure: float, vf: str | None = None) -> Path:
     hedef = Path(hedef)
     hedef.parent.mkdir(parents=True, exist_ok=True)
     r = subprocess.run([FF, "-v", "error", "-y", *map(str, girdi), "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-                        "-map", "0:v", "-map", "1:a", *(["-vf", vf] if vf else []), *kodla, *SESSIZ, "-shortest",
+                        "-map", "0:v", "-map", "1:a", *(["-vf", vf] if vf else []), *kodla, *_sessiz(sure),
                         str(hedef)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         raise RuntimeError(f"ffmpeg hata verdi:\n{r.stderr[-3000:]}")
@@ -126,7 +131,7 @@ def giris_uret(hedef: Path, boyut: tuple[int, int], kodla: list[str]) -> Path:
     hedef.parent.mkdir(parents=True, exist_ok=True)
     p = subprocess.Popen([FF, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
                           "-r", str(FPS), "-i", "-", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-                          "-map", "0:v", "-map", "1:a", *kodla, *SESSIZ, "-shortest", str(hedef)],
+                          "-map", "0:v", "-map", "1:a", *kodla, *_sessiz(GIRIS_SN), str(hedef)],
                          stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     for i in range(round(GIRIS_SN * FPS)):
         p.stdin.write(giris_kare(i / FPS, boyut).tobytes())
@@ -143,4 +148,4 @@ def bitis_uret(hedef: Path, boyut: tuple[int, int], kodla: list[str]) -> Path:
     png.parent.mkdir(parents=True, exist_ok=True)
     bitis_kare(boyut).save(png)
     vf = f"fade=t=in:st=0:d=0.5,fade=t=out:st={BITIS_SN - 1:g}:d=1"
-    return _kodla(["-loop", "1", "-framerate", FPS, "-t", BITIS_SN, "-i", png], hedef, kodla, vf)
+    return _kodla(["-loop", "1", "-framerate", FPS, "-t", BITIS_SN, "-i", png], hedef, kodla, BITIS_SN, vf)

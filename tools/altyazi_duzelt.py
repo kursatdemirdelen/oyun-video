@@ -12,7 +12,7 @@ from pathlib import Path
 
 from tools import yollar as Y
 from tools.altyazi import BOSLUK_SN
-from tools.kurgu import _kelimeler
+from tools.kelimeler import kelimeleri_oku
 from tools.ortak import json_oku, json_yaz
 
 DOSYA = "altyazi_duzelt.txt"
@@ -27,7 +27,7 @@ def _dk(t: float) -> str:
 
 def _ifadeler(seans: Path, stem: str, bas: float, son: float) -> list[tuple[int, float, float, str]]:
     """Parçadaki kelimeler; aynı izden ve aralıksız (BOSLUK_SN) gelenler bir ifade: (iz, bas, son, metin)."""
-    kel = sorted((k for iz in (0, 1) for k in _kelimeler(seans, stem, iz) if bas <= k.bas < son), key=lambda k: k.bas)
+    kel = sorted((k for iz in (0, 1) for k in kelimeleri_oku(seans, stem, iz) if bas <= k.bas < son), key=lambda k: k.bas)
     gruplar: list[list] = []
     for k in kel:
         if gruplar and gruplar[-1][-1].iz == k.iz and k.bas - gruplar[-1][-1].son <= BOSLUK_SN:

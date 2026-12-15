@@ -27,10 +27,19 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
   `kanal()`, `oyun(ad)`, `seans_oyunu(seans)`. Modüller ayarı çağrı anında buradan okur.
 - `tools/akis.py`: tek komutluk akış. `hazirla` (seans → transkript → analiz → tespit → adaylar) ve `uret`
   (derleme + Shorts + yayın paketi; istenirse Resolve). Adım süreleri seansın `.arac/sureler.json`'una yazılır.
+- Kurgu hattı: `tools/kurgu.py` (`uret`: uzun video ve Shorts'u birleştirir) → `tools/parca.py` (tek parçanın klibi,
+  araya giren mim ve donma) → `tools/klip.py` (ffmpeg çağrısı, ölçüler, kodlama, `tam_kare`/`tam_ses`).
+  Yanında: `tools/plan.py` (`kurgu.json` denetimi, `derleme_parcalari`: zamanlama tek yerde), `tools/cizelge.py`
+  (parça, mim ve donma süreleri, çizelgedeki yer), `tools/kelimeler.py` (transkript + düzeltmeler, kelime arama),
+  `tools/ses.py` (konuşma karışımı, ses yüksekliği), `tools/muzik.py` (fon müziği).
+- Efektler: `tools/efekt.py` (denetim, parçalara dağıtma, donma, tekrar bulma), `tools/efekt_ses.py`,
+  `tools/efekt_gorsel.py`. Kanal kimliği çizimi `tools/marka.py`; `tools/kapak.py` kanal kapağı, `tools/yayin.py` video kapakları.
+- `tools/onbellek.py`: uzun video parçaları `.arac/parca/`'da saklanır; ffmpeg komutu değişmeyen parça yeniden kodlanmaz,
+  parçalar baştan 4K, birleştirme kopya. Parça klibinde ses ve görüntü tam aynı uzunlukta olmalı.
 - `tools/tercih.py`: seans başı sorularının cevapları (`.arac/seans.json`); `hazirla` ve `uret` bunlara uyar.
-- `tools/kirpma.py` (durgun kenar kırpma, Shorts fragmanı), `tools/marka_video.py` (kanal girişi/bitişi),
+- `tools/kirpma.py` (durgun kenar kırpma), `tools/marka_video.py` (kanal girişi/bitişi),
   `tools/yayin.py` (video/Short kapakları, `3 - Yükle/yayın metinleri.md`). Derleme zamanlaması tek yerde:
-  `kurgu.derleme_parcalari`.
+  `plan.derleme_parcalari`.
 - `tools/altyazi_srt.py`: Shorts için YouTube'a yüklenecek `.tr.srt`/`.en.srt`; çeviriyi Claude şablona yazar
   (`disa` → `altyazi_en.txt` → `ice`), `akis uret` Shorts'tan sonra `disa` çalıştırır.
 - `tools/dongu.py`: Shorts döngü noktası (ilk parçanın başı son kareye benzeyen kareye kayar; `kanal.json`
@@ -42,7 +51,7 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
 - `tools/ortak.py`: `kodlayici(tur)` (genis ara parça, 4k derleme teslimi, dikey Shorts teslimi, hafif, taslak; YouTube
   önerilen ayarları: GOP 30, 2 B-kare, BT.709, ses 384k), `nvenc_var()`, `cuda_var()`; NVIDIA yoksa CPU yolu.
 - Teslim boyutu: kurgu iç çözünürlükte (2560x1440, 1080x1920) yapılır, son kodlamada `GENIS_TESLIM` (4K) /
-  `DIKEY_TESLIM` (1440x2560) boyutuna büyütülüp hafif keskinleştirilir (`tools/kurgu.py`).
+  `DIKEY_TESLIM` (1440x2560) boyutuna büyütülüp hafif keskinleştirilir (`tools/klip.py`).
 - Kanal klasörü (repo dışında): `kanal.json`, `seanslar/<tarih>_<ad>/` (`1 - Kayıtlar`, `2 - Seçim`, `3 - Yükle`,
   `4 - Resolve`, gizli `.arac/`; düzen `tools/yollar.py`, eski seans `python -m tools.yollar tasi <seans>`;
   `kurgu.json` kurgu planıdır, örnek `docs/kurgu-ornegi.json`), `muzik/`, `gorseller/mim/` (mim görselleri), `sozluk/sansur.txt`,

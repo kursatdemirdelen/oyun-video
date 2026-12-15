@@ -23,8 +23,10 @@ import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from tools import yollar as Y
-from tools.kapak import EGIM, _bahn, _golgeli, _metin_maske, _yapistir, amblem, arka_plan, kare_al, vurgu_rengi
+from tools.marka import EGIM, bahn, golgeli, metin_maske, yapistir, amblem, vurgu_rengi
+from tools.kapak import arka_plan, kare_al
 from tools.ortak import json_oku
+from tools.stil import tr_buyuk
 
 KAPAK = (1280, 720)
 KAPAK_DIKEY = (1080, 1920)
@@ -111,17 +113,13 @@ def _arka(a: Aday, araba_gen: float = 0.62) -> Image.Image:
     return arka_plan(a.kare, a.ust_kirp, (round(cx - w / 2), round(cy - w * 9 / 16 * 0.55), round(w))).resize(CIZIM)
 
 
-def _tr_buyuk(s: str) -> str:
-    return s.replace("i", "İ").upper()
-
-
 def kapak_satirlari(bolum: dict) -> list[str]:
     """Plandaki `kapak` satırları (yoksa başlığın ilk iki kelime grubu), Türkçe büyük harfle."""
     satirlar = bolum.get("kapak") or None
     if not satirlar:
         k = bolum.get("baslik", "").split()
         satirlar = [" ".join(k[:len(k) // 2 or 1]), " ".join(k[len(k) // 2 or 1:])] if len(k) > 1 else k
-    return [_tr_buyuk(s) for s in satirlar if s]
+    return [tr_buyuk(s) for s in satirlar if s]
 
 
 def _yazi_katmani(boyut: tuple[int, int], satirlar: list[str], punto: float, y0: float, vurgu: int) -> Image.Image:
@@ -131,17 +129,17 @@ def _yazi_katmani(boyut: tuple[int, int], satirlar: list[str], punto: float, y0:
     y = y0
     kontur = round(punto * 0.045) * 2 + 1
     for i, s in enumerate(satirlar):
-        m = _metin_maske(s, _bahn(punto, "Bold"), punto * 0.02, EGIM)
+        m = metin_maske(s, bahn(punto, "Bold"), punto * 0.02, EGIM)
         if m.width > W * 0.9:
             m = m.resize((round(W * 0.9), round(m.height * W * 0.9 / m.width)), Image.LANCZOS)
         x = (W - m.width) / 2
         pay = kontur
         kk = Image.new("L", (m.width + 2 * pay, m.height + 2 * pay), 0)
         kk.paste(m, (pay, pay))
-        _yapistir(k, kk.filter(ImageFilter.MaxFilter(kontur)), x - pay, y - pay, (12, 12, 14))
-        _yapistir(k, m, x, y, vurgu_rengi() if i == vurgu % len(satirlar) else (250, 250, 250))
+        yapistir(k, kk.filter(ImageFilter.MaxFilter(kontur)), x - pay, y - pay, (12, 12, 14))
+        yapistir(k, m, x, y, vurgu_rengi() if i == vurgu % len(satirlar) else (250, 250, 250))
         y += m.height + punto * 0.14
-    return _golgeli(k, punto * 0.09, 0.7, (0, round(punto * 0.045)))
+    return golgeli(k, punto * 0.09, 0.7, (0, round(punto * 0.045)))
 
 
 def mim_resmi(km: dict) -> Image.Image:
@@ -170,7 +168,7 @@ def _mim_yapistir(im: Image.Image, mim: Image.Image | None, boy: int, sag: float
     pay = round(boy * 0.06)
     k = Image.new("RGBA", (e.width + 2 * pay, e.height + 2 * pay), (0, 0, 0, 0))
     k.alpha_composite(e, (pay, pay))
-    k = _golgeli(k, boy * 0.03, 0.6, (0, round(boy * 0.02)))
+    k = golgeli(k, boy * 0.03, 0.6, (0, round(boy * 0.02)))
     im.alpha_composite(k, (round(sag - e.width - pay), round(alt - e.height - pay)))
 
 
@@ -250,8 +248,10 @@ def _hazir_kapak(seans: Path, bolum: dict, hedef: Path) -> Path | None:
 
 def kapak_uret(seans: Path, model=None, shorts: list[str] | None = None) -> list[Path]:
     """Derleme (varsa) ve her Short için kapak yazar; `shorts` verilirse yalnız o Shorts. Döner: yazılan dosyalar."""
-    import tools.kurgu as kurgu
-    from tools.kurgu import _dosya_adi, derleme_parcalari
+    from tools.kurgu import MARKA_VARSAYILAN
+    from tools.plan import derleme_parcalari
+    from tools.yollar import dosya_adi
+    from tools.plan import derleme_parcalari
     from tools.kanal import seans_oyunu
     seans = Path(seans)
     if model is None and seans_oyunu(seans).takip != "hareket":
@@ -302,35 +302,36 @@ def bolum_hatalari(bolumler: list[tuple[float, str]], toplam: float) -> list[str
 
 
 def _konusma(seans: Path, p: dict, sinir: int = 300) -> str:
-    from tools.kurgu import _kelimeler
+    from tools.kelimeler import kelimeleri_oku
     bas, son = float(p["bas"]), float(p["bas"]) + float(p["sure"])
-    kel = sorted((k for iz in (0, 1) for k in _kelimeler(seans, Path(p["video"]).stem, iz) if bas <= k.bas < son),
+    kel = sorted((k for iz in (0, 1) for k in kelimeleri_oku(seans, Path(p["video"]).stem, iz) if bas <= k.bas < son),
                  key=lambda k: k.bas)
     metin = " ".join(k.metin for k in kel)
     return metin if len(metin) <= sinir else metin[:sinir].rsplit(" ", 1)[0] + " …"
 
 
 def _sure(p: dict) -> float:
-    from tools.kurgu import parca_mim_suresi
+    from tools.cizelge import ek_suresi
     sn = round(float(p["sure"]) * (2 if p.get("yavas") else 1) * 60) / 60
-    return sn + parca_mim_suresi(p)
+    return sn + ek_suresi(p)
 
 
 def youtube_bolumleri(plan: dict, seans: Path) -> list[str]:
     """Konuşma bölümlerinden kurulmuş derlemenin YouTube bölüm listesi (`00:00 Başlık`). Başlangıçlar son videonun
     zaman çizgisinde (giriş ve nefesler dahil); ilk bölüm 00:00'dan sayılır (giriş klibi ayrı bölüm olamayacak kadar
     kısa). YouTube kuralları (`bolum_hatalari`) sağlanmazsa ya da bölümlü parça yoksa boş liste."""
-    import tools.kurgu as kurgu
+    from tools.kurgu import MARKA_VARSAYILAN
+    from tools.plan import derleme_parcalari
     from tools.bolumler import BolumHatasi, bolumleri_oku
     from tools.marka_video import BITIS_SN, GIRIS_SN
-    parcalar = kurgu.derleme_parcalari(plan, seans) if plan.get("derleme") else []
+    parcalar = derleme_parcalari(plan, seans) if plan.get("derleme") else []
     if not any(p.get("bolum") is not None for p in parcalar):
         return []
     try:
         basliklar = {b.no: b.baslik for b in bolumleri_oku(seans)}
     except (BolumHatasi, FileNotFoundError):
         return []
-    t = GIRIS_SN if plan.get("giris", kurgu.MARKA_VARSAYILAN) else 0.0
+    t = GIRIS_SN if plan.get("giris", MARKA_VARSAYILAN) else 0.0
     liste: list[tuple[float, str]] = []
     onceki = None
     for p in parcalar:
@@ -339,7 +340,7 @@ def youtube_bolumleri(plan: dict, seans: Path) -> list[str]:
             liste.append((t, basliklar.get(no, f"Bölüm {no}")))
             onceki = no
         t += _sure(p)
-    if plan.get("bitis", kurgu.MARKA_VARSAYILAN):
+    if plan.get("bitis", MARKA_VARSAYILAN):
         t += BITIS_SN
     liste[0] = (0.0, liste[0][1])
     return [] if bolum_hatalari(liste, t) else [f"{_dk(a)} {ad}" for a, ad in liste]
@@ -366,7 +367,8 @@ def _korunarak(yol: Path, taslak: str) -> str:
 def taslak_yaz(seans: Path) -> Path:
     """3 - Yükle/yayın metinleri.md (elle yazılan kısım korunur, bkz. `_korunarak`): derlemenin zaman çizelgesi (giriş/bitiş dahil, son videoyla aynı) ve parça
     konuşmaları, Shorts konuşmaları, künye ve sabit metinler. Claude bundan yayin.md yazar."""
-    import tools.kurgu as kurgu
+    from tools.kurgu import MARKA_VARSAYILAN
+    from tools.plan import derleme_parcalari
     from tools.marka_video import BITIS_SN, GIRIS_SN
     seans = Path(seans)
     plan = json_oku(seans / "kurgu.json")
@@ -376,13 +378,13 @@ def taslak_yaz(seans: Path) -> Path:
          "Bölüm kuralı: ilk bölüm 00:00, en az 3 bölüm, her biri en az 10 sn (`tools.yayin.bolum_hatalari`).", ""]
     if plan.get("derleme"):
         t, satir = 0.0, []
-        if plan.get("giris", kurgu.MARKA_VARSAYILAN):
+        if plan.get("giris", MARKA_VARSAYILAN):
             satir.append(f"- {_dk(t)} giriş")
             t += GIRIS_SN
-        for i, p in enumerate(kurgu.derleme_parcalari(plan, seans), 1):
+        for i, p in enumerate(derleme_parcalari(plan, seans), 1):
             satir.append(f"- {_dk(t)} parça {i} ({_sure(p):.1f} sn): {_konusma(seans, p) or '(konuşma yok)'}")
             t += _sure(p)
-        if plan.get("bitis", kurgu.MARKA_VARSAYILAN):
+        if plan.get("bitis", MARKA_VARSAYILAN):
             satir.append(f"- {_dk(t)} bitiş")
             t += BITIS_SN
         s += [f"## Derleme (toplam {_dk(t)})", "", *satir, ""]
