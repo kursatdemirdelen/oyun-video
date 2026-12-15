@@ -219,7 +219,6 @@ OKU = """# {baslik}: DaVinci Resolve paketi
 |----|--------|
 | V1 | Kayıt parçaları, araya giren hazır klipler (yalnız görüntü; üst/alt {kirp} px kırpılmış: Inspector › Transform › Zoom Y) |
 | V3 | Efekt görselleri/tekrar yazıları (sabit kare; pop/kay/sars girişi burada yok) |
-| V4 | Müzik künyesi |
 | A1 | Parça sesi: oyun + Discord + mikrofon, bip'li. Her WAV'da parçanın iki yanında 2 sn pay var: kesimi uzatabilirsin. |
 | A2 | Müzik (döngülü, konuşmalarda kısık, başı/sonu fade'li; kısa müzik efekti çalarken susar) |
 | A3 | Ses efektleri (`efektler.wav`, tek iz; kurgudaki konuşma kısması burada yok) |
@@ -302,9 +301,7 @@ def paket_uret(seans: Path, sansursuz: bool = False, kirp: float | None = None) 
     if plan.get("bitis", kurgu.MARKA_VARSAYILAN):
         b = bitis_uret(hedef / "marka" / "bitis.mov", GENIS, vkod)
         cizelge.append({"video": b, "bas": 0.0, "sure": _kare(incele(b).sure) / FPS, "altyazi": False, "marka": True})
-    katmanlar = [{**k, "zaman": k["zaman"] + gsn}
-                 for k in kurgu.kunye_katmani(plan, GENIS, hedef / "gorsel")]
-    katmanlar += resolve_gorselleri(parcalar, GENIS, gsn, hedef / "gorsel" / "efekt")
+    katmanlar = resolve_gorselleri(parcalar, GENIS, gsn, hedef / "gorsel" / "efekt")
     sure = sum(_kare(p["sure"]) for p in cizelge) / FPS
     ew = efekt_wav_uret(parcalar, sure, gsn, hedef / "efektler.wav")
     es = {"dosya": ew, "sure": sure} if ew else None

@@ -34,7 +34,7 @@ Zamanlar kaydın kendi saniyesidir (`1 - Kayıtlar/` altındaki dosyanın başı
 | `video` | metin | zorunlu | Kayıt dosyasının adı |
 | `bas`, `sure` | sn | zorunlu | Kayıttaki başlangıç ve uzunluk; kaydın sonunu aşamaz |
 | `yavas` | bool | `false` | Yarı hızda ağır çekim (çizelgede iki kat sürer); bir videoda en çok 2 |
-| `altyazi` | `true` / `0` / `1` / `false` | `true` | `true` iki iz (oyun + mikrofon), `0`/`1` yalnız o iz, `false` altyazı yok |
+| `altyazi` | `true` / `0` / `1` / `false` | Short'ta `true`, uzun videoda `false` | `true` iki iz (oyun + mikrofon), `0`/`1` yalnız o iz, `false` altyazı yok |
 | `mim` | dosya | yok | Parçadan sonra araya giren mim (görsel 1,5 sn; video kendi süresi) |
 | `mim_kesit` | `[bas, son]` | tamamı | Video mimin yalnız bu kesiti |
 | `gecis` | `kes` / `bulanik` | `kes` | Parçadan sonraki geçiş |
@@ -60,7 +60,7 @@ Zamanlar kaydın kendi saniyesidir (`1 - Kayıtlar/` altındaki dosyanın başı
 |---|---|---|---|
 | `dosya` | dosya | zorunlu | Kanalın `muzik/` klasörüne göre |
 | `alti_db` | dB | `-9` | Müziğin, oyun ve konuşma ortalamasının ne kadar altında duracağı |
-| `kunye` | metin | yok | Uzun videoda sol altta görünür; Short'ta yalnız açıklamaya girer |
+| `kunye` | metin | yok | Videoda görünmez; yayın taslağında açıklamaya girer |
 | `konusmada` | `sus` | kısılır | `sus` ve bölümlü videoda müzik bölümler boyunca susar, yalnız aralarda duyulur |
 
 ## Efektler

@@ -19,7 +19,6 @@ from tools.dongu import dongu_uygula
 from tools.efekt import dagit, donma_bol
 from tools.ilerleme import PARCA_PAYI, parca_sure, pencereler, sirala
 from tools.kanal import kanal
-from tools.katman import yazi_png
 from tools.klip import (ARA_SES, DIKEY, DIKEY_TESLIM, ETIKET, GENIS, GENIS_TESLIM, ONIZLEME,
                         TASLAK_BOYUT, TESLIM_KESKIN, ff_calistir, ses_kodla, video_kodla)
 from tools.marka_video import bitis_uret, giris_uret
@@ -33,32 +32,9 @@ from tools.ses import ses_normalle
 from tools.tespit import model_yukle
 from tools.yollar import dosya_adi
 
-KUNYE_ARALIK = (3.2, 9.2)  # müzik künyesi: ilk parçada başlıktan sonra görünür (saniye)
 KARARMA_DERLEME = (0.5, 0.8)  # derlemede açılış kararmadan gelir, kapanış kararır (saniye)
 ESZAMANLI = 2  # aynı anda kodlanan uzun video parçası
 MARKA_VARSAYILAN = True  # derlemeye kanal girişi/bitişi; planda "giris"/"bitis": false kapatır
-
-
-def kunye_katmani(plan: dict, boyut: tuple[int, int], klasor: Path) -> list[dict]:
-    """Uzun videoya sabit yazı katmanları (müzik künyesi, V4); derleme ve Resolve paketi aynı listeyi kullanır.
-    Short'ta künye videoya değil açıklamaya yazılır."""
-    kunye = (plan.get("muzik") or {}).get("kunye")
-    if not kunye:
-        return []
-    dosya = yazi_png(kunye, Path(klasor) / "kunye.png", boyut, round(34 * boyut[0] / GENIS[0]))
-    return [{"dosya": Path(dosya), "zaman": KUNYE_ARALIK[0], "sure": KUNYE_ARALIK[1] - KUNYE_ARALIK[0], "iz": 4}]
-
-
-def katmanlari_yak(katmanlar: list[dict], ilk_giris: int) -> tuple[str, str]:
-    """[0:v] üstüne tam kare PNG'leri verilen sırayla zaman pencerelerinde yakar; i. katman `ilk_giris + i`
-    numaralı girdidir (girdiler aynı sırayla eklenmeli)."""
-    son, f = "[0:v]", []
-    for i, k in enumerate(katmanlar):
-        a, b = k["zaman"], k["zaman"] + k["sure"]
-        f.append(f"{son}[{ilk_giris + i}:v]overlay=0:0:eof_action=repeat:enable='between(t,{a:.3f},{b:.3f})'[k{i}]")
-        son = f"[k{i}]"
-    f.append(f"{son}format=yuv420p[v]")
-    return ";".join(f), "[v]"
 
 
 def _concat_yolu(yol: Path) -> str:
@@ -81,15 +57,14 @@ def _marka_klibi(uretici, ad: str, boyut: tuple[int, int], vkod: list[str], onbe
 
 def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, sozluk, baslik, model,
                 gecici: Path, kararma: tuple[float, float] = (0.0, 0.0), muzik: dict | None = None,
-                katmanlar: list[dict] | None = None, boyut: tuple[int, int] | None = None,
+                boyut: tuple[int, int] | None = None,
                 kodla: list[str] | None = None, giris: Path | None = None, bitis: Path | None = None,
                 duzen: str = "kes", taslak: bool = False, ust_yazi: str | None = None,
                 teslim: tuple[int, int] | None = None, onbellek: Onbellek | None = None) -> Path:
-    """Parçaları üretip birleştirir; `giris`/`bitis` hazır klipleri (aynı biçim) başa/sona eklenir. Katman
-    zamanları birleşik videoya göre verilir (giriş dahil). `teslim`: son kodlamada bu boyuta büyütülür ve hafif
-    keskinleştirilir (ek kodlama kuşağı yok). Yatayda üste binen katman yoksa parçalar baştan teslim boyutunda
+    """Parçaları üretip birleştirir; `giris`/`bitis` hazır klipleri (aynı biçim) başa/sona eklenir. `teslim`: son kodlamada bu boyuta büyütülür ve hafif
+    keskinleştirilir (ek kodlama kuşağı yok). Yatayda parçalar baştan teslim boyutunda
     kodlanır ve birleştirmede kopyalanır (`onbellek` yalnız bu yolda); `giris`/`bitis` de o boyutta olmalı."""
-    kopya = not dikey and not katmanlar
+    kopya = not dikey
     pek = {"vkod": kodla, "onbellek": onbellek} if kopya and teslim else {"onbellek": onbellek} if kopya else {}
     pboyut = teslim if kopya and teslim else boyut  # donma ve mim klipleri
     gsn = incele(giris).sure if giris else 0.0
@@ -137,12 +112,12 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
             ses = karisik
         return ses_normalle(ses, cikti, video=liste)
     ham = gecici / f"ham_{Path(cikti).stem}.mov"  # son adım: ses −14 LUFS'e normallenir
-    if not muzik and not katmanlar and not teslim:
-        vkod = (kodla or video_kodla(True)) if dikey else ["-c:v", "copy"]
+    if not muzik and not teslim:  # buradan sonrası yalnız dikey (Shorts)
+        vkod = kodla or video_kodla(True)
         ff_calistir(["-f", "concat", "-safe", "0", "-i", liste, "-map", "0:v", "-map", "0:a", *vkod,
              *ses_kodla(dikey), ham])
         return ses_normalle(ham, cikti, dikey, hizli=taslak)
-    birlesik = gecici / "birlesik.mov"  # kopya birleştirme; müzik ve katmanlar sonra tek geçişte eklenir
+    birlesik = gecici / "birlesik.mov"  # kopya birleştirme; müzik sonra tek geçişte eklenir
     ff_calistir(["-f", "concat", "-safe", "0", "-i", liste, "-c", "copy", birlesik])
     sure = incele(birlesik).sure
     girdi, f, ses = ["-i", birlesik], [], "0:a"
@@ -151,24 +126,10 @@ def _bolum_uret(parcalar: list[dict], seans: Path, cikti: Path, dikey: bool, soz
         girdi += ["-i", mw]
         f.append("[0:a][1:a]amix=inputs=2:duration=first:normalize=0[am]")
         ses = "[am]"
-    if katmanlar:
-        katmanlar = sorted(katmanlar, key=lambda k: (k["iz"], k["zaman"]))  # V2 altta, V4 üstte
-        ilk = len(girdi) // 2
-        for k in katmanlar:
-            girdi += ["-i", k["dosya"]]
-        vf, video = katmanlari_yak(katmanlar, ilk)
-        f.append(vf)
-        vkod = kodla or video_kodla(dikey)
-    elif dikey:  # ara parçalar kayıpsız: son kodlama burada
-        video, vkod = "0:v", kodla or video_kodla(True)
-    else:
-        video, vkod = "0:v", ["-c:v", "copy"]
+    video, vkod = "0:v", kodla or video_kodla(True)  # ara parçalar kayıpsız: son kodlama burada
     if teslim:
-        f.append(f"{video if video.startswith('[') else f'[{video}]'}"
-                 f"scale={teslim[0]}:{teslim[1]}:flags=lanczos,{TESLIM_KESKIN}[vt]")
+        f.append(f"[0:v]scale={teslim[0]}:{teslim[1]}:flags=lanczos,{TESLIM_KESKIN}[vt]")
         video = "[vt]"
-        if vkod == ["-c:v", "copy"]:
-            vkod = video_kodla(dikey)
     if not f:
         f.append("[0:a]anull[an]")
         ses = "[an]"
@@ -217,11 +178,10 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
             parcalar = derleme_parcalari(plan, seans)
             boyut = ONIZLEME if onizleme else GENIS
             baslik = None if plan.get("baslik_karti") is False else plan["baslik"]
-            kat = kunye_katmani(plan, boyut, gecici / "katman")
             kod4k = kodlayici("4k")
             vkod4k = kod4k[:kod4k.index("-c:a")]
             mboyut, mkod = boyut, video_kodla(False)
-            if not onizleme and not kat:  # parçalar baştan 4K, son birleştirme kopya
+            if not onizleme:  # parçalar baştan 4K, son birleştirme kopya
                 vkod4k += ETIKET
                 mboyut, mkod = GENIS_TESLIM, vkod4k
             eskileri_sil(seans.parent, seans)
@@ -230,19 +190,17 @@ def uret(seans: Path, sansursuz: bool = False, sadece: str | None = None, onizle
                      if plan.get("giris", MARKA_VARSAYILAN) else None)
             bitis = (_marka_klibi(bitis_uret, "bitis", mboyut, mkod, onb)
                      if plan.get("bitis", MARKA_VARSAYILAN) else None)
-            gsn = incele(giris).sure if giris else 0.0
-            kat = [{**k, "zaman": k["zaman"] + gsn} for k in kat]
             if onizleme:
                 hafif_kod = kodlayici("hafif")
                 vkod = hafif_kod[:hafif_kod.index("-c:a")]
                 sonuc.append(_bolum_uret(parcalar, seans, hedef / f"onizleme_720p{ek}.mp4", False, sozluk, baslik,
-                                         None, gecici, KARARMA_DERLEME, plan.get("muzik"), kat, boyut, vkod,
+                                         None, gecici, KARARMA_DERLEME, plan.get("muzik"), boyut, vkod,
                                          giris=giris, bitis=bitis, onbellek=onb))
             else:
                 uzun = Y.uzun(seans)
                 uzun.mkdir(parents=True, exist_ok=True)
                 genis = _bolum_uret(parcalar, seans, uzun / f"{ad}{ek}.mp4", False, sozluk,
-                                    baslik, None, gecici, KARARMA_DERLEME, plan.get("muzik"), kat,
+                                    baslik, None, gecici, KARARMA_DERLEME, plan.get("muzik"),
                                     kodla=vkod4k, giris=giris, bitis=bitis, teslim=GENIS_TESLIM, onbellek=onb)
                 sonuc.append(genis)
             onb.temizle()

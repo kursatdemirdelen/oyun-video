@@ -5,7 +5,7 @@ tests/test_analiz.py::test_mikrofonsuz_kayit
 tests/test_bolumler.py::test_bolum_onizleme_dosyalari
 tests/test_bolumler.py::test_yogunluk_dusukse_yedek
 tests/test_kurgu.py::test_altyazi_iz_secimi
-tests/test_kurgu.py::test_baslik_karti_kapali_ve_kunye_katman
+tests/test_kurgu.py::test_baslik_karti_kapali
 tests/test_kurgu.py::test_bip_uygulanir
 tests/test_kurgu.py::test_bosluk_turkce_yol
 tests/test_kurgu.py::test_cpu_ile_kisa_kurgu

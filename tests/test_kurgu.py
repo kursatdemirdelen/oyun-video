@@ -401,8 +401,8 @@ def test_short_kendi_muzigini_kullanir(kanal_yolu, tmp_path, monkeypatch, yama):
     """Short'taki "muzik" planınkini ezer (null → müziksiz); yoksa planınki kullanılır."""
     import tools.kurgu as kurgu
     yama(kurgu, "model_yukle", lambda: None)
-    muzikler, katmanlar = [], []
-    yama(kurgu, "_bolum_uret", lambda *a, muzik=None, **k: muzikler.append(muzik) or katmanlar.append(k.get("katmanlar")) or a[2])
+    muzikler = []
+    yama(kurgu, "_bolum_uret", lambda *a, muzik=None, **k: muzikler.append(muzik) or a[2])
     s = _seans(tmp_path)
     ana, ozel = {"dosya": "ana.mp3"}, {"dosya": "ozel.mp3", "kunye": "Müzik: Özel"}
     json_yaz(s / "kurgu.json", {"baslik": "M", "derleme": [], "muzik": ana, "shorts": [
@@ -412,7 +412,6 @@ def test_short_kendi_muzigini_kullanir(kanal_yolu, tmp_path, monkeypatch, yama):
     yama(kurgu, "plan_dogrula", lambda *a: None)
     uret(s, sadece="shorts")
     assert muzikler == [ozel, ana, None]
-    assert katmanlar == [None] * 3  # Short videosuna künye yazılmaz (açıklamada)
 
 
 def test_uzun_baslik_satirlara_bolunur():
@@ -578,22 +577,14 @@ def test_onizleme_720p(tmp_path):
 
 
 @pytest.mark.gpu
-def test_baslik_karti_kapali_ve_kunye_katman(kanal_yolu, tmp_path, monkeypatch, yama):
+def test_baslik_karti_kapali(kanal_yolu, tmp_path, yama):
     import tools.kurgu as kurgu
-    muz = tmp_path / "muzik"
-    muz.mkdir()
-    _sinus(muz / "m.wav", 8)
-    kanal_yolu(muzik=muz)
-    s = _gri_seans(tmp_path, [_p("a.mp4", 0, 3, altyazi=False)], baslik_karti=False,
-                        muzik={"dosya": "m.wav", "kunye": "Müzik: Deneme"})
-    basliklar, kunyeler = [], []
-    eski_parca, eski_yazi = kurgu.parca_uret, kurgu.yazi_png
+    s = _gri_seans(tmp_path, [_p("a.mp4", 0, 3, altyazi=False)], baslik_karti=False)
+    basliklar, eski = [], kurgu.parca_uret
     yama(kurgu, "parca_uret", lambda p, s_, h, d, so, baslik, *a, **k:
-                        basliklar.append(baslik) or eski_parca(p, s_, h, d, so, baslik, *a, **k))
-    yama(kurgu, "yazi_png", lambda metin, *a, **k: kunyeler.append((metin, a[1])) or eski_yazi(metin, *a, **k))
+                        basliklar.append(baslik) or eski(p, s_, h, d, so, baslik, *a, **k))
     out = uret(s, sadece="derleme")[0]
     assert basliklar == [None]
-    assert kunyeler == [("Müzik: Deneme", (2560, 1440))]
     assert out.name == "Katman.mp4"
 
 
@@ -980,3 +971,24 @@ def test_uzun_video_yalniz_degisen_parcayi_kodlar(tmp_path, ornek_video, monkeyp
         ses = subprocess.run([FF, "-v", "error", "-i", str(k), "-map", "0:a", "-f", "s16le", "-"],
                              capture_output=True, check=True).stdout
         assert len(ses) // 4 % 800 == 0  # ses tam kare sayısı kadar
+
+
+def test_uzun_videoda_altyazi_varsayilan_kapali(tmp_path):
+    from tools.plan import derleme_parcalari
+    parca = {"video": "a.mp4", "bas": 0.0, "sure": 2.0}
+    plan = {"derleme": [parca, {**parca, "altyazi": True}], "olu_kirp": False}
+    assert [p["altyazi"] for p in derleme_parcalari(plan, tmp_path)] == [False, True]
+
+
+@pytest.mark.gpu
+def test_kunyeli_planda_onbellek_calisir(kanal_yolu, tmp_path, capsys):
+    muz = tmp_path / "muzik"
+    muz.mkdir()
+    _sinus(muz / "m.wav", 8)
+    kanal_yolu(muzik=muz)
+    s = _gri_seans(tmp_path, [_p("a.mp4", 0, 3, altyazi=False)],
+                   muzik={"dosya": "m.wav", "kunye": "Müzik: Deneme"})
+    uret(s, sadece="derleme")
+    capsys.readouterr()
+    uret(s, sadece="derleme")
+    assert "Yeni kodlanan klip: 0," in capsys.readouterr().out

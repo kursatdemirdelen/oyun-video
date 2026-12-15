@@ -197,7 +197,6 @@ def test_altyazi_srt_tek_iz(tmp_path):
 def paket_seans(tmp_path, ornek_video, monkeypatch, kanal_yolu):
     import subprocess
 
-    import tools.katman as katman
     import tools.kurgu as kurgu
     from tools.ortak import FF, Kelime, json_yaz
     s = _seans(tmp_path)
@@ -234,12 +233,12 @@ def test_paket_dosyalari_ve_referanslar(paket_seans):
     kok = ET.parse(out / "zaman_cizelgesi.fcpxml").getroot()
     for rep in kok.iter("media-rep"):
         assert Path(unquote(rep.get("src")[len("file:///"):])).is_file(), rep.get("src")
-    assert sorted(p.name for p in (out / "gorsel").glob("*.png")) == ["kunye.png"]
+    assert not list((out / "gorsel").glob("*.png"))  # künye videoda yok
     seq = kok.find("library/event/project/sequence")
     assert seq.get("duration") == "288/60s"  # 3.0 + 1.8 sn
     assert _wav_sure(out / "muzik.wav") == pytest.approx(4.8, abs=0.01)
     lanes = sorted(v.get("lane") for v in kok.iter("video"))
-    assert lanes == ["3"]  # künye V4
+    assert lanes == []
     assert all(list(k)[0].tag == "adjust-transform" for k in _spine(kok))
     assert "kartoncu" in (out / "altyazi.srt").read_text("utf-8")
 

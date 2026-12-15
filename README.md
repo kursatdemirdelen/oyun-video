@@ -64,7 +64,7 @@ Bir örnek sohbet:
 | 📱 **Shorts** | 9:16 dikey, 1440x2560 60 fps; ortadan kırpma, tam görüntü (siyah bantlı), 4:3 ya da kare kesim, araç takibi; başta ve sonda üst yazı; ~10 sn'lik taslakla önce kontrol |
 | 💬 **Altyazı** | Kelime kelime vurgulanan altyazı, küfürlere otomatik bip |
 | 🔊 **Ses** | Mikrofon uğultusu temizliği, YouTube'un sevdiği −14 LUFS seviyesi, müzik |
-| ✨ **Efektler** | Mim, ses efekti, yakınlaşma, donma, tekrar yazısı; uzun videoda müzik künyesi |
+| ✨ **Efektler** | Mim, ses efekti, yakınlaşma, donma, tekrar yazısı |
 | 🤡 **Komik editler** | Ses efekti ve mim sesleri, yakınlaşma, pop/kay/sars/yay girişli görseller, bulanık geçiş, donma + tek kelime, tekrar edilen kelimeye büyüyen yazı, drift aralarında aksiyon müziği |
 | 🗣️ **Konuşma bölümleri** | Sohbetli uzun kayıtlar konulara bölünür; seçtiğin bölümlerden uzun video, aralarda kısa nefes anları, YouTube bölüm listesi |
 | 🖼️ **Yayın paketi** | Video ve Short kapakları, bölüm zamanlı açıklama taslağı, etiketler |

@@ -88,7 +88,7 @@ def plan_uyarilari(plan: dict, seans: Path) -> list[str]:
 def derleme_parcalari(plan: dict, seans: Path) -> list[dict]:
     """Derlemenin son parça listesi: ölü kenarlar kırpılmış, donma anlarında bölünmüş. Derleme,
     Resolve paketi ve yayın taslağı aynı listeyi kullanır."""
-    parcalar = plan.get("derleme") or []
+    parcalar = [{"altyazi": False, **p} for p in plan.get("derleme") or []]  # uzun videoda altyazı istenirse açılır
     if plan.get("olu_kirp", True):
         parcalar = olu_kirp(parcalar, seans)
     parcalar = donma_bol(parcalar, plan.get("efektler"), "derleme")
