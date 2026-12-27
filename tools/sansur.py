@@ -15,7 +15,7 @@ def normalize(s: str) -> str:
 
 
 def sozluk_oku(yol: Path | None = None) -> list[str]:
-    """`yol` verilmezse kanalın sözlüğü (`<kanal>/sozluk/sansur.txt`)."""
+    """`yol` verilmezse kanalın sözlüğü (`<kanal>/malzeme/sansur.txt`)."""
     from tools.kanal import kanal
     satirlar = Path(yol or kanal().sozluk).read_text(encoding="utf-8").splitlines()
     return [normalize(s) for s in satirlar if s.strip() and not s.strip().startswith("#")]

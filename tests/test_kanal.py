@@ -28,8 +28,9 @@ def test_eksik_alanlar_varsayilan(tmp_path):
 def test_turkce_bosluklu_yol(tmp_path):
     klasor = _yaz(tmp_path / "Kanal Ş", _asgari())
     k = kanal_oku(klasor)
-    assert k.mimler == klasor / "gorseller" / "mim" and k.muzik == klasor / "muzik"
-    assert k.seanslar == klasor / "seanslar" and k.sozluk == klasor / "sozluk" / "sansur.txt"
+    assert k.mimler == klasor / "malzeme" / "mim" and k.muzik == klasor / "malzeme" / "muzik"
+    assert k.seanslar == klasor / "calisma" and k.sozluk == klasor / "malzeme" / "sansur.txt"
+    assert k.sesler == klasor / "malzeme" / "ses" and k.fontlar == klasor / "malzeme" / "font"
 
 
 def test_renkler_tuplea_cevrilir(tmp_path):
@@ -126,6 +127,16 @@ def test_oyun_terimleri(tmp_path):
     assert k.oyunlar["g"].terimler == ["E92", "N54"]
     with pytest.raises(KanalHatasi, match="terimler"):
         kanal_oku(_yaz(tmp_path / "k3", _asgari(oyunlar={"g": {"ad": "G", "terimler": "E92"}})))
+
+
+def test_eski_duzen_taninir(tmp_path):
+    klasor = _yaz(tmp_path / "k", _asgari())
+    for alt in ("seanslar", "muzik", "efektler", "fontlar", "sozluk"):
+        (klasor / alt).mkdir()
+    (klasor / "sozluk" / "sansur.txt").write_text("x", encoding="utf-8")
+    k = kanal_oku(klasor)
+    assert k.seanslar == klasor / "seanslar" and k.muzik == klasor / "muzik" and k.sesler == klasor / "efektler"
+    assert k.fontlar == klasor / "fontlar" and k.sozluk == klasor / "sozluk" / "sansur.txt"
 
 
 def test_eski_mimler_klasoru_taninir(tmp_path):

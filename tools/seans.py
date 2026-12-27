@@ -60,7 +60,7 @@ def steam_goruntuleri(steam: Path, araliklar: list[tuple[dt.datetime, dt.datetim
 def seans_olustur(ad: str, kaynak: Path, tarih: str | None = None, steam: Path | None = None,
                   kok: Path | None = None, oyun: str | None = None) -> Path:
     """Kayıtları seans klasörüne taşır; kaynaktaki ekran görüntülerini `ekran/`'a taşır, `steam` verilirse
-    kayıtların zaman aralığındaki Steam görüntülerini oraya kopyalar. `kok` verilmezse kanalın `seanslar/` klasörü. `oyun` verilirse `seans.json`'a yazılır."""
+    kayıtların zaman aralığındaki Steam görüntülerini oraya kopyalar. `kok` verilmezse kanalın `calisma/` klasörü. `oyun` verilirse `seans.json`'a yazılır."""
     kaynak = Path(kaynak)
     kayitlar = videolar(kaynak)
     if not kayitlar:
@@ -70,7 +70,8 @@ def seans_olustur(ad: str, kaynak: Path, tarih: str | None = None, steam: Path |
     if kok is None:
         seanslar = kanal().seanslar
     else:
-        seanslar = Path(kok) / "seanslar" if Path(kok).name != "seanslar" else Path(kok)
+        seanslar = Path(kok) if Path(kok).name in ("calisma", "seanslar") else (
+            Path(kok) / ("seanslar" if (Path(kok) / "seanslar").is_dir() else "calisma"))
     seans, n = seanslar / temel, 2
     while seans.exists():
         seans, n = seanslar / f"{temel}_{n}", n + 1

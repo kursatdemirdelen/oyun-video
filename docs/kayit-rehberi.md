@@ -51,7 +51,7 @@ Bir kaydın kaç ses izi olduğunu görmek için:
 - **Açıyı değiştir.** Farklı kamera açıları arasında geçiş yap; tek açı çabuk sıkar.
 - **Tekrar kamerası:** iyi bir andan sonra aynı anı oyunun tekrar/sinematik kamerasıyla bir kez daha kaydet.
 - **Konuşmaktan çekinme.** Gerçek tepkiler ve espriler videonun en eğlenceli kısmı. Küfürler herkese açık sürümde bip
-  ile kapatılır (`sozluk/sansur.txt`).
+  ile kapatılır (`malzeme/sansur.txt`).
 
 ## Ekran görüntüsü (video kapağı için)
 
@@ -74,7 +74,7 @@ Herkese açık videolarda sohbet seslerini kullanacaksın. Arkadaşlarının bun
 ## Seansı başlatma
 
 Çekim bitince Claude Code'a "yeni seans: <ad>" demen yeterli. Arka planda şu komut çalışır; kayıtları oyunun kayıt
-klasöründen kanal klasörünün `seanslar/` altına taşır ve aday önizlemelerini hazırlar:
+klasöründen kanal klasörünün `calisma/` altına taşır ve aday önizlemelerini hazırlar:
 
 ```powershell
 .venv\Scripts\python -m tools.akis hazirla "<ad>"

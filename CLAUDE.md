@@ -11,7 +11,7 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
 - **Test yalnız `tools/` değişince** ve yalnız ilgili test dosyasıyla (`pytest tests/test_<modül>.py`). Tam takım
   birkaç dakika sürer; yalnız commit öncesi ve birden çok modül değiştiyse çalıştır.
 - **Tasarım, kapak, logo, kurgu denemeleri:** test, plan dosyası, kontrol noktası yok. Denemeler kanal klasörünün
-  `gorseller/` alt klasörüne ya da seansın klasörüne; seçim için **tek temas sayfası** üret, ona bir kez bak, seçimi
+  `malzeme/kanal/` alt klasörüne ya da seansın klasörüne; seçim için **tek temas sayfası** üret, ona bir kez bak, seçimi
   kullanıcı yapar.
 - **Rutin seans işinde** (hazırla, altyazı uygula, yeniden üret) soru sorma; sonucu bildir. Kurguya hangi anların
   gireceği, başlık ve müzik kullanıcının kararıdır.
@@ -53,10 +53,10 @@ her şey kanal klasöründeki `kanal.json`'dan okunur; bu repo kişisel veri iç
   önerilen ayarları: GOP 30, 2 B-kare, BT.709, ses 384k), `nvenc_var()`, `cuda_var()`; NVIDIA yoksa CPU yolu.
 - Teslim boyutu: kurgu iç çözünürlükte (2560x1440, 1080x1920) yapılır, son kodlamada `GENIS_TESLIM` (4K) /
   `DIKEY_TESLIM` (1440x2560) boyutuna büyütülüp hafif keskinleştirilir (`tools/klip.py`).
-- Kanal klasörü (repo dışında): `kanal.json`, `seanslar/<tarih>_<ad>/` (`1 - Kayıtlar`, `2 - Seçim`, `3 - Yükle`,
+- Kanal klasörü (repo dışında): `kanal.json`, `calisma/<tarih>_<ad>/` (`1 - Kayıtlar`, `2 - Seçim`, `3 - Yükle`,
   `4 - Resolve`, gizli `.arac/`; düzen `tools/yollar.py`, eski seans `python -m tools.yollar tasi <seans>`;
-  `kurgu.json` kurgu planıdır, bütün alanlar `docs/kurgu-plani.md`), `muzik/`, `gorseller/mim/` (mim görselleri), `sozluk/sansur.txt`,
-  `gorseller/`.
+  `kurgu.json` kurgu planıdır, bütün alanlar `docs/kurgu-plani.md`), `malzeme/muzik/`, `malzeme/mim/` (mim görselleri), `malzeme/sansur.txt`,
+  `malzeme/kanal/`.
 - `ornek/kanal/`: yeni kanal için şablon (`kanal-kur` kopyalar).
 
 ## Ortam

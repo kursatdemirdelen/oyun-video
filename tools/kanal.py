@@ -58,27 +58,34 @@ class Kanal:
     yazi: dict | None = None  # kanal yazı stili (tools.stil); yoksa eski görünüm
     dongu: bool = False  # Shorts başı son kareye benzeyen kareye kayar (tools.dongu); Short'ta "dongu" ezer
 
+    def _ilk(self, *adlar: str) -> Path:
+        """Var olan ilk yol, hiçbiri yoksa ilki (yeni düzen); eski düzendeki kanal taşınmadan çalışır."""
+        yollar = [self.klasor / ad for ad in adlar]
+        return next((y for y in yollar if y.exists()), yollar[0])
+
     @property
     def seanslar(self) -> Path:
-        return self.klasor / "seanslar"
+        return self._ilk("calisma", "seanslar")
 
     @property
     def muzik(self) -> Path:
-        return self.klasor / "muzik"
+        return self._ilk("malzeme/muzik", "muzik")
 
     @property
     def mimler(self) -> Path:
-        """Mim görselleri: gorseller/mim/. Eski kanallarda (yalnız mimler/ varsa) mimler/."""
-        yeni, eski = self.klasor / "gorseller" / "mim", self.klasor / "mimler"
-        return eski if eski.is_dir() and not yeni.is_dir() else yeni
+        return self._ilk("malzeme/mim", "gorseller/mim", "mimler")
+
+    @property
+    def sesler(self) -> Path:
+        return self._ilk("malzeme/ses", "efektler")
+
+    @property
+    def fontlar(self) -> Path:
+        return self._ilk("malzeme/font", "fontlar")
 
     @property
     def sozluk(self) -> Path:
-        return self.klasor / "sozluk" / "sansur.txt"
-
-    @property
-    def gorseller(self) -> Path:
-        return self.klasor / "gorseller"
+        return self._ilk("malzeme/sansur.txt", "sozluk/sansur.txt")
 
 
 def _renk(deger, alan: str) -> tuple[int, int, int]:

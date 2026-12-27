@@ -6,7 +6,7 @@ Seans klasöründeki `kurgu.json`, uzun videonun ve Short'ların tek kaynağıd�
 varsa hiçbir şey kodlanmaz. Süre uyarıları (Short 5 sn altı, 30–45 sn arası, 60 sn üstü) üretimi durdurmaz.
 
 Zamanlar kaydın kendi saniyesidir (`1 - Kayıtlar/` altındaki dosyanın başından). Dosya adları: kayıtlar
-`1 - Kayıtlar/`'a, mimler kanalın `gorseller/mim/`'ine, müzikler kanalın `muzik/`'ine, sesler `efektler/`'ine göredir.
+`1 - Kayıtlar/`'a, mimler kanalın `malzeme/mim/`'ine, müzikler kanalın `malzeme/muzik/`'ine, sesler `malzeme/ses/`'ine göredir.
 
 ## Üst düzey
 
@@ -58,7 +58,7 @@ Zamanlar kaydın kendi saniyesidir (`1 - Kayıtlar/` altındaki dosyanın başı
 
 | Alan | Tür | Varsayılan | Anlamı |
 |---|---|---|---|
-| `dosya` | dosya | zorunlu | Kanalın `muzik/` klasörüne göre |
+| `dosya` | dosya | zorunlu | Kanalın `malzeme/muzik/` klasörüne göre |
 | `alti_db` | dB | `-9` | Müziğin, oyun ve konuşma ortalamasının ne kadar altında duracağı |
 | `kunye` | metin | yok | Videoda görünmez; yayın taslağında açıklamaya girer |
 | `konusmada` | `sus` | kısılır | `sus` ve bölümlü videoda müzik bölümler boyunca susar, yalnız aralarda duyulur |
@@ -76,5 +76,5 @@ Her efektin ortak alanları: `video` (kayıt), `zaman` (kayıttaki sn), `tur`. �
 | `tekrar` | `kelime` | Transkriptte art arda tekrar edilen kelimeye büyüyen yazı |
 | `donma` | `kelime`, `sure` (0,7; en çok 2) | Kare donar, ses susar, tek kelime yazılır; video bu kadar uzar |
 
-Ses kataloğu (`efektler/katalog.json`) ve mim kataloğu (`gorseller/mim/katalog.json`) biçimi: `ornek/kanal/`.
+Ses kataloğu (`malzeme/ses/katalog.json`) ve mim kataloğu (`malzeme/mim/katalog.json`) biçimi: `ornek/kanal/`.
 Konuşmada geçen kelimeye göre öneri: `python -m tools.mim oner <seans> [--short AD | --uzun]`.

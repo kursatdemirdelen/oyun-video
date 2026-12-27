@@ -1,7 +1,7 @@
 """Mim önerisi: kanal kataloglarındaki `kelime` alanlarını Short'ların konuşmasında arar.
 
-Görsel/video mimler `gorseller/mim/katalog.json` (`{"mimler": [{"dosya", "tur", "olay", "kelime"}]}`), sesler
-`efektler/katalog.json` (`sesler.{ad}.kelime`). Eşleşme `tools.kelimeler.eslesen` ile (ek ve büyük/küçük harf
+Görsel/video mimler `malzeme/mim/katalog.json` (`{"mimler": [{"dosya", "tur", "olay", "kelime"}]}`), sesler
+`malzeme/ses/katalog.json` (`sesler.{ad}.kelime`). Eşleşme `tools.kelimeler.eslesen` ile (ek ve büyük/küçük harf
 önemsiz). `"kullanma": true` olan kayıt önerilmez. Hiçbir dosyayı değiştirmez; seçimi kullanıcı yapar.
 Uzun videoda zaman, kanal girişi dahil videodaki saniyedir (derlemeyle aynı kırpılmış parça listesi).
 

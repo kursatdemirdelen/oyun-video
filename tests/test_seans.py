@@ -66,7 +66,7 @@ def test_seans_varsayilan_kok_kanal_seanslari(tmp_path, ornek_video, kanal_klaso
     kaynak = tmp_path / "kaynak"
     ornek_video(sure=1, ad="a.mp4", klasor=kaynak)
     s = seans_olustur("x", kaynak, tarih="2026-12-08")
-    assert s == kanal_klasoru / "seanslar" / "2026-12-08_x"
+    assert s == kanal_klasoru / "calisma" / "2026-12-08_x"
 
 
 def test_obs_zaman_deseni():

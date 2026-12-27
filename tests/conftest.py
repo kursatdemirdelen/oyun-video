@@ -58,12 +58,12 @@ TEST_KANALI = {
 
 
 def kanal_kur(klasor: Path, veri: dict | None = None) -> Path:
-    """Test kanalı klasörü: kanal.json + gorseller/mim/, muzik/, seanslar/, sozluk/sansur.txt."""
+    """Test kanalı klasörü: kanal.json + malzeme/ (mim, muzik, sansur.txt), calisma/."""
     import json
-    for alt in ("gorseller/mim", "muzik", "seanslar", "sozluk"):
+    for alt in ("malzeme/mim", "malzeme/muzik", "calisma"):
         (klasor / alt).mkdir(parents=True, exist_ok=True)
     (klasor / "kanal.json").write_text(json.dumps(veri or TEST_KANALI, ensure_ascii=False), encoding="utf-8")
-    (klasor / "sozluk" / "sansur.txt").write_text("amk\naq\nsiktir\norospu\npiç\n", encoding="utf-8")
+    (klasor / "malzeme" / "sansur.txt").write_text("amk\naq\nsiktir\norospu\npiç\n", encoding="utf-8")
     return klasor
 
 

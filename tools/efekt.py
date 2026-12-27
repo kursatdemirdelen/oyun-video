@@ -4,7 +4,7 @@
 aynı efekt derlemede de Short'ta da, sessizlik kısaltması ya da sıra değişse de yerinde kalır. Efekt, zamanı bir
 parçanın içine düşen her çıktıda uygulanır (`yalniz`: "derleme" / "shorts" ile sınırlanır).
 
-    {"video": "...mp4", "zaman": 175.2, "tur": "ses", "ses": "hihiha"}            # kanal efektler/katalog.json
+    {"video": "...mp4", "zaman": 175.2, "tur": "ses", "ses": "hihiha"}            # kanal malzeme/ses/katalog.json
     {"video": "...mp4", "zaman": 175.2, "tur": "zoom", "sure": 0.8, "oran": 1.25}
     # zoom'a isteğe bağlı "merkez": [x, y] (çıktı karesine oranla 0–1; varsayılan orta)
     {"video": "...mp4", "zaman": 590.0, "tur": "gorsel", "dosya": "eclipse.jpg", "konum": "sag_alt",
@@ -73,7 +73,7 @@ def efektleri_dogrula(efektler: list, seans: Path) -> None:
                 raise EfektHatasi(f"{ad}: ses süresi 0")
         elif e["tur"] == "gorsel":
             if not e.get("dosya") or not (kanal().mimler / e["dosya"]).exists():
-                raise EfektHatasi(f"{ad}: görsel yok: gorseller/mim/{e.get('dosya')}")
+                raise EfektHatasi(f"{ad}: görsel yok: malzeme/mim/{e.get('dosya')}")
             if e.get("konum", "sag_alt") not in KONUMLAR:
                 raise EfektHatasi(f"{ad}: konum {e.get('konum')!r} geçersiz ({', '.join(KONUMLAR)})")
             if e.get("giris", "pop") not in GIRISLER:

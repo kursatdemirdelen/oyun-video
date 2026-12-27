@@ -4,7 +4,7 @@ Kullanım:
     python -m tools.akis hazirla <ad | seans klasörü> [--oyun <oyun>] [--kaynak <kayıt klasörü>]
     python -m tools.akis uret <seans> [--sadece derleme|shorts] [--resolve] [--sansursuz]
 
-hazirla: kayıtları oyun profilinin klasöründen (kanal.json) kanalın seanslar/<tarih>_<ad>/ klasörüne taşır → transkript → analiz → araç tespiti → aday önizlemeleri.
+hazirla: kayıtları oyun profilinin klasöründen (kanal.json) kanalın calisma/<tarih>_<ad>/ klasörüne taşır → transkript → analiz → araç tespiti → aday önizlemeleri.
 Var olan bir seans klasörü verilirse taşıma atlanır (yarıda kalan akışı sürdürmek için).
 uret: derleme + Shorts (tools.kurgu), istenirse DaVinci Resolve paketi (tools.resolve), kapaklar ve yayın metinleri
 (tools.yayin). Seçenek verilmezse seans cevaplarına (tools.tercih) uyar.

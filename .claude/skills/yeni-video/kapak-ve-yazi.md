@@ -12,4 +12,4 @@ Kapak otomatik üretilir; gerekirse elle:
 ## Kanal yazı stili
 
 `kanal.json` → `"yazi": {"ust": {"font": "Anton-Regular.ttf"}, "alt": {"font": "Inter[opsz,wght].ttf", "wght": 500,
-"opsz": 20}}`, fontlar kanal klasörünün `fontlar/` altında. Yoksa eski görünüm (Arial). Ayrıntı: `tools/stil.py`.
+"opsz": 20}}`, fontlar kanal klasörünün `malzeme/font/` altında. Yoksa eski görünüm (Arial). Ayrıntı: `tools/stil.py`.

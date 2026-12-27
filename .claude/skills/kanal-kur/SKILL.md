@@ -5,7 +5,7 @@ description: Yeni bir kullanıcının YouTube kanalını bu araçlar için kurar
 
 # Kanal kurulumu
 
-Kanal klasörü repo dışında durur: `kanal.json`, `seanslar/`, `muzik/`, `sozluk/sansur.txt`, `gorseller/` (mim görselleri `gorseller/mim/`).
+Kanal klasörü repo dışında durur: `kanal.json`, `calisma/`, `malzeme/muzik/`, `malzeme/sansur.txt`, `malzeme/kanal/` (mim görselleri `malzeme/mim/`).
 Repo kökündeki `yerel.json` (git dışı) o klasörü gösterir: `{"kanal": "<klasörün tam yolu>"}`.
 Şablon: `ornek/kanal/`. Alanların anlamı ve varsayılanları: `tools/kanal.py`.
 
@@ -44,7 +44,7 @@ yoksa 0.
 ### 3. Klasörü ve ayarları yaz
 
 1. `ornek/kanal/` içeriğini kanal klasörüne kopyala (klasör doluysa üzerine yazmadan önce sor). Mim ve ses
-   kataloglarındaki (`gorseller/mim/katalog.json`, `efektler/katalog.json`) iki kayıt örnektir; dosyası olmadıkça önerilmez.
+   kataloglarındaki (`malzeme/mim/katalog.json`, `malzeme/ses/katalog.json`) iki kayıt örnektir; dosyası olmadıkça önerilmez.
 2. `kanal.json`'u cevaplarla doldur. Oyun anahtarı küçük harf, boşluksuz (ör. `"valorant"`); `varsayilan_oyun` o.
    Oyunun `klasor`'üne kayıt klasörünü yaz. Steam kullanıyorsa ekran görüntüleri için
    `"steam": {"kullanici": <id>, "oyun": <appid>}`: `C:\Program Files (x86)\Steam\userdata\<id>\760\remote\<appid>`
@@ -75,16 +75,16 @@ Onay vermezse indirme yapma; `hazirla` ilk çalıştığında ineceğini söyle.
 
 ### 6. Kanal görselleri
 
-Görselleri kanal klasörünün `gorseller/` alt klasörüne üret:
+Görselleri kanal klasörünün `malzeme/kanal/` alt klasörüne üret:
 
 ```powershell
-.venv\Scripts\python -m tools.kapak kapak "<kanal>\gorseller\kapak.png"
-.venv\Scripts\python -m tools.kapak sade marka "<kanal>\gorseller\kapak_sade.png"
-.venv\Scripts\python -m tools.kapak profil "<kanal>\gorseller\profil.png"
-.venv\Scripts\python -m tools.kapak filigran "<kanal>\gorseller\filigran_150.png"
+.venv\Scripts\python -m tools.kapak kapak "<kanal>\malzeme\kanal\kapak.png"
+.venv\Scripts\python -m tools.kapak sade marka "<kanal>\malzeme\kanal\kapak_sade.png"
+.venv\Scripts\python -m tools.kapak profil "<kanal>\malzeme\kanal\profil.png"
+.venv\Scripts\python -m tools.kapak filigran "<kanal>\malzeme\kanal\filigran_150.png"
 ```
 
-Hepsini PIL ile tek bir temas sayfasında yan yana birleştir (`gorseller/secenekler.jpg`), ona bir kez bak, kullanıcıya
+Hepsini PIL ile tek bir temas sayfasında yan yana birleştir (`malzeme/kanal/secenekler.jpg`), ona bir kez bak, kullanıcıya
 göster; seçimi kullanıcı yapar. Renk ya da logo değişikliği isterse `kanal.json`'u güncelleyip yeniden üret.
 YouTube'a yükleme kullanıcının işi: kapak 2560x1440, profil 800x800, filigran 150x150.
 

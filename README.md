@@ -121,7 +121,7 @@ kaydırılır (en çok 2 sn); Short tekrar başladığında kesik daha az fark e
 ffmpeg `imageio-ffmpeg` paketiyle gelir, ayrıca kurman gerekmez. NVIDIA kart yoksa video işlemcide (libx264)
 kodlanır ve transkript işlemcide `medium` modelle yapılır. Çalışır ama daha yavaştır; `kanal.json`'daki
 `transkript_modeli` ile daha küçük bir model seçebilirsin. Yazılar Windows'un Bahnschrift ve Arial fontlarıyla
-çizilir. Shorts yazıları için kanal fontu seçebilirsin: kanal klasöründe `fontlar/` altına fontu koy, `kanal.json`'a
+çizilir. Shorts yazıları için kanal fontu seçebilirsin: kanal klasöründe `malzeme/font/` altına fontu koy, `kanal.json`'a
 `"yazi": {"ust": {"font": "Anton-Regular.ttf"}, "alt": {"font": "Inter[opsz,wght].ttf", "wght": 500, "opsz": 20}}` ekle.
 
 </details>
@@ -182,9 +182,9 @@ Kanal klasörün repo dışında durduğu için güncelleme ayarlarına ve seans
 |---|---|
 | `tools/` | araçlar (her biri `python -m tools.<ad>` ile çalışır) |
 | `tests/` | `pytest` (GPU ve yavaş testler işaretli: `-m "not gpu and not yavas"`) |
-| `ornek/kanal/` | yeni kanal şablonu: `kanal.json`, sansür sözlüğü, boş `muzik/` ve `gorseller/mim/` |
+| `ornek/kanal/` | yeni kanal şablonu: `kanal.json`, sansür sözlüğü, boş `malzeme/muzik/` ve `malzeme/mim/` |
 | `docs/` | kayıt rehberi, kurgu planı örneği |
-| kanal klasörün | `kanal.json`, `seanslar/`, `muzik/`, `sozluk/`, `gorseller/` (mim görselleri `gorseller/mim/`; repo dışında) |
+| kanal klasörün | `kanal.json`, `calisma/`, `malzeme/muzik/`, `malzeme/sansur.txt`, `malzeme/kanal/` (mim görselleri `malzeme/mim/`; repo dışında) |
 
 </details>
 

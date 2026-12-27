@@ -34,7 +34,7 @@ class EfektHatasi(ValueError):
 
 
 def efekt_klasoru() -> Path:
-    return kanal().klasor / "efektler"
+    return kanal().sesler
 
 
 @lru_cache(maxsize=4)
@@ -43,7 +43,7 @@ def _katalog_oku(yol: str, mtime: float) -> dict:
 
 
 def katalog() -> dict:
-    """Kanalın `efektler/katalog.json`'u ({"hedef_lufs", "sesler": {ad: {...}}}); yoksa boş katalog."""
+    """Kanalın `malzeme/ses/katalog.json`'u ({"hedef_lufs", "sesler": {ad: {...}}}); yoksa boş katalog."""
     yol = efekt_klasoru() / "katalog.json"
     if not yol.exists():
         return {"hedef_lufs": HEDEF_LUFS, "sesler": {}}
@@ -59,13 +59,13 @@ def ses_bilgisi(e: dict) -> dict:
     """Ses efekti öğesinin çözülmüş hali: dosya, tür, kesim (bas, sure), kazanç (dB), yumuşatma, kısmalar.
     Efekt öğesindeki `bas` / `sure` / `seviye` katalogu ezer."""
     k = katalog()
-    if e.get("muzik"):  # parçaya özel müzik (kanal muzik/ klasörü): fon susar, şarkı `bas` sn'den çalar
+    if e.get("muzik"):  # parçaya özel müzik (kanal malzeme/muzik/ klasörü): fon susar, şarkı `bas` sn'den çalar
         dosya = kanal().muzik / e["muzik"]
         tur, lufs, bas, sure, seviye = "kisa_muzik", None, 0.0, None, PARCA_MUZIK_SEVIYE
     elif e.get("ses"):
         kayit = k["sesler"].get(e["ses"])
         if kayit is None:
-            raise EfektHatasi(f"ses katalogda yok: {e['ses']!r} (efektler/katalog.json)")
+            raise EfektHatasi(f"ses katalogda yok: {e['ses']!r} (malzeme/ses/katalog.json)")
         dosya = efekt_klasoru() / kayit["dosya"]
         tur = kayit.get("tur", "vurgu")
         lufs = kayit.get("lufs")

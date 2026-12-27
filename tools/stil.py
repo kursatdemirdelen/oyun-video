@@ -3,8 +3,8 @@
 `kanal.json`:
     "yazi": {"ust": {"font": "Anton-Regular.ttf"},
              "alt": {"font": "Inter[opsz,wght].ttf", "wght": 500, "opsz": 20}}
-Fontlar kanal klasörünün `fontlar/` altındadır. Değişken fonttan rol başına sabit örnek (`wght`, `opsz`, `wdth`)
-`fontlar/.onbellek/` altına bir kez çıkarılır; PIL ve libass aynı dosyayı kullanır. Ayar ya da font yoksa bugünkü
+Fontlar kanal klasörünün `malzeme/font/` altındadır. Değişken fonttan rol başına sabit örnek (`wght`, `opsz`, `wdth`)
+`malzeme/font/.onbellek/` altına bir kez çıkarılır; PIL ve libass aynı dosyayı kullanır. Ayar ya da font yoksa bugünkü
 FONT (Arial Bold) ve eski görünüm kullanılır.
 
 Üst yazı: büyük harf, dengeli satırlar, kontursuz beyaz + yumuşak gölge; kes/takip düzeninde ekranın üstü yukarıdan
@@ -27,7 +27,7 @@ def _ayar() -> dict | None:
     from tools.kanal import kanal
     k = kanal()
     y = getattr(k, "yazi", None)
-    if not y or not all((k.klasor / "fontlar" / y[r]["font"]).exists() for r in ("ust", "alt")):
+    if not y or not all((k.fontlar / y[r]["font"]).exists() for r in ("ust", "alt")):
         return None
     return y
 
@@ -45,7 +45,7 @@ def stil_fontu(rol: str) -> Path:
     if y is None:
         return Path(FONT)
     r = y[rol]
-    kaynak = kanal().klasor / "fontlar" / r["font"]
+    kaynak = kanal().fontlar / r["font"]
     eksen = {a.axisTag for a in TTFont(kaynak)["fvar"].axes} if "fvar" in TTFont(kaynak) else set()
     if not eksen:
         return kaynak

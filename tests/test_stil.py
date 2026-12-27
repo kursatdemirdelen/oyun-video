@@ -7,7 +7,7 @@ import pytest
 
 from tools.ortak import FONT, Kelime
 
-FONTLAR = next((Path.home() / "Videos").glob("*/fontlar/Anton-Regular.ttf"), Path("yok/x")).parent
+FONTLAR = next((Path.home() / "Videos").glob("*/malzeme/font/Anton-Regular.ttf"), Path("yok/x")).parent
 YAZI = {"ust": {"font": "Anton-Regular.ttf"}, "alt": {"font": "Inter[opsz,wght].ttf", "wght": 500, "opsz": 20}}
 
 
@@ -15,9 +15,9 @@ YAZI = {"ust": {"font": "Anton-Regular.ttf"}, "alt": {"font": "Inter[opsz,wght].
 def stilli_kanal(kanal_klasoru, kanal_degistir):
     if not (FONTLAR / "Inter[opsz,wght].ttf").exists():
         pytest.skip("kanal fontları bu makinede yok")
-    (kanal_klasoru / "fontlar").mkdir(exist_ok=True)
+    (kanal_klasoru / "malzeme" / "font").mkdir(exist_ok=True)
     for f in ("Anton-Regular.ttf", "Inter[opsz,wght].ttf"):
-        shutil.copy(FONTLAR / f, kanal_klasoru / "fontlar" / f)
+        shutil.copy(FONTLAR / f, kanal_klasoru / "malzeme" / "font" / f)
     kanal_degistir(yazi=YAZI)
     return kanal_klasoru
 
@@ -25,11 +25,11 @@ def stilli_kanal(kanal_klasoru, kanal_degistir):
 def test_stil_fontu_sabit_ornek(stilli_kanal):
     from tools.stil import font_ailesi, stil_fontu
     y = stil_fontu("alt")
-    assert y == stilli_kanal / "fontlar" / ".onbellek" / "Inter-500-20.ttf" and y.exists()
+    assert y == stilli_kanal / "malzeme" / "font" / ".onbellek" / "Inter-500-20.ttf" and y.exists()
     zaman = y.stat().st_mtime_ns
     assert stil_fontu("alt") == y and y.stat().st_mtime_ns == zaman  # bir kez üretilir
     assert font_ailesi(y).startswith("Inter")
-    assert stil_fontu("ust") == stilli_kanal / "fontlar" / "Anton-Regular.ttf"  # sabit font olduğu gibi
+    assert stil_fontu("ust") == stilli_kanal / "malzeme" / "font" / "Anton-Regular.ttf"  # sabit font olduğu gibi
 
 
 def test_stil_yoksa_varsayilan():

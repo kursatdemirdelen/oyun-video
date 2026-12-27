@@ -876,7 +876,7 @@ def test_uzun_muzik_kismasi_komut_satirina_sigar(kanal_klasoru, tmp_path):
     """Uzun sohbet derlemesinde yüzlerce konuşma aralığı: filtre Windows komut satırı sınırını (32K) aşmamalı."""
     from tools.muzik import muzik_wav_uret
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:sample_rate=48000:d=3",
-                    str(kanal_klasoru / "muzik" / "m.wav")], check=True)
+                    str(kanal_klasoru / "malzeme" / "muzik" / "m.wav")], check=True)
     konusma = [(i * 0.004, i * 0.004 + 0.002) for i in range(700)]
     yol = muzik_wav_uret({"dosya": "m.wav"}, konusma, 3.0, -20.0, tmp_path / "muzik.wav")
     assert yol.exists()
